@@ -42,7 +42,7 @@ GitHub --webhook--> Receiver --> Provisioner --> Worker (JIT runner, 1 job)
 
 - Language: Go (or Python)
 - Infra as code: Terraform
-- Compute: small bare-metal or cloud server (Azure VM created on demand, see decision 014), Docker first, Firecracker microVMs as a stretch goal
+- Compute: small bare-metal or cloud server (Azure VM created on demand, see decision 014), Docker first, Firecracker microVMs as a stretch goal (dropped on 2026-11-29, see M7 below)
 - Observability: Prometheus + Grafana
 - CI for the project itself: GitHub Actions running on its own runner
 
@@ -54,7 +54,7 @@ GitHub --webhook--> Receiver --> Provisioner --> Worker (JIT runner, 1 job)
 4. Warm pool of pre-started workers.
 5. Local cache server and registry/package mirror.
 6. Fast disk tweaks (tmpfs for hot directories).
-7. Stretch: Firecracker microVMs with snapshot/restore.
+7. Stretch: Firecracker microVMs with snapshot/restore. **Dropped on 2026-11-29** as not worth the effort for this project (M7, #46-#49 closed as not planned). The worker interface still keeps the provisioner and reaper independent of Docker.
 
 ## Security considerations
 
@@ -63,7 +63,7 @@ GitHub --webhook--> Receiver --> Provisioner --> Worker (JIT runner, 1 job)
 - Only private repos or trusted PRs (never untrusted fork PRs on persistent infrastructure).
 - Webhook signature verification; least-privilege GitHub App permissions.
 - Cache isolation per repo/branch to prevent cache poisoning.
-- A short threat-model document in the repo.
+- A short threat-model document in the repo: [docs/threat-model.md](docs/threat-model.md).
 
 ## Deliverables
 
@@ -93,7 +93,7 @@ Assumes about 8-10 hours per week (side project). Full-time, divide by roughly 3
 | 3 | Observability and baseline benchmarks | 1 week |
 | 4 | Optimizations: pre-baked image, warm pool, cache and mirror | 2-3 weeks |
 | 5 | Security write-up, docs, demo repo, GIF | 1 week |
-| 6 | Stretch: Firecracker microVMs | 2-4 weeks (optional) |
+| 6 | Stretch: Firecracker microVMs (dropped) | 2-4 weeks (optional) |
 
 **Total: about 6-9 weeks for the solid version (phases 1-5), 8-13 weeks with the Firecracker stretch goal.**
 
