@@ -63,7 +63,7 @@ GitHub --webhook--> Receiver --> Provisioner --> Worker (JIT runner, 1 job)
 - Only private repos or trusted PRs (never untrusted fork PRs on persistent infrastructure).
 - Webhook signature verification; least-privilege GitHub App permissions.
 - Cache isolation per repo/branch to prevent cache poisoning.
-- A short threat-model document in the repo.
+- A short threat-model document in the repo: [docs/threat-model.md](docs/threat-model.md).
 
 ## Deliverables
 
