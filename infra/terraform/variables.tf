@@ -108,6 +108,17 @@ variable "package_proxy_enabled" {
   default     = false
 }
 
+variable "host_hourly_price" {
+  description = "What the VM costs per hour in US dollars (MAYFLY_HOST_HOURLY_PRICE, decision 034), for the dashboard's cost per job; 0 leaves it blank. The default is Standard_B2als_v2 on Linux, pay as you go, about 0.039-0.043 in nearby European regions on 2026-11-29. Needs mayfly_version 0.5.1 or later."
+  type        = number
+  default     = 0.04
+
+  validation {
+    condition     = var.host_hourly_price >= 0
+    error_message = "host_hourly_price must be 0 or a positive price in dollars per hour."
+  }
+}
+
 variable "host_tag" {
   description = "Tag in this host's runner names (MAYFLY_HOST_TAG, decision 031), passed to bench -host-tag; empty leaves names untagged. Needs mayfly_version 0.4.6 or later."
   type        = string
