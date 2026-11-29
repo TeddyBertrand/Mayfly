@@ -76,7 +76,7 @@ func run(logger *slog.Logger) error {
 		Timeout: pcfg.WorkerTimeout, Owner: instance, Metrics: m,
 	}, logger)
 	prov := provisioner.New(gh, backend, provisioner.Options{
-		Labels: rcfg.RunnerLabels, Workers: pcfg.Workers, QueueSize: pcfg.QueueSize, Metrics: m,
+		Labels: rcfg.RunnerLabels, Workers: pcfg.Workers, QueueSize: pcfg.QueueSize, HostTag: pcfg.HostTag, Metrics: m,
 		Pool: provisioner.PoolOptions{
 			Repos: pcfg.PoolRepos, Size: pcfg.PoolSize, Max: pcfg.PoolMax, IdleTimeout: pcfg.PoolIdleTimeout,
 			Installations: gh, Remover: gh,
