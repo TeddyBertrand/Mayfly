@@ -360,6 +360,15 @@ Under real npm load (the #37 run of 2026-11-29), Verdaccio went over its `mem_li
 In the #37 run of 2026-11-29, the local dev Mayfly (stock runner image, warm pool on the demo repo) took about 70% of the Mayfly jobs meant for the Azure host: they reinstalled Go and used no proxies, and nothing flagged it. `MAYFLY_HOST_TAG` now puts a tag in runner names (`mayfly-azure-warm-a3f9c1`, Terraform default `azure`), and `bench run -host-tag` records a Mayfly job on another runner as `foreign` and stops after two in a row (decision 031).
 - [x] A run with a second instance pooling the repo stops after two foreign rows
 
+### [ci] Release v0.5.0 (#184)
+Publish v0.5.0 (decision 010) so `main` ships the end of M5: the local `actions/cache` server (#32), the off-by-default tmpfs (#36) and package proxies (#35), and the benchmark host tag (#177), with the final benchmark on Azure (#37). Mayfly gave the same medians in two runs, is on par with GitHub-hosted runners and 16-24% faster on the cached Go build, short of the 30-50% target on the demo workflows. One minor version per milestone, so M5 gets 0.5.0. No code change since 0.4.6, only the benchmark results and docs, so this is a milestone marker. Moves the Terraform default `mayfly_version` to `0.5.0` to keep it aligned.
+- [ ] `VERSION` is `0.5.0` on `dev` and merged into `main`
+- [ ] GitHub Release `v0.5.0` with `mayfly` binaries for linux/amd64 and linux/arm64 plus `SHA256SUMS`
+- [ ] `ghcr.io/teddybertrand/mayfly:0.5.0` published for amd64 and arm64
+- [ ] `ghcr.io/teddybertrand/mayfly-worker:0.5.0` published for amd64 and arm64, with the runner patch applied
+- [ ] `mayfly --version` in the image prints `0.5.0`
+- [ ] Terraform default `mayfly_version` is `0.5.0`
+
 ### **done** [ci] Release v0.4.6 (#180)
 Publish v0.4.6 (decision 010) with the Verdaccio memory fix (#176) and the benchmark host tag (#177, decision 031), so the final M5 benchmark (#37) runs on a released version that can spot jobs taken by another instance. Adds `MAYFLY_HOST_TAG`, the Terraform `host_tag` (default `azure`) and `bench run -host-tag`. Moves the Terraform default `mayfly_version` to `0.4.6` to keep it aligned.
 - [x] `VERSION` is `0.4.6` on `dev` and merged into `main`
