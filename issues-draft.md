@@ -335,17 +335,17 @@ Scope cache keys by repo and branch (with a restricted fallback to the default b
 Pull-through mirror for Docker Hub (and ghcr.io if useful) configured on the worker Docker daemon.
 - [ ] Image pull time measured before and after
 
-### [infra] Package mirror or proxy
+### **done** [infra] Package mirror or proxy (#35)
 Go module proxy and npm/pip mirror (e.g. Athens or Verdaccio, or a caching proxy).
-- [ ] Dependency install time measured before and after
+- [x] Dependency install time measured before and after
 
 ### **done** [worker] tmpfs for hot directories (#36)
 Mount `_work`, the Go build cache and `/tmp` on tmpfs, with a memory limit.
 - [x] Measured gain and memory cost recorded
 
-### [bench] Benchmark: cache, mirror and tmpfs
+### **done** [bench] Benchmark: cache, mirror and tmpfs (#37)
 Update the table and compare against the 30-50% target versus hosted runners.
-- [ ] Final numbers for each optimization step
+- [x] Final numbers for each optimization step
 
 ### **done** [infra] Create the worker network before the deploy starts (#156)
 With `cache_enabled = true`, a fresh host failed `compose up`: the `cache` service joins the external `mayfly-workers` network, which only mayfly created, at the first job. The deploy script now creates it first, with the bridge name the egress firewall matches.
@@ -354,29 +354,29 @@ With `cache_enabled = true`, a fresh host failed `compose up`: the `cache` servi
 
 ### **done** [infra] Verdaccio is OOM-killed at its 256 MB limit (#176)
 Under real npm load (the #37 run of 2026-11-29), Verdaccio went over its `mem_limit: 256m` fetching large tarballs such as `vite`: the kernel OOM killer stopped it 42 times and 11 of 20 Mayfly npm jobs failed with `ECONNRESET`. The limit is now 512m; a cold `npm ci` of the demo peaks at about 350 MiB. Athens stays at 256m (35 MiB for a cold `go mod download`).
-- [ ] A 10-job `npm-test` run through the proxy passes with no Verdaccio restart (`RestartCount` stays 0)
+- [x] A 10-job `npm-test` run through the proxy passes with no Verdaccio restart (`RestartCount` stays 0)
 
 ### **done** [bench] Detect jobs taken by another Mayfly instance (#177)
 In the #37 run of 2026-11-29, the local dev Mayfly (stock runner image, warm pool on the demo repo) took about 70% of the Mayfly jobs meant for the Azure host: they reinstalled Go and used no proxies, and nothing flagged it. `MAYFLY_HOST_TAG` now puts a tag in runner names (`mayfly-azure-warm-a3f9c1`, Terraform default `azure`), and `bench run -host-tag` records a Mayfly job on another runner as `foreign` and stops after two in a row (decision 031).
-- [ ] A run with a second instance pooling the repo stops after two foreign rows
+- [x] A run with a second instance pooling the repo stops after two foreign rows
 
-### [ci] Release v0.4.6 (#180)
+### **done** [ci] Release v0.4.6 (#180)
 Publish v0.4.6 (decision 010) with the Verdaccio memory fix (#176) and the benchmark host tag (#177, decision 031), so the final M5 benchmark (#37) runs on a released version that can spot jobs taken by another instance. Adds `MAYFLY_HOST_TAG`, the Terraform `host_tag` (default `azure`) and `bench run -host-tag`. Moves the Terraform default `mayfly_version` to `0.4.6` to keep it aligned.
-- [ ] `VERSION` is `0.4.6` on `dev` and merged into `main`
-- [ ] GitHub Release `v0.4.6` with `mayfly` binaries for linux/amd64 and linux/arm64 plus `SHA256SUMS`
-- [ ] `ghcr.io/teddybertrand/mayfly:0.4.6` published for amd64 and arm64
-- [ ] `ghcr.io/teddybertrand/mayfly-worker:0.4.6` published for amd64 and arm64, with the runner patch applied
-- [ ] `mayfly --version` in the image prints `0.4.6`
-- [ ] Terraform default `mayfly_version` is `0.4.6`
+- [x] `VERSION` is `0.4.6` on `dev` and merged into `main`
+- [x] GitHub Release `v0.4.6` with `mayfly` binaries for linux/amd64 and linux/arm64 plus `SHA256SUMS`
+- [x] `ghcr.io/teddybertrand/mayfly:0.4.6` published for amd64 and arm64
+- [x] `ghcr.io/teddybertrand/mayfly-worker:0.4.6` published for amd64 and arm64, with the runner patch applied
+- [x] `mayfly --version` in the image prints `0.4.6`
+- [x] Terraform default `mayfly_version` is `0.4.6`
 
-### [ci] Release v0.4.5 (#173)
+### **done** [ci] Release v0.4.5 (#173)
 Publish v0.4.5 (decision 010) with the Go and npm package proxies (#35, decision 030), so the final M5 benchmark (#37) measures the complete stack on a released version. Adds `MAYFLY_GO_PROXY_URL`, `MAYFLY_NPM_REGISTRY_URL`, the `proxy` Compose profile and the Terraform `package_proxy_enabled` switch, off by default. Moves the Terraform default `mayfly_version` to `0.4.5` to keep it aligned.
-- [ ] `VERSION` is `0.4.5` on `dev` and merged into `main`
-- [ ] GitHub Release `v0.4.5` with `mayfly` binaries for linux/amd64 and linux/arm64 plus `SHA256SUMS`
-- [ ] `ghcr.io/teddybertrand/mayfly:0.4.5` published for amd64 and arm64
-- [ ] `ghcr.io/teddybertrand/mayfly-worker:0.4.5` published for amd64 and arm64, with the runner patch applied
-- [ ] `mayfly --version` in the image prints `0.4.5`
-- [ ] Terraform default `mayfly_version` is `0.4.5`
+- [x] `VERSION` is `0.4.5` on `dev` and merged into `main`
+- [x] GitHub Release `v0.4.5` with `mayfly` binaries for linux/amd64 and linux/arm64 plus `SHA256SUMS`
+- [x] `ghcr.io/teddybertrand/mayfly:0.4.5` published for amd64 and arm64
+- [x] `ghcr.io/teddybertrand/mayfly-worker:0.4.5` published for amd64 and arm64, with the runner patch applied
+- [x] `mayfly --version` in the image prints `0.4.5`
+- [x] Terraform default `mayfly_version` is `0.4.5`
 
 ### **done** [ci] Release v0.4.4 (#168)
 Publish v0.4.4 (decision 010) with the tmpfs fix of #166: the mounts allow exec, so jobs run with `worker_tmpfs_size` set. Moves the Terraform default `mayfly_version` to `0.4.4` to keep it aligned.
