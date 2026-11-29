@@ -413,3 +413,18 @@ Each entry records one decision, the options considered and the consequences. En
   - Jobs lose `NET_RAW`: `ping` fails, and so does raw-socket or ARP traffic toward other workers on the bridge. `MKNOD`, `SYS_CHROOT`, `SETFCAP`, `SETPCAP`, `FSETID` and `NET_BIND_SERVICE` are gone too, so a job cannot listen on a port below 1024.
   - A repository whose builds need more than 2g must raise `MAYFLY_WORKER_MEMORY`, within what the host can give.
   - Without a CPU cap, one job can still slow mayfly down, but not stop it; CPU starvation does not crash a process the way memory does.
+
+## 033. Serve only private repositories that do not run fork pull request workflows
+- **Date:** 2026-11-29
+- **Status:** accepted
+- **Context:** #39, boundary ④ of the threat model. A fork pull request lets someone outside the repository choose the code a worker runs. GitHub hands a queued job to any idle runner with matching labels, not to the runner created for it: a warm runner, or a JIT runner registered for another job, can take a fork's job. So refusing one job does not stop it from running; only refusing the whole repository does. In private repositories, GitHub runs no workflow from a fork pull request unless the owner turns on "Run workflows from fork pull requests".
+- **Options considered:**
+  - **A. Private repositories, plus a check of that setting:** read the repository's visibility and the setting through the API, cache the answer, and register no runner while either fails. Two calls per repository per minute; the App's Administration permission already covers the setting.
+  - **B. Private repositories only, from the webhook:** no API call, but trusts that the setting stays at GitHub's default.
+  - **C. A per-job check of the run's head repository:** works for public repositories, but leaks whenever any Mayfly runner is idle, so it is no protection on its own.
+- **Decision:** A. The check runs before every runner registration, cold or warm, and every pool sweep refreshes it for pooled repositories. A refused repository gets no new runner, and its idle warm runners are retired at once. The verdict is cached for one minute. If the policy cannot be read, the repository is refused: Mayfly fails closed.
+- **Consequences:**
+  - Public and internal repositories are never served, whoever opens the pull requests.
+  - Turning on fork pull request workflows in a private repository stops Mayfly within about 90 seconds (the one-minute cache plus a 30s pool sweep). In that window, an idle warm runner registered before the change can still take a fork's job.
+  - A refused job stays queued on GitHub until another runner takes it or GitHub cancels it after 24h. It is logged as `job refused` and counted under `stage="policy"` in `mayfly_provision_failures_total`.
+  - A GitHub outage on the policy endpoints delays jobs instead of letting them through.
