@@ -44,6 +44,8 @@ type Provisioner struct {
 	retry   retry.Policy
 	metrics *metrics.Mayfly
 	now     func() time.Time
+	// policy refuses repositories where fork pull requests could run; nil serves every repository.
+	policy *policyCache
 	// pool is nil when no repository keeps warm runners.
 	pool *pool
 }
@@ -56,6 +58,8 @@ type Options struct {
 	Workers int
 	// QueueSize is how many jobs may wait for a free worker.
 	QueueSize int
+	// Policy reads whether a repository may be served (decision 033). nil serves every repository, for tests only.
+	Policy RepoPolicyReader
 	// HostTag goes into every runner name after the mayfly prefix (decision 031); empty leaves names untagged.
 	HostTag string
 	// Metrics receives job and worker metrics; nil uses unregistered ones.
@@ -83,6 +87,7 @@ func New(jit JITIssuer, backend worker.Backend, opts Options, logger *slog.Logge
 		metrics: m,
 		now:     time.Now,
 	}
+	p.policy = newPolicyCache(opts.Policy, func() time.Time { return p.now() })
 	p.pool = newPool(p, opts.Pool, opts.HostTag)
 	if p.pool != nil {
 		m.RegisterPool(p.pool.snapshot)
@@ -215,6 +220,11 @@ func (p *Provisioner) handle(ctx context.Context, job workflow.Job) {
 			log.Info("job dropped while registering runner")
 			return
 		}
+		if errors.Is(err, ErrRepoRefused) {
+			p.metrics.ProvisionFailures.WithLabelValues(metrics.StagePolicy).Inc()
+			log.Warn("job refused, no runner registered", logkey.Reason, err)
+			return
+		}
 		p.metrics.ProvisionFailures.WithLabelValues(metrics.StageJITConfig).Inc()
 		log.Error("jit config failed", logkey.Err, err)
 		return
@@ -249,6 +259,10 @@ func (p *Provisioner) handle(ctx context.Context, job workflow.Job) {
 // register registers a JIT runner on repo, named by newName, retrying temporary failures.
 // It returns the runner's name and its one-shot config.
 func (p *Provisioner) register(ctx context.Context, installationID int64, repo string, newName func() (string, error), log *slog.Logger) (string, github.JITConfig, error) {
+	// Before any registration: a runner on a refused repository could be handed a fork's job by GitHub.
+	if err := p.policy.check(ctx, installationID, repo); err != nil {
+		return "", github.JITConfig{}, err
+	}
 	var name string
 	var cfg github.JITConfig
 	err := retry.Do(ctx, p.retry, func(ctx context.Context) error {
