@@ -461,9 +461,9 @@ Run a steady stream of jobs for 24h and check for orphans, leaks and memory grow
 Switch the project workflows to the Mayfly runner (keeping a hosted-runner fallback for the deploy job).
 - [ ] Recent runs visible on Mayfly runners
 
-### [docs] README with diagram, quick start and benchmark table
-- [ ] Quick start verified on a clean machine
-- [ ] Benchmark table with methodology link
+### **done** [docs] README with diagram, quick start and benchmark table (#44)
+- [x] Quick start verified on a clean machine (a bare `ubuntu:24.04` container with only the listed prerequisites and the host's Docker socket: clone, `.env`, `make compose-dev`, `make smoke` and `make compose-down` passed; it found the port note now in the README)
+- [x] Benchmark table with methodology link
 
 ### [docs] Demo GIF or video (2 minutes)
 - [ ] Embedded in the README
