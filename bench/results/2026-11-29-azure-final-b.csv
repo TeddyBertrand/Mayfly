@@ -1,0 +1,97 @@
+dispatched_at,workflow,runner,iteration,warmup,run_id,job_id,runner_name,conclusion,queue_s,first_step_s,total_s
+2026-11-29T14:37:39Z,go-build,hosted,0,true,46273867707,141380585700,GitHub Actions 1000003107,success,3,5,49
+2026-11-29T14:38:40Z,go-build,mayfly,0,true,46273956848,141380870930,mayfly-azure-warm-428a22,success,2,5,46
+2026-11-29T14:39:34Z,npm-test,hosted,0,true,46274037388,141381132046,GitHub Actions 1000003108,success,3,5,11
+2026-11-29T14:39:57Z,npm-test,mayfly,0,true,46274070666,141381241058,mayfly-azure-warm-54febf,success,1,5,12
+2026-11-29T14:40:19Z,go-build-cached,hosted,0,true,46274109512,141381358781,GitHub Actions 1000003109,success,3,5,15
+2026-11-29T14:40:48Z,go-build-cached,mayfly,0,true,46274153333,141381496742,mayfly-azure-warm-9a79b2,success,1,4,12
+2026-11-29T14:41:10Z,npm-test-cached,hosted,0,true,46274187656,141381606323,GitHub Actions 1000003110,success,3,4,12
+2026-11-29T14:41:33Z,npm-test-cached,mayfly,0,true,46274221105,141381714845,mayfly-azure-warm-1dd00f,success,2,5,13
+2026-11-29T14:41:56Z,go-build,hosted,1,true,46274253257,141381817940,GitHub Actions 1000003111,success,4,7,47
+2026-11-29T14:42:55Z,go-build,mayfly,1,true,46274347762,141382110030,mayfly-azure-warm-88e50d,success,2,5,47
+2026-11-29T14:43:55Z,npm-test,hosted,1,true,46274437811,141382394640,GitHub Actions 1000003112,success,3,4,13
+2026-11-29T14:44:18Z,npm-test,mayfly,1,true,46274470329,141382499393,mayfly-azure-warm-13a3f4,success,1,5,13
+2026-11-29T14:44:41Z,go-build-cached,hosted,1,true,46274503546,141382603189,GitHub Actions 1000003113,success,3,6,16
+2026-11-29T14:45:09Z,go-build-cached,mayfly,1,true,46274547947,141382737247,mayfly-azure-warm-096d39,success,2,5,14
+2026-11-29T14:45:31Z,npm-test-cached,hosted,1,true,46274585023,141382851095,GitHub Actions 1000003114,success,3,4,11
+2026-11-29T14:45:54Z,npm-test-cached,mayfly,1,true,46274620598,141382960964,mayfly-azure-warm-c79a39,success,1,4,12
+2026-11-29T14:46:16Z,go-build,hosted,2,false,46274655912,141383070635,GitHub Actions 1000003115,success,3,5,46
+2026-11-29T14:47:16Z,go-build,mayfly,2,false,46274745433,141383351932,mayfly-azure-warm-b42c1c,success,2,5,47
+2026-11-29T14:48:16Z,npm-test,hosted,2,false,46274834532,141383632830,GitHub Actions 1000003116,success,2,3,8
+2026-11-29T14:48:39Z,npm-test,mayfly,2,false,46274869116,141383740007,mayfly-azure-warm-8e524a,success,1,5,12
+2026-11-29T14:49:01Z,go-build-cached,hosted,2,false,46274902601,141383845392,GitHub Actions 1000003117,success,2,4,16
+2026-11-29T14:49:29Z,go-build-cached,mayfly,2,false,46274942918,141383973008,mayfly-azure-warm-aa5db6,success,2,5,14
+2026-11-29T14:49:52Z,npm-test-cached,hosted,2,false,46274976675,141384077874,GitHub Actions 1000003118,success,2,4,15
+2026-11-29T14:50:20Z,npm-test-cached,mayfly,2,false,46275022929,141384218611,mayfly-azure-warm-b5167a,success,2,6,14
+2026-11-29T14:50:43Z,go-build,hosted,3,false,46275059236,141384331717,GitHub Actions 1000003119,success,3,5,54
+2026-11-29T14:51:48Z,go-build,mayfly,3,false,46275157423,141384644544,mayfly-azure-warm-e94470,success,2,5,46
+2026-11-29T14:52:48Z,npm-test,hosted,3,false,46275250840,141384928614,GitHub Actions 1000003120,success,2,4,15
+2026-11-29T14:53:16Z,npm-test,mayfly,3,false,46275292574,141385061441,mayfly-azure-warm-0f98a2,success,1,5,13
+2026-11-29T14:53:38Z,go-build-cached,hosted,3,false,46275326109,141385167001,GitHub Actions 1000003121,success,3,5,17
+2026-11-29T14:54:06Z,go-build-cached,mayfly,3,false,46275366812,141385299805,mayfly-azure-warm-d2c003,success,2,5,13
+2026-11-29T14:54:29Z,npm-test-cached,hosted,3,false,46275400809,141385404310,GitHub Actions 1000003122,success,3,5,11
+2026-11-29T14:54:51Z,npm-test-cached,mayfly,3,false,46275432706,141385509292,mayfly-azure-warm-52171a,success,2,5,13
+2026-11-29T14:55:14Z,go-build,hosted,4,false,46275466569,141385615939,GitHub Actions 1000003123,success,3,4,32
+2026-11-29T14:55:58Z,go-build,mayfly,4,false,46275531170,141385821252,mayfly-azure-warm-d28765,success,1,5,46
+2026-11-29T14:56:58Z,npm-test,hosted,4,false,46275617439,141386097032,GitHub Actions 1000003124,success,3,5,18
+2026-11-29T14:57:26Z,npm-test,mayfly,4,false,46275658566,141386222907,mayfly-azure-warm-9d0838,success,2,5,13
+2026-11-29T14:57:48Z,go-build-cached,hosted,4,false,46275690456,141386326610,GitHub Actions 1000003125,success,2,5,18
+2026-11-29T14:58:16Z,go-build-cached,mayfly,4,false,46275729839,141386453410,mayfly-azure-warm-f5a205,success,2,5,13
+2026-11-29T14:58:44Z,npm-test-cached,hosted,4,false,46275769258,141386576886,GitHub Actions 1000003126,success,2,4,14
+2026-11-29T14:59:07Z,npm-test-cached,mayfly,4,false,46275799188,141386678029,mayfly-azure-warm-40d8f5,success,1,5,13
+2026-11-29T14:59:35Z,go-build,hosted,5,false,46275838691,141386805023,GitHub Actions 1000003127,success,3,6,47
+2026-11-29T15:00:35Z,go-build,mayfly,5,false,46275939084,141387102101,mayfly-azure-warm-dea287,success,2,5,46
+2026-11-29T15:01:35Z,npm-test,hosted,5,false,46276043247,141387408749,GitHub Actions 1000003128,success,2,4,12
+2026-11-29T15:01:58Z,npm-test,mayfly,5,false,46276079325,141387521151,mayfly-azure-warm-ce4a58,success,1,4,12
+2026-11-29T15:02:21Z,go-build-cached,hosted,5,false,46276116306,141387634491,GitHub Actions 1000003129,success,2,3,10
+2026-11-29T15:02:43Z,go-build-cached,mayfly,5,false,46276151463,141387744322,mayfly-azure-warm-ac4f08,success,2,5,13
+2026-11-29T15:03:06Z,npm-test-cached,hosted,5,false,46276187642,141387853302,GitHub Actions 1000003130,success,2,5,19
+2026-11-29T15:03:34Z,npm-test-cached,mayfly,5,false,46276233374,141387989425,mayfly-azure-warm-455fdd,success,1,4,13
+2026-11-29T15:03:57Z,go-build,hosted,6,false,46276268297,141388103987,GitHub Actions 1000003131,success,2,4,39
+2026-11-29T15:04:46Z,go-build,mayfly,6,false,46276345435,141388348004,mayfly-azure-warm-391a70,success,1,5,46
+2026-11-29T15:05:46Z,npm-test,hosted,6,false,46276444625,141388652046,GitHub Actions 1000003132,success,2,4,11
+2026-11-29T15:06:09Z,npm-test,mayfly,6,false,46276479188,141388762265,mayfly-azure-warm-ffaa5d,success,2,6,13
+2026-11-29T15:06:32Z,go-build-cached,hosted,6,false,46276515112,141388872608,GitHub Actions 1000003133,success,3,6,21
+2026-11-29T15:07:05Z,go-build-cached,mayfly,6,false,46276570982,141389047735,mayfly-azure-warm-b99bb2,success,2,5,13
+2026-11-29T15:07:29Z,npm-test-cached,hosted,6,false,46276608232,141389163983,GitHub Actions 1000003134,success,2,3,9
+2026-11-29T15:07:52Z,npm-test-cached,mayfly,6,false,46276642587,141389275419,mayfly-azure-warm-56c740,success,2,5,13
+2026-11-29T15:08:14Z,go-build,hosted,7,false,46276678103,141389396111,GitHub Actions 1000003135,success,3,6,47
+2026-11-29T15:09:14Z,go-build,mayfly,7,false,46276774754,141389687775,mayfly-azure-warm-27f075,success,2,5,46
+2026-11-29T15:10:14Z,npm-test,hosted,7,false,46276869789,141389987146,GitHub Actions 1000003136,success,2,4,10
+2026-11-29T15:10:37Z,npm-test,mayfly,7,false,46276909961,141390103322,mayfly-azure-warm-cf438c,success,2,5,12
+2026-11-29T15:10:59Z,go-build-cached,hosted,7,false,46276947368,141390218173,GitHub Actions 1000003137,success,3,5,14
+2026-11-29T15:11:22Z,go-build-cached,mayfly,7,false,46276984530,141390335954,mayfly-azure-warm-5a1e26,success,2,5,14
+2026-11-29T15:11:44Z,npm-test-cached,hosted,7,false,46277018822,141390446183,GitHub Actions 1000003138,success,2,4,11
+2026-11-29T15:12:07Z,npm-test-cached,mayfly,7,false,46277056624,141390561483,mayfly-azure-warm-3274d0,success,1,5,13
+2026-11-29T15:12:35Z,go-build,hosted,8,false,46277103424,141390702892,GitHub Actions 1000003139,success,3,5,54
+2026-11-29T15:13:40Z,go-build,mayfly,8,false,46277205777,141391029371,mayfly-azure-warm-b69c59,success,2,5,46
+2026-11-29T15:14:40Z,npm-test,hosted,8,false,46277299875,141391324927,GitHub Actions 1000003140,success,2,4,11
+2026-11-29T15:15:03Z,npm-test,mayfly,8,false,46277336505,141391439792,mayfly-azure-warm-13f8d3,success,2,5,13
+2026-11-29T15:15:25Z,go-build-cached,hosted,8,false,46277375443,141391554345,GitHub Actions 1000003141,success,2,4,14
+2026-11-29T15:15:53Z,go-build-cached,mayfly,8,false,46277420931,141391698048,mayfly-azure-warm-d7369f,success,2,5,13
+2026-11-29T15:16:16Z,npm-test-cached,hosted,8,false,46277456905,141391813621,GitHub Actions 1000003142,success,2,4,11
+2026-11-29T15:16:38Z,npm-test-cached,mayfly,8,false,46277491266,141391928911,mayfly-azure-warm-7a3ce6,success,2,5,13
+2026-11-29T15:17:01Z,go-build,hosted,9,false,46277525190,141392037889,GitHub Actions 1000003143,success,2,5,38
+2026-11-29T15:17:51Z,go-build,mayfly,9,false,46277602424,141392281058,mayfly-azure-warm-e1f54c,success,2,5,47
+2026-11-29T15:18:50Z,npm-test,hosted,9,false,46277697149,141392578422,GitHub Actions 1000003144,success,3,5,12
+2026-11-29T15:19:13Z,npm-test,mayfly,9,false,46277733309,141392693501,mayfly-azure-warm-ab9200,success,2,5,13
+2026-11-29T15:19:35Z,go-build-cached,hosted,9,false,46277768581,141392811540,GitHub Actions 1000003145,success,3,4,15
+2026-11-29T15:20:03Z,go-build-cached,mayfly,9,false,46277813617,141392962364,mayfly-azure-warm-82ab73,success,2,5,14
+2026-11-29T15:20:26Z,npm-test-cached,hosted,9,false,46277853958,141393087487,GitHub Actions 1000003146,success,2,4,10
+2026-11-29T15:20:48Z,npm-test-cached,mayfly,9,false,46277892228,141393200719,mayfly-azure-warm-b5419f,success,2,5,12
+2026-11-29T15:21:11Z,go-build,hosted,10,false,46277929636,141393317009,GitHub Actions 1000003147,success,2,4,36
+2026-11-29T15:22:00Z,go-build,mayfly,10,false,46278006856,141393558762,mayfly-azure-warm-d64785,success,2,5,45
+2026-11-29T15:22:55Z,npm-test,hosted,10,false,46278095092,141393826230,GitHub Actions 1000003148,success,3,5,11
+2026-11-29T15:23:17Z,npm-test,mayfly,10,false,46278132211,141393944541,mayfly-azure-warm-23ad46,success,2,5,13
+2026-11-29T15:23:46Z,go-build-cached,hosted,10,false,46278175533,141394079842,GitHub Actions 1000003149,success,2,4,12
+2026-11-29T15:24:08Z,go-build-cached,mayfly,10,false,46278211549,141394191876,mayfly-azure-warm-051256,success,2,5,13
+2026-11-29T15:24:31Z,npm-test-cached,hosted,10,false,46278246382,141394305910,GitHub Actions 1000003150,success,2,4,14
+2026-11-29T15:24:59Z,npm-test-cached,mayfly,10,false,46278288087,141394435718,mayfly-azure-warm-deab3f,success,2,5,13
+2026-11-29T15:25:21Z,go-build,hosted,11,false,46278325482,141394551274,GitHub Actions 1000003151,success,3,5,38
+2026-11-29T15:26:11Z,go-build,mayfly,11,false,46278398555,141394789680,mayfly-azure-warm-c1a01e,success,2,5,47
+2026-11-29T15:27:11Z,npm-test,hosted,11,false,46278488886,141395081807,GitHub Actions 1000003152,success,2,5,17
+2026-11-29T15:27:39Z,npm-test,mayfly,11,false,46278530715,141395214561,mayfly-azure-warm-87d14e,success,1,5,12
+2026-11-29T15:28:01Z,go-build-cached,hosted,11,false,46278562985,141395318569,GitHub Actions 1000003153,success,3,4,16
+2026-11-29T15:28:29Z,go-build-cached,mayfly,11,false,46278605010,141395450947,mayfly-azure-warm-a683a7,success,2,5,14
+2026-11-29T15:28:52Z,npm-test-cached,hosted,11,false,46278638145,141395554841,GitHub Actions 1000003154,success,3,6,22
+2026-11-29T15:29:25Z,npm-test-cached,mayfly,11,false,46278686143,141395710985,mayfly-azure-warm-8a5a84,success,2,5,13

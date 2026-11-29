@@ -372,6 +372,56 @@ Medians, with the range of total time. Work is total minus first step.
 - **Heavier I/O.** Both workloads write tens to a few hundred MB. A large monorepo build or many parallel jobs could behave differently.
 - **Memory pressure.** With `MAYFLY_WORKERS=1` the host never ran short; the cost of pinned memory with several workers at once was not measured.
 
+## Final M5 stack of 2026-11-29 (Azure)
+
+The M5 closing benchmark (#37): everything M5 kept, together, against GitHub-hosted runners, twice for repeatability, then once without the package proxies (#35, decision 030) to isolate them.
+
+| | |
+|---|---|
+| Host | the baseline's: Azure `Standard_B2als_v2` (2 vCPU AMD, 4 GB), Denmark East, `MAYFLY_WORKERS=1` |
+| Mayfly | release `0.4.6`: worker image, warm pool on the demo repo, local cache server, Go and npm proxies, `host_tag = "azure"`. tmpfs off (decision 029) |
+| Runs A and B | `hosted,mayfly`, `go-build,npm-test,go-build-cached,npm-test-cached`, 2 warm-up + 10 measured iterations per cell, `-host-tag azure` |
+| Proxies off | `mayfly` only, same settings, right after B on the same VM: the two proxy URLs cleared in the host's `.env` and Mayfly restarted, so the cache, the pool and the machine stayed the same. Through Terraform the change would have replaced the VM |
+| Runs | [A](../bench/results/2026-11-29-azure-final-a.md) ([CSV](../bench/results/2026-11-29-azure-final-a.csv)), [B](../bench/results/2026-11-29-azure-final-b.md) ([CSV](../bench/results/2026-11-29-azure-final-b.csv)), [proxies off](../bench/results/2026-11-29-azure-final-noproxy.md) ([CSV](../bench/results/2026-11-29-azure-final-noproxy.csv)). 0 failed and 0 foreign jobs out of 240; every Mayfly job ran on a `mayfly-azure-` runner |
+
+### A first attempt that measured two hosts
+
+The first run of the day, on 0.4.5, was discarded ([CSV](../bench/results/2026-11-29-azure-full-a.csv), kept as evidence and left out of every table). 11 of 20 Mayfly npm jobs failed: Verdaccio was OOM-killed 42 times at its 256 MB limit while serving large tarballs (#176, now 512 MB; a cold `npm ci` of the demo peaks at about 350 MiB). And the Go timings split into two groups, 13s and 27-29s. The slow jobs had run on the owner's local dev Mayfly, which pooled the same repo with the stock runner image, so they downloaded Go again and used no proxy. GitHub gives a job to any idle runner with the right labels, and both instances named their runners alike, so nothing flagged it. Runner names now carry a host tag and `bench run -host-tag` records such jobs as `foreign` and stops after two in a row (#177, decision 031). Before these runs, a short run with the local stack still up stopped exactly that way.
+
+### Results
+
+Median total time, with the range.
+
+| workflow | hosted, A / B | Mayfly, A / B | Mayfly, proxies off |
+|---|---|---|---|
+| go-build | 44.5s / 42.5s (32-54s) | 46s / 46s (45-48s) | 46s (45-47s) |
+| npm-test | 16s / 11.5s (8-23s) | 13s / 13s (12-13s) | 13s (12-14s) |
+| go-build-cached | 17s / 15.5s (10-21s) | 13s / 13s (12-14s) | 13s (13-14s) |
+| npm-test-cached | 14s / 12.5s (9-24s) | 13s / 13s (12-14s) | 13s (12-14s) |
+
+- **Mayfly repeats to the second.** All four medians are identical in A, B and the proxies-off run, and no Mayfly job strayed more than 2s from them. Hosted medians moved up to 28% between A and B (`npm-test`, 16s to 11.5s), so `bench compare` flags two hosted cells and no Mayfly one.
+- **Against hosted runners, Mayfly is on par, and faster only on the cached Go build.** It is 2.5-4s faster on `go-build-cached`. On both npm workflows it sits within hosted's spread: 1s faster in A and 0.5s slower in B on the cached one, 3s faster in A and 1.5s slower in B on the cold one. Cold `go-build` is 1.5-3.5s slower: the build itself runs on 2 slower vCPUs.
+- **The brief's 30-50% target is not reached.** The best cell, `go-build-cached`, is 16-24% faster than hosted. Every Mayfly job here takes 13s, of which about 5s pass before the first step (queue 2s, then `Set up job` and the runner's own start), so the workflow's own steps are no longer where the remaining time is.
+- **The first-step target is met.** The first step starts after a median 5s on Mayfly, against the brief's under 10s, and against 4-5.5s on hosted.
+- **The package proxies change nothing measurable here.** With them off the medians are the same. The steps they act on take 0-2s either way: `go mod download` has a median of 0s with Athens and 1s without, `npm ci` 2s in both. The demo depends on a handful of Go modules and a few dozen npm packages, and the Azure VM downloads them from the public registries in about a second. They stay an off-by-default option for repositories with heavier dependency trees or a slower uplink.
+
+### What M5 changed, step by step
+
+| workflow | baseline (0.2.6) | worker image and pool (0.3.9) | plus local cache (0.4.1) | final stack (0.4.6) |
+|---|---|---|---|---|
+| go-build | 85s | 45s | | 46s |
+| npm-test | 31s | 13s | | 13s |
+| go-build-cached | | | 13s | 13s |
+| npm-test-cached | | | 12s | 13s |
+
+Medians of run A of each earlier section. Cold jobs went from about twice hosted to on par with it through the worker image and the pool (M4); M5's cache brought the cached variants under hosted. The proxies, tmpfs and the release fixes kept those numbers and added none.
+
+### What this does not show
+
+- **A real repository.** The brief's target is set "on a real repo". The demo's workflows are short and their dependencies few, which caps what caching and proxies can save.
+- **Concurrency.** Jobs run one at a time with `MAYFLY_WORKERS=1`, as in every run so far.
+- **The 1s resolution.** Differences of 1s or less between cells, such as `npm-test-cached`, are within the noise of GitHub's timestamps.
+
 ## Running it
 
 The harness dispatches workflows, which needs a token with Actions write on the demo repo. Your `gh` login has it; the GitHub App deliberately does not (read only), so the harness never uses App credentials.
