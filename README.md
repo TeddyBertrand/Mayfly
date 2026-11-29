@@ -57,4 +57,15 @@ The local cache server ships in release 0.4.1. With it and the warm pool, Mayfly
 
 Keeping each worker's scratch directories in memory (tmpfs, release 0.4.4, [details](docs/benchmarks.md#worker-tmpfs-of-2026-11-2728-azure)) saved about 1s per job, at the limit of the timestamps' resolution, for up to 247 MB of pinned memory per job. It stays an off-by-default option.
 
+The final M5 stack (release 0.4.6, 2026-11-29, [details](docs/benchmarks.md#final-m5-stack-of-2026-11-29-azure)): worker image, warm pool, local cache and package proxies, run twice against hosted runners.
+
+| workflow | GitHub-hosted, A / B | Mayfly, A / B |
+|---|---|---|
+| go-build | 44.5s / 42.5s | 46s / 46s |
+| npm-test | 16s / 11.5s | 13s / 13s |
+| go-build-cached | 17s / 15.5s | 13s / 13s |
+| npm-test-cached | 14s / 12.5s | 13s / 13s |
+
+Mayfly gave the same median in both runs on every workflow, while hosted runners moved by up to 28%. It is on par with hosted runners, and 16-24% faster on the cached Go build: short of the brief's 30-50% target on these short demo workflows. The first step starts after 5s, inside the under-10s target. The package proxies saved nothing measurable here, since the demo's dependencies download in about a second.
+
 **Status:** M1 core loop works: a `workflow_job` webhook starts a one-job Docker runner that is removed afterwards.
