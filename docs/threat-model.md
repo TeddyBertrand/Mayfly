@@ -8,7 +8,7 @@ The method is STRIDE per trust boundary: every place where data crosses from a l
 
 - One host runs everything: Caddy, mayfly, the reaper, Prometheus, Grafana, the cache server and the package proxies, and the workers.
 - **A CI runner runs code that Mayfly did not write, by design.** Whoever controls a job's steps controls a process inside a worker. Most of this model is about keeping that process inside its container.
-- The repositories that use Mayfly are private or only run trusted pull requests. Fork pull requests are boundary ④, and the protection itself is #39.
+- Mayfly serves only private repositories that do not run workflows from fork pull requests, and checks it (decision 033). Fork pull requests are boundary ④.
 - The owner's GitHub account, the GitHub App's settings and the Azure subscription are trusted. Their compromise is out of scope.
 
 ## Assets
@@ -85,7 +85,7 @@ The workflow's code runs as `runner`, which has passwordless `sudo` in the worke
 
 | | Threat | Mitigation or accepted risk |
 |---|---|---|
-| S, E | A stranger opens a pull request from a fork and its workflow runs on Mayfly, with everything boundary ③ allows | Today, only by scope: Mayfly is meant for private repositories, where forks need the owner's access, or for repositories whose settings require approval for fork workflows. **Open:** #39 makes Mayfly refuse such jobs itself |
+| S, E | A stranger opens a pull request from a fork and its workflow runs on Mayfly, with everything boundary ③ allows | Before registering any runner, cold or warm, Mayfly reads the repository's visibility and its "run workflows from fork pull requests" setting, and refuses a public repository or one with the setting on; idle warm runners of a refused repository are retired at once (decision 033, `internal/provisioner/policy.go`). The check is per repository because GitHub gives a job to any idle runner with matching labels. If the policy cannot be read, the repository is refused. **Accepted:** the verdict is cached for a minute, so for up to about 90 seconds after the setting is turned on, an idle warm runner can still take a fork's job |
 | I | A workflow from a fork reads the repository's secrets | GitHub does not give repository secrets to `pull_request` workflows from forks. A `pull_request_target` workflow does, and checking out the PR's code in it is the repository owner's mistake to avoid; Mayfly cannot tell |
 | D | Anyone who can trigger workflows runs many long jobs on the owner's bill | The queue and worker caps of boundary ①, and the worker timeout. **Accepted:** there is no per-repository quota |
 
@@ -97,7 +97,7 @@ The workflow's code runs as `runner`, which has passwordless `sudo` in the worke
 | Default capabilities on workers | ③ E | **Mitigated** by #189 (decision 032): 7 capabilities kept out of Docker's 14. `sudo` stays, since jobs expect it, so `no-new-privileges`, which breaks setuid, is not set |
 | No disk limit on workers | ③ D | **Open:** a job can fill the host's disk through its container's writable layer. Not decided yet |
 | Cache scoping not tested | ③ T | **Accepted:** scoping rests on the cache server's documented behaviour, as decided when #33 was closed as not planned |
-| Fork pull requests | ④ | **Planned:** #39 |
+| Fork pull requests | ④ | **Mitigated** by #39 (decision 033): only private repositories without fork pull request workflows are served |
 
 ## Not covered
 

@@ -441,9 +441,9 @@ Found by the threat model (boundary ③, denial of service): workers have no mem
 Found by the threat model (boundary ③, elevation of privilege): workers keep Docker's default capabilities and jobs are root inside through `sudo`. Drop the capabilities jobs do not need while keeping `sudo` working. Done with decision 032: 7 capabilities kept out of Docker's 14.
 - [x] Workers run with a reduced capability set, and the demo workflows still pass
 
-### [security] Fork PR protection
-Enforce private repos or trusted PRs only. Ignore or refuse jobs from untrusted forks.
-- [ ] Test with a fork PR confirms no worker starts
+### **done** [security] Fork PR protection (#39)
+Enforce private repos or trusted PRs only. Ignore or refuse jobs from untrusted forks. Done with decision 033: Mayfly serves only private repositories whose "run workflows from fork pull requests" setting is off, checked before every runner registration and at every pool sweep.
+- [x] Test with a fork PR confirms no worker starts (tested by turning the fork setting on for `mayfly-demo` instead of opening a real fork PR: the idle warm runner was retired after 63s, a dispatched job was refused with no worker, and turning the setting off brought the pool back and ran the queued job)
 
 ### [docs] Design decisions document
 Why Go, why JIT, why Docker first, why this cache design, and what was left out.
