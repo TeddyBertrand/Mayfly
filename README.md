@@ -27,7 +27,7 @@ bench/
   results/         benchmark CSVs and summaries
 ```
 
-The receiver and provisioner share one binary so they can pass jobs through an in-memory queue ([decision 001](docs/design-decisions.md)). Each component keeps its own `internal/` package, so splitting them later stays cheap. `internal/` keeps the code private to this module.
+Why it is built this way (Go, JIT runners, Docker first, the cache design, and what was left out) is in [docs/design-overview.md](docs/design-overview.md). The receiver and provisioner share one binary so they can pass jobs through an in-memory queue ([decision 001](docs/design-decisions.md)). Each component keeps its own `internal/` package, so splitting them later stays cheap. `internal/` keeps the code private to this module.
 
 Build everything with:
 

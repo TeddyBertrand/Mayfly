@@ -445,16 +445,16 @@ Found by the threat model (boundary ③, elevation of privilege): workers keep D
 Enforce private repos or trusted PRs only. Ignore or refuse jobs from untrusted forks.
 - [ ] Test with a fork PR confirms no worker starts
 
-### [docs] Design decisions document
-Why Go, why JIT, why Docker first, why this cache design, and what was left out.
-- [ ] Reviewed for accuracy against the code
+### **done** [docs] Design decisions document (#40)
+Why Go, why JIT, why Docker first, why this cache design, and what was left out. Written as `docs/design-overview.md`, a narrative that links to the numbered entries of `docs/design-decisions.md`.
+- [x] Reviewed for accuracy against the code
 
 ### [observability] Cost-per-job panel
 Compute infrastructure cost divided by jobs run and show it on the dashboard.
 - [ ] Hourly price configurable
 
-### [bench] 24h soak test
-Run a steady stream of jobs for 24h and check for orphans, leaks and memory growth.
+### [bench] 24h soak test (dropped)
+Run a steady stream of jobs for 24h and check for orphans, leaks and memory growth. Dropped on 2026-11-29 as too time-consuming on the cloud host: #42 closed as not planned.
 - [ ] Zero orphaned workers at the end
 
 ### [ci] Run this project's own CI on Mayfly
