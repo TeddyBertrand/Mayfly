@@ -108,7 +108,7 @@ func TestRunnerName(t *testing.T) {
 	pattern := regexp.MustCompile(`^mayfly-123456789-[0-9a-f]{6}$`)
 	seen := map[string]bool{}
 	for range 100 {
-		name, err := RunnerName(123456789)
+		name, err := RunnerName("", 123456789)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,11 +125,38 @@ func TestRunnerName(t *testing.T) {
 // TestWarmRunnerName checks warm names keep the mayfly prefix the reaper relies on, with no job ID.
 func TestWarmRunnerName(t *testing.T) {
 	pattern := regexp.MustCompile(`^mayfly-warm-[0-9a-f]{6}$`)
-	name, err := WarmRunnerName()
+	name, err := WarmRunnerName("")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !pattern.MatchString(name) || !strings.HasPrefix(name, RunnerNamePrefix) {
 		t.Errorf("name %q does not match %s", name, pattern)
+	}
+}
+
+// TestHostTaggedNames checks a host tag sits after the mayfly prefix, so the reaper still matches,
+// and that HostPrefix tells tagged names apart.
+func TestHostTaggedNames(t *testing.T) {
+	job, err := RunnerName("azure", 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	warm, err := WarmRunnerName("azure")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, pattern := range map[string]*regexp.Regexp{
+		job:  regexp.MustCompile(`^mayfly-azure-42-[0-9a-f]{6}$`),
+		warm: regexp.MustCompile(`^mayfly-azure-warm-[0-9a-f]{6}$`),
+	} {
+		if !pattern.MatchString(name) || !strings.HasPrefix(name, RunnerNamePrefix) {
+			t.Errorf("name %q does not match %s", name, pattern)
+		}
+		if !strings.HasPrefix(name, HostPrefix("azure")) || strings.HasPrefix(name, HostPrefix("local")) {
+			t.Errorf("name %q: wrong HostPrefix match", name)
+		}
+	}
+	if got := HostPrefix(""); got != RunnerNamePrefix {
+		t.Errorf("HostPrefix(\"\") = %q, want %q", got, RunnerNamePrefix)
 	}
 }

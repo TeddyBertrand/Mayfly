@@ -381,3 +381,18 @@ Each entry records one decision, the options considered and the consequences. En
   - Two more services hold memory (about 160 MB) and disk on the 4 GB host, and must be kept up to date.
   - If a proxy is down, Go and npm fail instead of falling back to the internet, so jobs depend on it while the switch is on.
   - Workflows that set their own `GOPROXY` or registry bypass the proxies.
+
+## 031. Host tag in runner names, checked by the benchmark
+- **Date:** 2026-11-29
+- **Status:** accepted
+- **Context:** #177. In the first #37 run, the local dev Mayfly (stock runner image, warm pool on the demo repo) took about 70% of the Mayfly jobs meant for the Azure host. GitHub gives a job to any idle runner with matching labels, and both instances named runners `mayfly-warm-<hex>`, so the harness recorded a mix of two setups and nothing flagged it. The jobs API reports only the runner's name, so any check needs the name to say which host made it.
+- **Options considered:**
+  - **A. A host tag in runner names (`MAYFLY_HOST_TAG`), checked per row by `bench -host-tag`:** exact for every job, including an instance started mid-run. Small change in the provisioner and the harness; detects contamination instead of preventing it.
+  - **B. A preflight list of the repo's online runners:** no Mayfly change, but still needs a naming rule to know which runners are expected, and misses an instance started after the check.
+  - **C. A distinct label per host, used by the dispatch:** GitHub never routes to another host, but every demo workflow and bench command must carry the host's label, and the default labels stop working for benchmarks.
+- **Decision:** A. The tag sits after the `mayfly-` prefix (`mayfly-azure-warm-a3f9c1`), which the reaper keeps matching. A Mayfly row from another runner is recorded as `foreign`, left out of the summary, and two in a row stop the run, as two timeouts do. Terraform sets `azure` by default; local stacks stay untagged.
+- **Consequences:**
+  - A benchmark run with `-host-tag` cannot silently mix two instances; the CSV keeps the foreign rows as evidence.
+  - Without `-host-tag`, or with no tag on the host, nothing changes.
+  - Contamination still costs time: the run stops, and the other instance has to be stopped before it is redone.
+  - The reaper still matches every `mayfly-` runner, so one instance can remove another's offline registrations, as before.

@@ -58,6 +58,7 @@ func TestLoadProvisioner(t *testing.T) {
 				"MAYFLY_POOL_MAX": "3", "MAYFLY_POOL_IDLE_TIMEOUT": "10m",
 				"MAYFLY_CACHE_URL": "http://cache:3000", "MAYFLY_WORKER_TMPFS_SIZE": "1500M",
 				"MAYFLY_GO_PROXY_URL": "http://goproxy:3000", "MAYFLY_NPM_REGISTRY_URL": "http://npm-proxy:4873/",
+				"MAYFLY_HOST_TAG": "azure-1",
 			}),
 			want: ProvisionerConfig{
 				App:    GitHubApp{ID: 5714458, Key: []byte("PEM-BYTES"), APIURL: "http://gh.local"},
@@ -66,9 +67,13 @@ func TestLoadProvisioner(t *testing.T) {
 				PoolRepos: []string{"octo/a", "octo/b"}, PoolSize: 3, PoolMax: 3, PoolIdleTimeout: 10 * time.Minute,
 				CacheURL: "http://cache:3000/", TmpfsBytes: 1500 << 20,
 				GoProxyURL: "http://goproxy:3000/", NPMRegistryURL: "http://npm-proxy:4873/",
+				HostTag: "azure-1",
 			},
 		},
-		{name: "go proxy list", env: with(map[string]string{"MAYFLY_GO_PROXY_URL": "http://goproxy:3000,direct"}), wantErr: true},
+		{name: "host tag uppercase", env: with(map[string]string{"MAYFLY_HOST_TAG": "Azure"}), wantErr: true},
+		{name: "host tag edge dash", env: with(map[string]string{"MAYFLY_HOST_TAG": "azure-"}), wantErr: true},
+		{name: "host tag with slash", env: with(map[string]string{"MAYFLY_HOST_TAG": "a/b"}), wantErr: true},
+		{name: "host tag too long", env: with(map[string]string{"MAYFLY_HOST_TAG": "abcdefghijklmnopq"}), wantErr: true}, {name: "go proxy list", env: with(map[string]string{"MAYFLY_GO_PROXY_URL": "http://goproxy:3000,direct"}), wantErr: true},
 		{name: "npm registry without host", env: with(map[string]string{"MAYFLY_NPM_REGISTRY_URL": "http:///"}), wantErr: true},
 		{name: "tmpfs size in bytes", env: with(map[string]string{"MAYFLY_WORKER_TMPFS_SIZE": "abc"}), wantErr: true},
 		{name: "tmpfs size zero", env: with(map[string]string{"MAYFLY_WORKER_TMPFS_SIZE": "0g"}), wantErr: true},
@@ -104,5 +109,14 @@ func TestLoadProvisioner(t *testing.T) {
 				t.Errorf("got %+v, want %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestParseHostTagLength checks the length limit is inclusive and single characters are accepted.
+func TestParseHostTagLength(t *testing.T) {
+	for _, v := range []string{"a", "abcdefghijklmnop"} {
+		if got, err := parseHostTag(v); err != nil || got != v {
+			t.Errorf("parseHostTag(%q) = %q, %v; want it accepted", v, got, err)
+		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -30,6 +31,15 @@ const (
 	urlPathSeparator  = "/"
 	goproxySeparators = ",|"
 )
+
+// maxHostTagLen keeps tagged runner names well under GitHub's 64-character limit.
+const maxHostTagLen = 16
+
+// hostTagEdges is the first and last character of a host tag, which cannot be dashes.
+const hostTagEdges = 2
+
+// hostTagPattern accepts MAYFLY_HOST_TAG values; the name also ends up in API paths and container labels.
+var hostTagPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,` + strconv.Itoa(maxHostTagLen-hostTagEdges) + `}[a-z0-9])?$`)
 
 // byteUnits are the size suffixes MAYFLY_WORKER_TMPFS_SIZE accepts.
 var byteUnits = map[byte]int64{'k': kib, 'm': kib * kib, 'g': kib * kib * kib}
@@ -59,6 +69,8 @@ type ProvisionerConfig struct {
 	// GoProxyURL and NPMRegistryURL are the package proxies workers download from (decision 030); empty keeps the public ones.
 	GoProxyURL     string
 	NPMRegistryURL string
+	// HostTag marks this host in runner names, so a benchmark can spot jobs taken by another instance (decision 031).
+	HostTag string
 }
 
 // LoadProvisioner reads the provisioner settings through getenv and readFile, applying defaults
@@ -114,7 +126,18 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	if cfg.TmpfsBytes, err = parseByteSize(getenv("MAYFLY_WORKER_TMPFS_SIZE")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_TMPFS_SIZE: %w", err)
 	}
+	if cfg.HostTag, err = parseHostTag(getenv("MAYFLY_HOST_TAG")); err != nil {
+		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_HOST_TAG: %w", err)
+	}
 	return cfg, nil
+}
+
+// parseHostTag checks that v is a short lowercase tag such as "azure". An empty v returns "".
+func parseHostTag(v string) (string, error) {
+	if v != "" && !hostTagPattern.MatchString(v) {
+		return "", fmt.Errorf("must be 1-%d lowercase letters, digits or inner dashes, got %q", maxHostTagLen, v)
+	}
+	return v, nil
 }
 
 // parseByteSize reads a positive size such as 1500m or 2g, with binary units (k, m, g) as Docker uses.

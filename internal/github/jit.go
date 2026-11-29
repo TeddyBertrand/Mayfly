@@ -25,6 +25,8 @@ const (
 	defaultRunnerGroupID = 1
 	// runnerSuffixBytes is how many random bytes make a runner name unique; hex doubles the length.
 	runnerSuffixBytes = 3
+	// nameSeparator joins the parts of a runner name.
+	nameSeparator = "-"
 	// workFolder is the runner's work directory, relative to its install directory.
 	workFolder = "_work"
 	// redacted replaces a credential in logs.
@@ -50,23 +52,33 @@ func (j JITConfig) LogValue() slog.Value {
 // warmRunnerTag marks a warm pool runner's name in place of a job ID, since no job exists yet.
 const warmRunnerTag = "warm"
 
-// RunnerName returns a unique runner name that embeds jobID, e.g. "mayfly-123-a3f9c1".
-func RunnerName(jobID int64) (string, error) {
-	return runnerName(strconv.FormatInt(jobID, 10))
+// RunnerName returns a unique runner name that embeds hostTag and jobID, e.g. "mayfly-azure-123-a3f9c1".
+// An empty hostTag gives "mayfly-123-a3f9c1".
+func RunnerName(hostTag string, jobID int64) (string, error) {
+	return runnerName(hostTag, strconv.FormatInt(jobID, 10))
 }
 
-// WarmRunnerName returns a unique name for a warm pool runner, e.g. "mayfly-warm-a3f9c1".
-func WarmRunnerName() (string, error) {
-	return runnerName(warmRunnerTag)
+// WarmRunnerName returns a unique name for a warm pool runner, e.g. "mayfly-azure-warm-a3f9c1".
+// An empty hostTag gives "mayfly-warm-a3f9c1".
+func WarmRunnerName(hostTag string) (string, error) {
+	return runnerName(hostTag, warmRunnerTag)
 }
 
-// runnerName returns RunnerNamePrefix, then tag, then a random hex suffix.
-func runnerName(tag string) (string, error) {
+// HostPrefix returns the start of every runner name registered with hostTag, e.g. "mayfly-azure-".
+func HostPrefix(hostTag string) string {
+	if hostTag == "" {
+		return RunnerNamePrefix
+	}
+	return RunnerNamePrefix + hostTag + nameSeparator
+}
+
+// runnerName returns HostPrefix(hostTag), then tag, then a random hex suffix.
+func runnerName(hostTag, tag string) (string, error) {
 	b := make([]byte, runnerSuffixBytes)
 	if _, err := rand.Read(b); err != nil {
 		return "", fmt.Errorf("runner name: %w", err)
 	}
-	return fmt.Sprintf("%s%s-%s", RunnerNamePrefix, tag, hex.EncodeToString(b)), nil
+	return HostPrefix(hostTag) + tag + nameSeparator + hex.EncodeToString(b), nil
 }
 
 // GenerateJITConfig registers a just-in-time runner called name with labels on repo ("owner/name").

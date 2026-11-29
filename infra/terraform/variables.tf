@@ -64,7 +64,7 @@ variable "app_id" {
 variable "mayfly_version" {
   description = "Release of ghcr.io/teddybertrand/mayfly to run; pinned so every rebuild runs the same code."
   type        = string
-  default     = "0.4.5"
+  default     = "0.4.6"
 
   validation {
     condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.mayfly_version))
@@ -106,6 +106,17 @@ variable "package_proxy_enabled" {
   description = "Run the Go and npm package proxies and point workers at them (decision 030); needs mayfly_version 0.4.5 or later."
   type        = bool
   default     = false
+}
+
+variable "host_tag" {
+  description = "Tag in this host's runner names (MAYFLY_HOST_TAG, decision 031), passed to bench -host-tag; empty leaves names untagged. Needs mayfly_version 0.4.6 or later."
+  type        = string
+  default     = "azure"
+
+  validation {
+    condition     = can(regex("^([a-z0-9]([a-z0-9-]{0,14}[a-z0-9])?)?$", var.host_tag))
+    error_message = "host_tag must be empty or 1-16 lowercase letters, digits or inner dashes."
+  }
 }
 
 variable "worker_tmpfs_size" {

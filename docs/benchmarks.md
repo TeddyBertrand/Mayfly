@@ -56,6 +56,7 @@ The time between the dispatch call and the job's `created_at` (one or two second
 - **Run count.** 10 measured iterations per cell by default, so 72 runs for the default 2 workflows, 3 runner types and 2 + 10 iterations: about 45 minutes.
 - **Failures.** A run that does not succeed is recorded with its conclusion and no timings, counted in the summary's `failed` column and left out of the statistics.
 - **Timeouts.** A run still not completed after 10 minutes is recorded as `timed_out` (a failure) and cancelled, and the benchmark goes on. GitHub occasionally accepts a dispatch and never creates the job: the run stays `queued`, with no jobs and an unevaluated `run-name`. Nothing reaches Mayfly then, and GitHub refuses to cancel such a run (`409`); it expires on its own. Two timeouts in a row stop the benchmark, since that points to a broken setup (Mayfly down, dead tunnel) rather than a glitch. A GitHub error on dispatch also stops it. Either way the CSV keeps every row written so far.
+- **Foreign jobs.** GitHub gives a job to any idle runner with matching labels, so a second Mayfly instance on the same repo (a forgotten local stack, say) can take jobs meant for the host under test. With `-host-tag`, a `mayfly` job whose runner name does not start with `mayfly-<tag>-` is recorded as `foreign` (a failure), and two in a row stop the benchmark (decision 031). The host sets its tag with `MAYFLY_HOST_TAG`; Terraform uses `azure`.
 - **Settling.** The runs and jobs endpoints are updated separately: a run can read `completed` while its job still reads `in_progress` for a few seconds. The harness waits until both agree before measuring.
 
 ## How the summary is computed
@@ -392,6 +393,7 @@ go run ./cmd/bench compare bench/results/$(date -u +%F)-a.csv bench/results/$(da
 | `-runs` | `10` | Measured iterations per cell |
 | `-poll` | `5s` | Status check interval |
 | `-run-timeout` | `10m` | Give up on one run, record it as `timed_out` |
+| `-host-tag` | (empty) | `MAYFLY_HOST_TAG` of the host under test; `mayfly` jobs on other runners are recorded as `foreign`. Empty turns the check off |
 | `-out` | (required) | CSV file; an existing file is never overwritten |
 
 `bench summary file.csv` reprints the table of an earlier run. The summary goes to stdout and progress logs to stderr, so `> results.md` keeps only the table.

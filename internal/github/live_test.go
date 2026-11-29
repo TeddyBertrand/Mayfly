@@ -89,7 +89,7 @@ func TestLiveGenerateJITConfig(t *testing.T) {
 
 	logInstallationAccess(ctx, t, c, installationID)
 
-	name, err := RunnerName(time.Now().Unix())
+	name, err := RunnerName("", time.Now().Unix())
 	if err != nil {
 		t.Fatal(err)
 	}
