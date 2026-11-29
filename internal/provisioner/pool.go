@@ -128,8 +128,9 @@ type pool struct {
 	awaiting map[int64]awaitedClaim
 }
 
-// newPool returns the warm pool for p as configured by opts, or nil when no repository is pooled.
-func newPool(p *Provisioner, opts PoolOptions) *pool {
+// newPool returns the warm pool for p as configured by opts, naming runners with hostTag,
+// or nil when no repository is pooled.
+func newPool(p *Provisioner, opts PoolOptions, hostTag string) *pool {
 	if len(opts.Repos) == 0 {
 		return nil
 	}
@@ -137,7 +138,7 @@ func newPool(p *Provisioner, opts PoolOptions) *pool {
 		p: p, size: opts.Size, max: max(opts.Max, opts.Size), list: opts.Installations, remover: opts.Remover,
 		wake: make(chan struct{}, 1), idleTimeout: opts.IdleTimeout,
 		reserveTimeout: reserveTimeout, sweepInterval: sweepInterval, retryDelay: warmRetryDelay,
-		newName: github.WarmRunnerName,
+		newName: func() (string, error) { return github.WarmRunnerName(hostTag) },
 		repos:   map[string]*warmRepo{}, warm: map[string]*warmRunner{},
 		exited: map[string]*exitedRunner{}, awaiting: map[int64]awaitedClaim{},
 	}

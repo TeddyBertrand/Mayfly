@@ -108,6 +108,17 @@ variable "package_proxy_enabled" {
   default     = false
 }
 
+variable "host_tag" {
+  description = "Tag in this host's runner names (MAYFLY_HOST_TAG, decision 031), passed to bench -host-tag; empty leaves names untagged. Needs mayfly_version 0.4.6 or later."
+  type        = string
+  default     = "azure"
+
+  validation {
+    condition     = can(regex("^([a-z0-9]([a-z0-9-]{0,14}[a-z0-9])?)?$", var.host_tag))
+    error_message = "host_tag must be empty or 1-16 lowercase letters, digits or inner dashes."
+  }
+}
+
 variable "worker_tmpfs_size" {
   description = "Memory budget for each worker's tmpfs mounts (MAYFLY_WORKER_TMPFS_SIZE, decision 029), e.g. 1500m; empty keeps them on disk. Needs mayfly_version 0.4.3 or later."
   type        = string

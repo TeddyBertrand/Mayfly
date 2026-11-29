@@ -98,6 +98,7 @@ func runBench(ctx context.Context, args []string, out io.Writer, logger *slog.Lo
 	fs.IntVar(&cfg.Runs, "runs", defaultRuns, "measured iterations per cell")
 	fs.DurationVar(&cfg.Poll, "poll", defaultPoll, "how often a run's status is checked")
 	fs.DurationVar(&cfg.RunTimeout, "run-timeout", defaultRunTimeout, "give up on one run after this long")
+	fs.StringVar(&cfg.HostTag, "host-tag", "", "MAYFLY_HOST_TAG of the host under test; mayfly jobs on other runners are recorded as foreign")
 	fs.StringVar(&outPath, "out", "", "CSV file to write (required, must not exist)")
 	fs.StringVar(&apiURL, "api", config.DefaultGitHubAPIURL, "GitHub REST API base URL")
 	if err := fs.Parse(args); err != nil {

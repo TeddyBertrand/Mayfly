@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +24,8 @@ type fakeAPI struct {
 	// jobLag is how many jobs calls per run still report in_progress, as GitHub's jobs endpoint can after the run completed.
 	jobLag  int
 	jobSeen map[int64]int
+	// names returns the runner name of run id's job; nil names it after the runner type.
+	names func(id int64) string
 
 	nextID     int64
 	runner     map[int64]string
@@ -64,8 +67,12 @@ func (f *fakeAPI) RunJobs(_ context.Context, _ string, id int64) ([]github.Job, 
 	if f.jobSeen[id] <= f.jobLag {
 		status = "in_progress"
 	}
+	name := f.runner[id] + "-1"
+	if f.names != nil {
+		name = f.names(id)
+	}
 	return []github.Job{{
-		ID: id * 10, RunnerName: f.runner[id] + "-1", Status: status,
+		ID: id * 10, RunnerName: name, Status: status,
 		CreatedAt: at(0), StartedAt: at(8), CompletedAt: at(40),
 		Steps: []github.Step{{Number: 1, Name: "Set up job", StartedAt: at(10)}, {Number: 2, Name: "Run x", StartedAt: at(12)}},
 	}}, nil
@@ -157,6 +164,74 @@ func TestHarnessJobNeverCompletes(t *testing.T) {
 	err := h.Run(context.Background(), cfg, func(r Record) error { recs = append(recs, r); return nil })
 	if !errors.Is(err, errRunTimedOut) || len(recs) != 2 || recs[0].Conclusion != ConclusionTimedOut {
 		t.Errorf("err = %v, records = %+v, want timeouts", err, recs)
+	}
+}
+
+// tagged names run id like the Azure host would for a mayfly run, and foreignIDs like an untagged instance.
+func tagged(api *fakeAPI, foreignIDs ...int64) func(int64) string {
+	return func(id int64) string {
+		if api.runner[id] != MayflyRunner {
+			return api.runner[id] + "-1"
+		}
+		if slices.Contains(foreignIDs, id) {
+			return "mayfly-warm-b9d746"
+		}
+		return "mayfly-azure-warm-05ff84"
+	}
+}
+
+// TestHarnessOneForeign checks that one mayfly job on another instance is recorded as foreign, left out
+// of the summary, and the benchmark goes on.
+func TestHarnessOneForeign(t *testing.T) {
+	api := &fakeAPI{conclusion: func(string) string { return "success" }}
+	api.names = tagged(api, 2)
+	h, cfg := testHarness(api)
+	cfg.HostTag = "azure"
+
+	var recs []Record
+	if err := h.Run(context.Background(), cfg, func(r Record) error { recs = append(recs, r); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) != 4 || recs[1].Conclusion != ConclusionForeign || recs[1].Counts() {
+		t.Fatalf("records = %+v, want the second foreign and not counted", recs)
+	}
+	if recs[3].Conclusion != ConclusionSuccess || recs[2].Conclusion != ConclusionSuccess {
+		t.Errorf("own and hosted jobs should stay success: %+v", recs)
+	}
+}
+
+// TestHarnessForeignInARow checks that two foreign mayfly jobs in a row stop the benchmark, keeping both
+// rows, even with hosted jobs between them.
+func TestHarnessForeignInARow(t *testing.T) {
+	api := &fakeAPI{conclusion: func(string) string { return "success" }}
+	api.names = tagged(api, 2, 4, 6)
+	h, cfg := testHarness(api)
+	cfg.HostTag, cfg.Runs = "azure", 2
+
+	var recs []Record
+	err := h.Run(context.Background(), cfg, func(r Record) error { recs = append(recs, r); return nil })
+	if err == nil || !strings.Contains(err.Error(), "another instance") {
+		t.Fatalf("err = %v, want the foreign stop", err)
+	}
+	if len(recs) != 4 || recs[1].Conclusion != ConclusionForeign || recs[3].Conclusion != ConclusionForeign {
+		t.Errorf("records = %+v, want 4 with both foreign rows", recs)
+	}
+}
+
+// TestHarnessNoHostTag checks that without a host tag no job is ever foreign.
+func TestHarnessNoHostTag(t *testing.T) {
+	api := &fakeAPI{conclusion: func(string) string { return "success" }}
+	api.names = tagged(api, 2, 4)
+	h, cfg := testHarness(api)
+
+	var recs []Record
+	if err := h.Run(context.Background(), cfg, func(r Record) error { recs = append(recs, r); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range recs {
+		if r.Conclusion != ConclusionSuccess {
+			t.Errorf("record %+v: want success with the check off", r)
+		}
 	}
 }
 

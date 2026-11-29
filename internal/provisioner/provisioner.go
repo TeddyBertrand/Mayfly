@@ -56,6 +56,8 @@ type Options struct {
 	Workers int
 	// QueueSize is how many jobs may wait for a free worker.
 	QueueSize int
+	// HostTag goes into every runner name after the mayfly prefix (decision 031); empty leaves names untagged.
+	HostTag string
 	// Metrics receives job and worker metrics; nil uses unregistered ones.
 	Metrics *metrics.Mayfly
 	// Pool keeps warm runners; its zero value disables it.
@@ -76,12 +78,12 @@ func New(jit JITIssuer, backend worker.Backend, opts Options, logger *slog.Logge
 		queue:   make(chan workflow.Job, opts.QueueSize),
 		jobs:    newTracker(),
 		logger:  logger,
-		newName: github.RunnerName,
+		newName: func(jobID int64) (string, error) { return github.RunnerName(opts.HostTag, jobID) },
 		retry:   retry.Default,
 		metrics: m,
 		now:     time.Now,
 	}
-	p.pool = newPool(p, opts.Pool)
+	p.pool = newPool(p, opts.Pool, opts.HostTag)
 	if p.pool != nil {
 		m.RegisterPool(p.pool.snapshot)
 	}

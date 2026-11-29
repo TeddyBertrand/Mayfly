@@ -51,6 +51,8 @@ services:
       # Set to http://goproxy:3000/ and http://npm-proxy:4873/ with the proxy profile on; empty keeps the public ones.
       MAYFLY_GO_PROXY_URL: ${MAYFLY_GO_PROXY_URL:-}
       MAYFLY_NPM_REGISTRY_URL: ${MAYFLY_NPM_REGISTRY_URL:-}
+      # Marks this host in runner names, e.g. mayfly-azure-warm-a3f9c1, for bench -host-tag (decision 031).
+      MAYFLY_HOST_TAG: ${MAYFLY_HOST_TAG:-}
     ports:
       - "${MAYFLY_PUBLISH:-127.0.0.1:8080}:8080"
     healthcheck:
