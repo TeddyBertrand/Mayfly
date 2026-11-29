@@ -396,3 +396,20 @@ Each entry records one decision, the options considered and the consequences. En
   - Without `-host-tag`, or with no tag on the host, nothing changes.
   - Contamination still costs time: the run stops, and the other instance has to be stopped before it is redone.
   - The reaper still matches every `mayfly-` runner, so one instance can remove another's offline registrations, as before.
+
+## 032. Worker resource limits and a reduced capability set
+- **Date:** 2026-11-29
+- **Status:** accepted
+- **Context:** #188 and #189, both found by the threat model (#38, boundary ③). The workflow's code runs as root inside the worker through passwordless `sudo`, as on GitHub-hosted runners. Workers had no memory, CPU or process limit, so one job could starve mayfly and the other services on the host, and they kept Docker's 14 default capabilities, so only the container runtime stood between a job and the host. Measured on the demo jobs: a peak of 417 MiB locally and 689 MB on Azure, and 68 processes. The host has 4 GB and 2 vCPUs for everything.
+- **Options considered:**
+  - **Memory:** 2g by default, 1g by default, or opt-in only.
+  - **Processes:** 4096 or 1024 by default.
+  - **CPU:** opt-in only, or a default of the host's CPUs minus half a core.
+  - **Capabilities:** a fixed reduced set, the same set with a setting to add capabilities back, or `no-new-privileges` on top. `no-new-privileges` stops setuid binaries, so it breaks `sudo`.
+- **Decision:** 2g of memory with swap turned off (`MemorySwap` equal to `Memory`), 4096 processes, CPU uncapped unless `MAYFLY_WORKER_CPUS` is set, each settable through `MAYFLY_WORKER_MEMORY` and `MAYFLY_WORKER_PIDS`. Capabilities: drop all, add back `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID`, `KILL` and `AUDIT_WRITE`, fixed in code. That is the smallest set tested to keep `sudo`, `apt-get install`, Go and npm builds and tests working; without `KILL`, `sudo kill` fails, and without `AUDIT_WRITE`, `sudo` warns on every call.
+- **Consequences:**
+  - A runaway job is OOM-killed at 2g or gets `fork` errors at 4096 processes, and the host stays up: both were checked against the Docker API with the exact request Mayfly sends.
+  - tmpfs pages count against the memory limit, so the config rejects a `MAYFLY_WORKER_TMPFS_SIZE` at or above `MAYFLY_WORKER_MEMORY`.
+  - Jobs lose `NET_RAW`: `ping` fails, and so does raw-socket or ARP traffic toward other workers on the bridge. `MKNOD`, `SYS_CHROOT`, `SETFCAP`, `SETPCAP`, `FSETID` and `NET_BIND_SERVICE` are gone too, so a job cannot listen on a port below 1024.
+  - A repository whose builds need more than 2g must raise `MAYFLY_WORKER_MEMORY`, within what the host can give.
+  - Without a CPU cap, one job can still slow mayfly down, but not stop it; CPU starvation does not crash a process the way memory does.

@@ -433,13 +433,13 @@ Publish v0.4.1 (decision 010) so the local cache server for `actions/cache` (#32
 `docs/threat-model.md`: assets, trust boundaries, threats (fork PRs, runner escape, cache poisoning, secrets exposure, webhook spoofing) and mitigations.
 - [x] Each threat maps to a mitigation or an accepted risk
 
-### [security] Resource limits on worker containers (#188)
-Found by the threat model (boundary ③, denial of service): workers have no memory, CPU or process limit, and only `MAYFLY_WORKER_TIMEOUT` bounds a job. Set `Memory`, `NanoCpus` and `PidsLimit` in the worker's `HostConfig`, sized from the host and `MAYFLY_WORKERS`.
-- [ ] A job that forks or allocates without bound is stopped by its limits, and mayfly stays up
+### **done** [security] Resource limits on worker containers (#188)
+Found by the threat model (boundary ③, denial of service): workers have no memory, CPU or process limit, and only `MAYFLY_WORKER_TIMEOUT` bounds a job. Set `Memory`, `NanoCpus` and `PidsLimit` in the worker's `HostConfig`, sized from the host and `MAYFLY_WORKERS`. Done with decision 032: 2g of memory with no swap and 4096 processes by default, CPU capped on request.
+- [x] A job that forks or allocates without bound is stopped by its limits, and mayfly stays up
 
-### [security] Drop unneeded capabilities from workers (#189)
-Found by the threat model (boundary ③, elevation of privilege): workers keep Docker's default capabilities and jobs are root inside through `sudo`. Drop the capabilities jobs do not need while keeping `sudo` working.
-- [ ] Workers run with a reduced capability set, and the demo workflows still pass
+### **done** [security] Drop unneeded capabilities from workers (#189)
+Found by the threat model (boundary ③, elevation of privilege): workers keep Docker's default capabilities and jobs are root inside through `sudo`. Drop the capabilities jobs do not need while keeping `sudo` working. Done with decision 032: 7 capabilities kept out of Docker's 14.
+- [x] Workers run with a reduced capability set, and the demo workflows still pass
 
 ### [security] Fork PR protection
 Enforce private repos or trusted PRs only. Ignore or refuse jobs from untrusted forks.

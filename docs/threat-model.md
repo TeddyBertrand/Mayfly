@@ -1,6 +1,6 @@
 # Threat model
 
-What an attacker could do to a Mayfly deployment, and what stops them. Each threat ends in a mitigation that exists in the code or the deploy, or in a risk accepted on purpose. Written for release 0.5.0 on the Azure host of decision 014; checked against the code on 2026-11-29.
+What an attacker could do to a Mayfly deployment, and what stops them. Each threat ends in a mitigation that exists in the code or the deploy, or in a risk accepted on purpose. Written for release 0.5.0 on the Azure host of decision 014, plus the worker limits of decision 032, which come after it; checked against the code on 2026-11-29.
 
 The method is STRIDE per trust boundary: every place where data crosses from a less trusted zone into a more trusted one is walked through the six categories (Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege). Cells that do not apply are left out.
 
@@ -77,9 +77,9 @@ The workflow's code runs as `runner`, which has passwordless `sudo` in the worke
 | T | A job leaves something behind for the next job | Every worker is a new container, removed when its job ends (`AutoRemove`), and a warm runner serves one job. Nothing on the worker's disk survives the job |
 | I | A job reads the VM identity's token from the instance metadata service, then Key Vault | iptables drops worker traffic to `169.254.0.0/16` and to the Azure wire server `168.63.129.16` (decision 016, `mayfly-egress` in `cloud-init.yaml`) |
 | I | A job reaches the host or the private network | The same rules drop new connections from the worker bridge to the host (INPUT) and forwarded traffic to the VNet, 10/8, 172.16/12, 192.168/16 and 100.64/10. mayfly, Prometheus and Grafana are on other networks |
-| I | A job reads another job's secrets | Each job runs in its own container with its own JIT config and token. **Accepted:** workers share one bridge, so a job can open connections to another worker, such as an idle warm runner. Workers listen on no port, so there is nothing to connect to |
-| D | A job exhausts the host: memory, processes, disk, CPU | Only time is bounded: `MAYFLY_WORKER_TIMEOUT` stops a job. **Gap, planned in #188:** the worker container has no memory, CPU or process limit, so one job (a fork bomb, a runaway test) can starve mayfly and the other services. See [gaps](#gaps-and-follow-ups) |
-| E | A job escapes its container to the host | Workers are not privileged, get no host path and no Docker socket, and the egress rules hold even for root in the container. **Gap, planned in #189:** workers keep Docker's default capabilities, so a kernel or runtime flaw is the only thing between a job and root on the host. See [gaps](#gaps-and-follow-ups) |
+| I | A job reads another job's secrets | Each job runs in its own container with its own JIT config and token, and without `NET_RAW` it cannot sniff or spoof traffic on the bridge (decision 032). **Accepted:** workers share one bridge, so a job can open connections to another worker, such as an idle warm runner. Workers listen on no port, so there is nothing to connect to |
+| D | A job exhausts the host: memory, processes, disk, CPU | Each worker is capped at 2g of memory with no swap and 4096 processes, so a runaway job is OOM-killed or gets `fork` errors while the host stays up, and `MAYFLY_WORKER_TIMEOUT` bounds its time (decision 032, `internal/worker/docker/limits.go`). CPU is capped only when `MAYFLY_WORKER_CPUS` is set: **accepted**, since CPU starvation slows mayfly but does not stop it. **Open:** disk is not capped, so a job can fill the host's disk through its container's writable layer. See [gaps](#gaps-and-follow-ups) |
+| E | A job escapes its container to the host | Workers are not privileged, get no host path and no Docker socket, and the egress rules hold even for root in the container. They drop every capability and keep only the 7 that `sudo`, package managers and builds need (decision 032), so `NET_RAW`, `MKNOD`, `SYS_CHROOT` and the others are gone. **Accepted:** `no-new-privileges` is not set, because it breaks `sudo`, so root inside the container remains, as on GitHub-hosted runners |
 
 ## ④ Job author to the job
 
@@ -93,8 +93,9 @@ The workflow's code runs as `runner`, which has passwordless `sudo` in the worke
 
 | Gap | Boundary | Answer |
 |---|---|---|
-| No memory, CPU or process limit on workers | ③ D | **Planned:** #188 sets `Memory`, `NanoCpus` and `PidsLimit` in the worker's `HostConfig`, sized from the host and `MAYFLY_WORKERS` |
-| Default capabilities on workers | ③ E | **Planned:** #189 drops the capabilities jobs do not need. `sudo` stays, since jobs expect it, so `no-new-privileges`, which breaks setuid, is not set |
+| No memory, CPU or process limit on workers | ③ D | **Mitigated** by #188 (decision 032): 2g of memory with no swap and 4096 processes by default; CPU capped only on request |
+| Default capabilities on workers | ③ E | **Mitigated** by #189 (decision 032): 7 capabilities kept out of Docker's 14. `sudo` stays, since jobs expect it, so `no-new-privileges`, which breaks setuid, is not set |
+| No disk limit on workers | ③ D | **Open:** a job can fill the host's disk through its container's writable layer. Not decided yet |
 | Cache scoping not tested | ③ T | **Accepted:** scoping rests on the cache server's documented behaviour, as decided when #33 was closed as not planned |
 | Fork pull requests | ④ | **Planned:** #39 |
 

@@ -207,6 +207,12 @@ All settings come from `MAYFLY_*` environment variables (decision 003). Secrets 
 - Key: `engine`, `containerSpec`, `createContainer`, `startContainer`, `waitRemoved`, `removeContainer`, `imageExists`/`pullImage`, `networkExists`/`createNetwork`, `call`/`send`.
 - Failure: `engineError` (a non-2xx answer; 5xx counts as temporary) and `connError` (no answer, always temporary). Both feed `retry.Temporary`. A missing container on removal is not an error.
 
+**`internal/worker/docker/limits.go`**
+- Purpose: confines each worker (decision 032), since the workflow's code runs as root inside it.
+- Key: `Limits` (memory, CPU, processes), `applyLimits` (sets them with swap equal to memory, drops every capability and adds back `workerCaps`), `workerCaps`.
+- Called by: `containerSpec`.
+- Failure: a job over its memory is OOM-killed by the kernel and reported as a failed worker; one over its process count gets `fork` errors. A zero `Limits` field leaves that resource unlimited.
+
 **`internal/worker/docker/inventory.go`**
 - Purpose: lets the reaper see workers without knowing how they were started.
 - Key: `Inventory`, `NewInventory`, `List` (every container with the `mayfly.job_id` label, running or not, rebuilt from its labels), `Remove`, `parseLabelInt`.
