@@ -352,6 +352,14 @@ With `cache_enabled = true`, a fresh host failed `compose up`: the `cache` servi
 - [x] A fresh host with `cache_enabled = true` deploys with no manual step
 - [x] The network keeps the `mayfly-workers` bridge name, so the egress firewall still applies
 
+### **done** [infra] Verdaccio is OOM-killed at its 256 MB limit (#176)
+Under real npm load (the #37 run of 2026-11-29), Verdaccio went over its `mem_limit: 256m` fetching large tarballs such as `vite`: the kernel OOM killer stopped it 42 times and 11 of 20 Mayfly npm jobs failed with `ECONNRESET`. The limit is now 512m; a cold `npm ci` of the demo peaks at about 350 MiB. Athens stays at 256m (35 MiB for a cold `go mod download`).
+- [ ] A 10-job `npm-test` run through the proxy passes with no Verdaccio restart (`RestartCount` stays 0)
+
+### [worker] Some jobs ignore the image's tool cache and reinstall Go (#177)
+With the full stack on (cache, pool and proxies, v0.4.5), about 70% of Go jobs see `RUNNER_TOOL_CACHE=/home/runner/_work/_tool` instead of the image's `/opt/hostedtoolcache`, so `setup-go` downloads Go again (+15 s). Never seen in the earlier pool, cache or tmpfs runs.
+- [ ] 10 `go-build-cached` jobs all report `Found in cache @ /opt/hostedtoolcache`
+
 ### [ci] Release v0.4.5 (#173)
 Publish v0.4.5 (decision 010) with the Go and npm package proxies (#35, decision 030), so the final M5 benchmark (#37) measures the complete stack on a released version. Adds `MAYFLY_GO_PROXY_URL`, `MAYFLY_NPM_REGISTRY_URL`, the `proxy` Compose profile and the Terraform `package_proxy_enabled` switch, off by default. Moves the Terraform default `mayfly_version` to `0.4.5` to keep it aligned.
 - [ ] `VERSION` is `0.4.5` on `dev` and merged into `main`
