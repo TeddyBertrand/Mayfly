@@ -428,3 +428,18 @@ Each entry records one decision, the options considered and the consequences. En
   - Turning on fork pull request workflows in a private repository stops Mayfly within about 90 seconds (the one-minute cache plus a 30s pool sweep). In that window, an idle warm runner registered before the change can still take a fork's job.
   - A refused job stays queued on GitHub until another runner takes it or GitHub cancels it after 24h. It is logged as `job refused` and counted under `stage="policy"` in `mayfly_provision_failures_total`.
   - A GitHub outage on the policy endpoints delays jobs instead of letting them through.
+
+## 034. Host price as a metric, cost per job summed over the host's up time
+- **Date:** 2026-11-29
+- **Status:** accepted
+- **Context:** #41 asks for infrastructure cost divided by jobs run, on the dashboard, with a configurable hourly price. The host exists only while it is in use (decision 014), so the cost has to count the hours it was up, not the hours on the dashboard's clock. A `Standard_B2als_v2` on Linux costs about $0.039-0.043 per hour pay as you go in nearby European regions on 2026-11-29; Denmark East is not listed in Azure's public price API for it.
+- **Options considered:**
+  - **A. An environment variable exported as a gauge:** `MAYFLY_HOST_HOURLY_PRICE`, set by Terraform next to the VM size. Prometheus keeps it over time, so a changed price leaves past costs right.
+  - **B. A Grafana dashboard variable:** no code, but the price lives in the dashboard instead of the deploy and has no history.
+- **Decision:** A. mayfly exports `mayfly_host_hourly_price_dollars` when the price is set. The Cost row computes the host cost as `sum_over_time` of the price times the 15s scrape interval over 3600, which multiplies each sample's price by the time it covers, and divides it by `increase(mayfly_jobs_total)` for the cost per job. Terraform's `host_hourly_price` defaults to 0.04.
+- **Consequences:**
+  - The cost counts only time when mayfly was up and scraped: a destroyed host costs nothing in the panel, as in the bill.
+  - The panel covers the VM only. The disk, the public IP and the bandwidth are left out unless the price is raised to include them.
+  - Prometheus keeps its data on the host, so the history goes with it when the host is destroyed.
+  - The 15s in the queries must follow `scrape_interval` in `prometheus.yml` if it changes.
+  - With no completed job in the range, the cost per job shows no data instead of an infinite or zero figure.

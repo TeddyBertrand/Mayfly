@@ -62,6 +62,7 @@ mayfly:     queued event accepted ─────── in_progress event
 | `mayfly_retries_total` | counter | attempts | `op` | Retried attempts after a temporary failure: `jit_config` (GitHub) or `worker_start` (Docker). |
 | `mayfly_workers_alive` | gauge | workers | | Workers this process started that are not gone yet. |
 | `mayfly_jobs_waiting` | gauge | jobs | | Accepted jobs waiting for a free worker slot (`MAYFLY_WORKERS`). |
+| `mayfly_host_hourly_price_dollars` | gauge | US dollars per hour | | What the host costs per hour, from `MAYFLY_HOST_HOURLY_PRICE` (decision 034). Not exported when unset. The dashboard's Cost row sums it over time, so only the hours the host was up count, and divides by `mayfly_jobs_total` for the cost per job. |
 
 Histogram buckets: queue and boot time use 1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300 and 600 seconds; job duration uses 10 seconds up to 6 hours, GitHub's job limit.
 
