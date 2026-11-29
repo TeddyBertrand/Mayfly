@@ -460,7 +460,9 @@ Switch the project workflows to the Mayfly runner (keeping a hosted-runner fallb
 ### [docs] Demo GIF or video (2 minutes)
 - [ ] Embedded in the README
 
-## M7 - Stretch: Firecracker
+## M7 - Stretch: Firecracker (dropped)
+
+Dropped on 2026-11-29 as not worth the effort for this project: the milestone and #46-#49 were closed as not planned. Kept below as the original plan.
 
 ### [stretch] Spike: run a job inside a Firecracker microVM
 Feasibility check on the host (KVM available, kernel, rootfs).
