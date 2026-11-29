@@ -154,7 +154,8 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    mem_limit: 256m
+    # 256m got it OOM-killed fetching large tarballs such as vite (#176).
+    mem_limit: 512m
 
   # Dashboards from the repo; loopback only, reached on the VM through an SSH tunnel (decision 021).
   grafana:
