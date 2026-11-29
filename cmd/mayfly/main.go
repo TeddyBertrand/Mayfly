@@ -54,6 +54,10 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	price, err := config.LoadHostHourlyPrice(os.Getenv)
+	if err != nil {
+		return err
+	}
 	logger.Info("worker image selected", logkey.Image, pcfg.WorkerImage)
 	key, err := github.ParsePrivateKey(pcfg.App.Key)
 	if err != nil {
@@ -68,6 +72,7 @@ func run(logger *slog.Logger) error {
 
 	reg := metrics.NewRegistry()
 	m := metrics.NewMayfly(reg)
+	m.RegisterHostPrice(price)
 	gh := github.NewClient(pcfg.App.APIURL, pcfg.App.ID, key)
 	backend := docker.New(docker.Options{
 		Socket: pcfg.Docker.Socket, Image: pcfg.WorkerImage, Network: pcfg.WorkerNetwork,

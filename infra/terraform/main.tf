@@ -120,6 +120,7 @@ resource "azurerm_linux_virtual_machine" "host" {
       MAYFLY_NPM_REGISTRY_URL  = var.package_proxy_enabled ? "http://npm-proxy:4873/" : ""
       MAYFLY_WORKER_TMPFS_SIZE = var.worker_tmpfs_size
       MAYFLY_HOST_TAG          = var.host_tag
+      MAYFLY_HOST_HOURLY_PRICE = var.host_hourly_price
       MAYFLY_VERSION           = var.mayfly_version
       MAYFLY_APP_ID            = var.app_id
       MAYFLY_RUNNER_LABELS     = var.runner_labels

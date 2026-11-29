@@ -449,9 +449,9 @@ Enforce private repos or trusted PRs only. Ignore or refuse jobs from untrusted 
 Why Go, why JIT, why Docker first, why this cache design, and what was left out. Written as `docs/design-overview.md`, a narrative that links to the numbered entries of `docs/design-decisions.md`.
 - [x] Reviewed for accuracy against the code
 
-### [observability] Cost-per-job panel
-Compute infrastructure cost divided by jobs run and show it on the dashboard.
-- [ ] Hourly price configurable
+### **done** [observability] Cost-per-job panel (#41)
+Compute infrastructure cost divided by jobs run and show it on the dashboard. Done with decision 034: `MAYFLY_HOST_HOURLY_PRICE` (Terraform `host_hourly_price`, default 0.04) is exported as a gauge, and the dashboard's Cost row shows the cost per job, the host cost and the hours up.
+- [x] Hourly price configurable
 
 ### [bench] 24h soak test (dropped)
 Run a steady stream of jobs for 24h and check for orphans, leaks and memory growth. Dropped on 2026-11-29 as too time-consuming on the cloud host: #42 closed as not planned.
