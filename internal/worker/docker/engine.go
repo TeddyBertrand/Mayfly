@@ -92,6 +92,12 @@ type containerSpec struct {
 		AutoRemove  bool              `json:"AutoRemove"`
 		NetworkMode string            `json:"NetworkMode,omitempty"`
 		Tmpfs       map[string]string `json:"Tmpfs,omitempty"`
+		Memory      int64             `json:"Memory,omitempty"`
+		MemorySwap  int64             `json:"MemorySwap,omitempty"`
+		NanoCpus    int64             `json:"NanoCpus,omitempty"`
+		PidsLimit   int64             `json:"PidsLimit,omitempty"`
+		CapDrop     []string          `json:"CapDrop,omitempty"`
+		CapAdd      []string          `json:"CapAdd,omitempty"`
 	} `json:"HostConfig"`
 }
 
