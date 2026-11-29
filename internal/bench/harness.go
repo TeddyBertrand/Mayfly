@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/TeddyBertrand/Mayfly/internal/github"
@@ -18,6 +19,12 @@ const (
 	ConclusionTimedOut = "timed_out"
 	// maxConsecutiveTimeouts stops the benchmark: one timeout is a GitHub glitch, several in a row a broken setup.
 	maxConsecutiveTimeouts = 2
+	// ConclusionForeign marks a Mayfly job another Mayfly instance ran (decision 031); it counts as failed.
+	ConclusionForeign = "foreign"
+	// maxConsecutiveForeign stops the benchmark: two foreign jobs in a row mean another instance is competing.
+	maxConsecutiveForeign = 2
+	// MayflyRunner is the runner type whose jobs Config.HostTag checks.
+	MayflyRunner = "mayfly"
 )
 
 // errRunTimedOut is a run that did not complete within Config.RunTimeout.
@@ -42,6 +49,9 @@ type Config struct {
 	// Poll is how often a dispatched run is checked; RunTimeout gives up on one run.
 	Poll       time.Duration
 	RunTimeout time.Duration
+	// HostTag is the MAYFLY_HOST_TAG of the host under test; a Mayfly job on a runner without it is foreign.
+	// Empty turns the check off.
+	HostTag string
 }
 
 // Harness dispatches the scheduled runs one at a time and records each job's timing.
@@ -55,13 +65,26 @@ type Harness struct {
 
 // Run executes every item of cfg's schedule in order and passes each record to emit.
 // Runs are sequential so jobs never compete for the same host. A run that times out is cancelled and recorded
-// as timed_out; maxConsecutiveTimeouts in a row, or any other error, stops the benchmark.
+// as timed_out; a Mayfly job another instance ran is recorded as foreign. maxConsecutiveTimeouts or
+// maxConsecutiveForeign in a row, or any other error, stops the benchmark.
 func (h *Harness) Run(ctx context.Context, cfg Config, emit func(Record) error) error {
 	items := Schedule(cfg.Workflows, cfg.Runners, cfg.Warmup, cfg.Runs)
-	timeouts := 0
+	timeouts, foreign := 0, 0
 	for n, it := range items {
 		log := h.Logger.With(logkey.Workflow, it.Workflow, logkey.Runner, it.Runner, logkey.Iteration, it.Iteration)
 		rec, err := h.runOne(ctx, cfg, it)
+		if err == nil && isForeign(cfg, rec) {
+			foreign++
+			rec.Conclusion = ConclusionForeign
+			log.Warn("job ran on another mayfly instance", logkey.RunID, rec.RunID, logkey.RunnerName, rec.RunnerName)
+			if foreign >= maxConsecutiveForeign {
+				_ = emit(rec)
+				return fmt.Errorf("%d mayfly jobs in a row ran on runners without host tag %q, last %s: another instance is taking jobs",
+					foreign, cfg.HostTag, rec.RunnerName)
+			}
+		} else if err == nil && it.Runner == MayflyRunner {
+			foreign = 0
+		}
 		switch {
 		case errors.Is(err, errRunTimedOut):
 			timeouts++
@@ -86,6 +109,12 @@ func (h *Harness) Run(ctx context.Context, cfg Config, emit func(Record) error) 
 			logkey.Total, rec.Total, logkey.Progress, fmt.Sprintf("%d/%d", n+1, len(items)))
 	}
 	return nil
+}
+
+// isForeign reports whether rec is a Mayfly job whose runner lacks cfg.HostTag, so another instance ran it.
+func isForeign(cfg Config, rec Record) bool {
+	return cfg.HostTag != "" && rec.Runner == MayflyRunner && rec.RunnerName != "" &&
+		!strings.HasPrefix(rec.RunnerName, github.HostPrefix(cfg.HostTag))
 }
 
 // runOne dispatches it, waits for the run to complete and measures its single job.
