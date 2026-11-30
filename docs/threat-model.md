@@ -8,7 +8,7 @@ The method is STRIDE per trust boundary: every place where data crosses from a l
 
 - One host runs everything: Caddy, mayfly, the reaper, Prometheus, Grafana, the cache server and the package proxies, and the workers.
 - **A CI runner runs code that Mayfly did not write, by design.** Whoever controls a job's steps controls a process inside a worker. Most of this model is about keeping that process inside its container.
-- Mayfly serves only private repositories that do not run workflows from fork pull requests, and checks it (decision 033). Fork pull requests are boundary ④.
+- Mayfly serves private repositories that do not run workflows from fork pull requests (decision 033), and the public repositories it is told to trust while they require approval for every outside contributor's workflow (decision 035), and checks both. Fork pull requests are boundary ④.
 - The owner's GitHub account, the GitHub App's settings and the Azure subscription are trusted. Their compromise is out of scope.
 
 ## Assets
@@ -86,6 +86,7 @@ The workflow's code runs as `runner`, which has passwordless `sudo` in the worke
 | | Threat | Mitigation or accepted risk |
 |---|---|---|
 | S, E | A stranger opens a pull request from a fork and its workflow runs on Mayfly, with everything boundary ③ allows | Before registering any runner, cold or warm, Mayfly reads the repository's visibility and its "run workflows from fork pull requests" setting, and refuses a public repository or one with the setting on; idle warm runners of a refused repository are retired at once (decision 033, `internal/provisioner/policy.go`). The check is per repository because GitHub gives a job to any idle runner with matching labels. If the policy cannot be read, the repository is refused. **Accepted:** the verdict is cached for a minute, so for up to about 90 seconds after the setting is turned on, an idle warm runner can still take a fork's job |
+| S, E | A fork pull request to a trusted public repository, such as Mayfly's own, runs on Mayfly | A public repository is served only if it is listed in `MAYFLY_TRUSTED_PUBLIC_REPOS` and only while its fork pull request approval policy is `all_external_contributors`, read with the rest of the policy and failing closed (decision 035). No fork's workflow runs before a maintainer approves it. **Accepted:** an approval given by mistake runs that fork's code on the host, inside the limits of boundary ③ |
 | I | A workflow from a fork reads the repository's secrets | GitHub does not give repository secrets to `pull_request` workflows from forks. A `pull_request_target` workflow does, and checking out the PR's code in it is the repository owner's mistake to avoid; Mayfly cannot tell |
 | D | Anyone who can trigger workflows runs many long jobs on the owner's bill | The queue and worker caps of boundary ①, and the worker timeout. **Accepted:** there is no per-repository quota |
 

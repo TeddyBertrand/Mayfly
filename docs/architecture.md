@@ -176,7 +176,7 @@ All settings come from `MAYFLY_*` environment variables (decision 003). Secrets 
 - Failure: JIT registration is retried, then abandoned with a metric. A cancelled job (`dropped`) is logged as info, not as an error. On shutdown, running workers are cancelled and queued jobs are dropped with a warning.
 
 **`internal/provisioner/policy.go`**
-- Purpose: refuses repositories where a fork pull request could run (decision 033), before any runner is registered on them.
+- Purpose: refuses repositories where a fork pull request could run (decision 033), before any runner is registered on them. A public repository listed in `TrustedPublicRepos` is served while it requires approval for every outside contributor's workflow (decision 035).
 - Key: `RepoPolicyReader` (implemented by `github.Client.RepoPolicy`), `ErrRepoRefused`, `policyCache` with `check` (a verdict per repository, kept for `policyTTL`), called from `register` and from the pool's `checkPolicies`.
 - Called by: `register` (cold and warm runners), `pool.checkPolicies` (every sweep, which also retires a refused repository's idle runners).
 - Failure: a public repository or one running fork workflows gives `ErrRepoRefused`, logged as `job refused` and counted under `stage="policy"`. A read error is returned too and not cached, so the repository is refused until a read succeeds: it fails closed.
