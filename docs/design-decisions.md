@@ -103,6 +103,7 @@ Each entry records one decision, the options considered and the consequences. En
   - **C. release-please:** computes the version from commit types and opens a release PR. Fully derived, but adds a third-party action and bot commits typed `chore`, which the commit rules do not allow, and does not know the `refacto` type.
 - **Decision:** A. A `VERSION` file and a release workflow on push to `main`, with a manual dry run.
 - **Consequences:** Releasing a milestone means bumping `VERSION` in the `dev` to `main` PR; forgetting it publishes nothing, which is safe. A push to `main` without a bump is a no-op. The version is stamped into the binary at build time. Release notes come from GitHub's generated list of merged PRs. Revisit if releases need signing or container images.
+- **Update (2026-11-30):** M6, the last milestone, ships as 1.0.0 rather than 0.6.0 (#199): the project is complete, and its configuration and Terraform variables are stable from here. Later fixes are patch versions, and a breaking change would need 2.0.0.
 
 ## 011. Worker state kept in memory
 - **Date:** 2026-11-13
