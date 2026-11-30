@@ -49,14 +49,19 @@ func TestPolicyCache(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
 		pol     github.RepoPolicy
+		trusted []string
 		refused bool
 	}{
-		{"private without fork workflows", github.RepoPolicy{Private: true}, false},
-		{"private with fork workflows", github.RepoPolicy{Private: true, ForkPRWorkflows: true}, true},
-		{"public", github.RepoPolicy{}, true},
+		{"private without fork workflows", github.RepoPolicy{Private: true}, nil, false},
+		{"private with fork workflows", github.RepoPolicy{Private: true, ForkPRWorkflows: true}, nil, true},
+		{"public", github.RepoPolicy{}, nil, true},
+		{"public with approval but not trusted", github.RepoPolicy{ApprovalAllExternal: true}, nil, true},
+		{"trusted public without approval for all", github.RepoPolicy{}, []string{"octo/demo"}, true},
+		{"trusted public with approval for all", github.RepoPolicy{ApprovalAllExternal: true}, []string{"Octo/Demo"}, false},
+		{"trusted list holds another repo", github.RepoPolicy{ApprovalAllExternal: true}, []string{"octo/other"}, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			c := newPolicyCache(&fakePolicy{pol: tt.pol}, time.Now)
+			c := newPolicyCache(&fakePolicy{pol: tt.pol}, time.Now, tt.trusted)
 			if err := c.check(ctx, 9, "octo/demo"); errors.Is(err, ErrRepoRefused) != tt.refused || (!tt.refused && err != nil) {
 				t.Errorf("check = %v, want refused %v", err, tt.refused)
 			}
@@ -65,7 +70,7 @@ func TestPolicyCache(t *testing.T) {
 
 	now := time.Now()
 	f := &fakePolicy{pol: github.RepoPolicy{Private: true}}
-	c := newPolicyCache(f, func() time.Time { return now })
+	c := newPolicyCache(f, func() time.Time { return now }, nil)
 	_ = c.check(ctx, 9, "octo/demo")
 	f.set(github.RepoPolicy{Private: true, ForkPRWorkflows: true}, nil)
 	if err := c.check(ctx, 9, "Octo/Demo"); err != nil || f.count() != 1 {
@@ -128,7 +133,7 @@ func TestRefusedPoolRetiresIdle(t *testing.T) {
 	clock := func() time.Time { return start.Add(policyTTL * time.Duration(ticks.Add(1))) }
 	p, b, logs := startPool(t, 1, installed(), func(w *pool) {
 		w.remover, w.sweepInterval = rem, 5*time.Millisecond
-		w.p.policy = newPolicyCache(f, clock)
+		w.p.policy = newPolicyCache(f, clock, nil)
 	})
 	first := b.next(t)
 

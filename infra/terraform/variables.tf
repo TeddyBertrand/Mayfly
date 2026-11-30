@@ -119,6 +119,12 @@ variable "host_hourly_price" {
   }
 }
 
+variable "trusted_public_repos" {
+  description = "Comma-separated public owner/name repositories Mayfly serves while they require approval for every outside contributor's fork pull request workflow (MAYFLY_TRUSTED_PUBLIC_REPOS, decision 035); empty serves private repositories only. Needs mayfly_version 0.5.1 or later."
+  type        = string
+  default     = ""
+}
+
 variable "host_tag" {
   description = "Tag in this host's runner names (MAYFLY_HOST_TAG, decision 031), passed to bench -host-tag; empty leaves names untagged. Needs mayfly_version 0.4.6 or later."
   type        = string

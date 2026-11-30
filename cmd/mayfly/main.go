@@ -83,7 +83,7 @@ func run(logger *slog.Logger) error {
 	}, logger)
 	prov := provisioner.New(gh, backend, provisioner.Options{
 		Labels: rcfg.RunnerLabels, Workers: pcfg.Workers, QueueSize: pcfg.QueueSize, HostTag: pcfg.HostTag, Metrics: m,
-		Policy: gh,
+		Policy: gh, TrustedPublicRepos: pcfg.TrustedPublicRepos,
 		Pool: provisioner.PoolOptions{
 			Repos: pcfg.PoolRepos, Size: pcfg.PoolSize, Max: pcfg.PoolMax, IdleTimeout: pcfg.PoolIdleTimeout,
 			Installations: gh, Remover: gh,
