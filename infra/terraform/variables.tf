@@ -64,7 +64,7 @@ variable "app_id" {
 variable "mayfly_version" {
   description = "Release of ghcr.io/teddybertrand/mayfly to run; pinned so every rebuild runs the same code."
   type        = string
-  default     = "0.5.0"
+  default     = "1.0.0"
 
   validation {
     condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.mayfly_version))
@@ -109,7 +109,7 @@ variable "package_proxy_enabled" {
 }
 
 variable "host_hourly_price" {
-  description = "What the VM costs per hour in US dollars (MAYFLY_HOST_HOURLY_PRICE, decision 034), for the dashboard's cost per job; 0 leaves it blank. The default is Standard_B2als_v2 on Linux, pay as you go, about 0.039-0.043 in nearby European regions on 2026-11-29. Needs mayfly_version 0.5.1 or later."
+  description = "What the VM costs per hour in US dollars (MAYFLY_HOST_HOURLY_PRICE, decision 034), for the dashboard's cost per job; 0 leaves it blank. The default is Standard_B2als_v2 on Linux, pay as you go, about 0.039-0.043 in nearby European regions on 2026-11-29. Needs mayfly_version 1.0.0 or later."
   type        = number
   default     = 0.04
 
@@ -120,7 +120,7 @@ variable "host_hourly_price" {
 }
 
 variable "trusted_public_repos" {
-  description = "Comma-separated public owner/name repositories Mayfly serves while they require approval for every outside contributor's fork pull request workflow (MAYFLY_TRUSTED_PUBLIC_REPOS, decision 035); empty serves private repositories only. Needs mayfly_version 0.5.1 or later."
+  description = "Comma-separated public owner/name repositories Mayfly serves while they require approval for every outside contributor's fork pull request workflow (MAYFLY_TRUSTED_PUBLIC_REPOS, decision 035); empty serves private repositories only. Needs mayfly_version 1.0.0 or later."
   type        = string
   default     = ""
 }
