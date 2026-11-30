@@ -457,9 +457,9 @@ Compute infrastructure cost divided by jobs run and show it on the dashboard. Do
 Run a steady stream of jobs for 24h and check for orphans, leaks and memory growth. Dropped on 2026-11-29 as too time-consuming on the cloud host: #42 closed as not planned.
 - [ ] Zero orphaned workers at the end
 
-### [ci] Run this project's own CI on Mayfly
-Switch the project workflows to the Mayfly runner (keeping a hosted-runner fallback for the deploy job).
-- [ ] Recent runs visible on Mayfly runners
+### **done** [ci] Run this project's own CI on Mayfly (#43)
+Switch the project workflows to the Mayfly runner (keeping a hosted-runner fallback for the deploy job). Done with decision 035: the repository is public, so Mayfly serves it only as a listed trusted public repository that requires approval for every outside contributor's workflow. `ci.yml` runs on Mayfly while the repository variable `CI_RUNNER` is set and on hosted runners otherwise; `release.yml` stays hosted.
+- [x] Recent runs visible on Mayfly runners (#196's `check` job ran on `mayfly-141734995863-60c3d9` and passed in 63s)
 
 ### **done** [docs] README with diagram, quick start and benchmark table (#44)
 - [x] Quick start verified on a clean machine (a bare `ubuntu:24.04` container with only the listed prerequisites and the host's Docker socket: clone, `.env`, `make compose-dev`, `make smoke` and `make compose-down` passed; it found the port note now in the README)

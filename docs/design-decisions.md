@@ -443,3 +443,18 @@ Each entry records one decision, the options considered and the consequences. En
   - Prometheus keeps its data on the host, so the history goes with it when the host is destroyed.
   - The 15s in the queries must follow `scrape_interval` in `prometheus.yml` if it changes.
   - With no completed job in the range, the cost per job shows no data instead of an infinite or zero figure.
+
+## 035. Serve a listed public repository only while it holds every outside contributor's workflow
+- **Date:** 2026-11-30
+- **Status:** accepted
+- **Context:** #43 runs this project's own CI on Mayfly, but the Mayfly repository is public, and decision 033 refuses public repositories: a fork pull request runs its own copy of the workflow, so a stranger could set `runs-on: [self-hosted, mayfly]` and get code onto the host. A public repository has a setting that holds workflows from forks until a maintainer approves them; at its strictest, `all_external_contributors`, every outside contributor waits. The host also exists only on demand, so CI pointed at it would wait whenever it is down.
+- **Options considered:**
+  - **A. An allowlist of public repositories, checked against that setting:** a listed repository is served only while its approval policy is `all_external_contributors`, read with the rest of the repository policy and failing closed. CI picks its runner from a repository variable, so it falls back to a hosted runner when the variable is unset.
+  - **B. Drop #43:** self-hosting a public repository's CI contradicts the threat model, so leave it out. The cleanest security story, and no CI on Mayfly.
+  - **C. A private mirror repository:** pushes of `main` and `dev` run the same CI on Mayfly in a private copy. Decision 033 stays as it is, but pull requests on the real repository do not run there.
+- **Decision:** A, with `MAYFLY_TRUSTED_PUBLIC_REPOS` (Terraform `trusted_public_repos`, empty by default). An unlisted public repository is refused as before. `ci.yml` runs on `fromJSON(vars.CI_RUNNER || '"ubuntu-24.04"')`; `release.yml` stays on hosted runners, since it builds images with Docker and workers have no daemon. The worker image gains `make`, which the CI runs.
+- **Consequences:**
+  - No fork's code runs on Mayfly before a maintainer clicks "Approve and run". An approval given by mistake runs that code on the host, within the limits of decisions 016 and 032: an accepted risk.
+  - Loosening the setting refuses the repository within the policy cache's minute, and idle warm runners are retired, as in decision 033.
+  - The GitHub App must be installed on the public repository, which gives Mayfly's key Administration access there too ([github-app.md](github-app.md)).
+  - Setting `CI_RUNNER` while no host is up leaves CI queued; unset, CI runs on hosted runners as before.

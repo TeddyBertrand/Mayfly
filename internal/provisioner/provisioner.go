@@ -60,6 +60,9 @@ type Options struct {
 	QueueSize int
 	// Policy reads whether a repository may be served (decision 033). nil serves every repository, for tests only.
 	Policy RepoPolicyReader
+	// TrustedPublicRepos are public "owner/name" repositories served while they require approval for every
+	// outside contributor's workflow (decision 035).
+	TrustedPublicRepos []string
 	// HostTag goes into every runner name after the mayfly prefix (decision 031); empty leaves names untagged.
 	HostTag string
 	// Metrics receives job and worker metrics; nil uses unregistered ones.
@@ -87,7 +90,7 @@ func New(jit JITIssuer, backend worker.Backend, opts Options, logger *slog.Logge
 		metrics: m,
 		now:     time.Now,
 	}
-	p.policy = newPolicyCache(opts.Policy, func() time.Time { return p.now() })
+	p.policy = newPolicyCache(opts.Policy, func() time.Time { return p.now() }, opts.TrustedPublicRepos)
 	p.pool = newPool(p, opts.Pool, opts.HostTag)
 	if p.pool != nil {
 		m.RegisterPool(p.pool.snapshot)

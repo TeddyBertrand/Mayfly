@@ -79,6 +79,9 @@ type ProvisionerConfig struct {
 	// GoProxyURL and NPMRegistryURL are the package proxies workers download from (decision 030); empty keeps the public ones.
 	GoProxyURL     string
 	NPMRegistryURL string
+	// TrustedPublicRepos are public repositories served while they require approval for every outside
+	// contributor's workflow (decision 035); every other public repository is refused.
+	TrustedPublicRepos []string
 	// HostTag marks this host in runner names, so a benchmark can spot jobs taken by another instance (decision 031).
 	HostTag string
 }
@@ -151,6 +154,9 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	}
 	if cfg.WorkerPids, err = parsePositiveInt(getenv, "MAYFLY_WORKER_PIDS", DefaultWorkerPids); err != nil {
 		return ProvisionerConfig{}, err
+	}
+	if cfg.TrustedPublicRepos, err = parseRepos(getenv("MAYFLY_TRUSTED_PUBLIC_REPOS")); err != nil {
+		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_TRUSTED_PUBLIC_REPOS: %w", err)
 	}
 	if cfg.HostTag, err = parseHostTag(getenv("MAYFLY_HOST_TAG")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_HOST_TAG: %w", err)

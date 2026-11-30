@@ -24,8 +24,10 @@ type RepoPolicyReader interface {
 
 // policyCache remembers each repository's verdict for policyTTL. Read errors are not remembered.
 type policyCache struct {
-	reader  RepoPolicyReader
-	now     func() time.Time
+	reader RepoPolicyReader
+	now    func() time.Time
+	// trusted holds the public repositories served while they hold every outside contributor's workflow (decision 035).
+	trusted map[string]bool
 	mu      sync.Mutex
 	entries map[string]policyEntry
 }
@@ -36,12 +38,17 @@ type policyEntry struct {
 	checked time.Time
 }
 
-// newPolicyCache returns a cache over reader, or nil when reader is nil, which serves every repository.
-func newPolicyCache(reader RepoPolicyReader, now func() time.Time) *policyCache {
+// newPolicyCache returns a cache over reader that also serves the trusted public repositories, or nil when
+// reader is nil, which serves every repository.
+func newPolicyCache(reader RepoPolicyReader, now func() time.Time, trusted []string) *policyCache {
 	if reader == nil {
 		return nil
 	}
-	return &policyCache{reader: reader, now: now, entries: map[string]policyEntry{}}
+	c := &policyCache{reader: reader, now: now, trusted: map[string]bool{}, entries: map[string]policyEntry{}}
+	for _, repo := range trusted {
+		c.trusted[repoKey(repo)] = true
+	}
+	return c
 }
 
 // check returns nil when repo may be served, an error wrapping ErrRepoRefused when it may not, or the
@@ -66,9 +73,11 @@ func (c *policyCache) check(ctx context.Context, installationID int64, repo stri
 	}
 	var verdict error
 	switch {
-	case !pol.Private:
+	case !pol.Private && !c.trusted[key]:
 		verdict = fmt.Errorf("%w: %s is not private, so anyone can open a fork pull request", ErrRepoRefused, repo)
-	case pol.ForkPRWorkflows:
+	case !pol.Private && !pol.ApprovalAllExternal:
+		verdict = fmt.Errorf("%w: %s is a trusted public repository but does not require approval for all external contributors' workflows", ErrRepoRefused, repo)
+	case pol.Private && pol.ForkPRWorkflows:
 		verdict = fmt.Errorf("%w: %s runs workflows from fork pull requests", ErrRepoRefused, repo)
 	}
 	c.mu.Lock()

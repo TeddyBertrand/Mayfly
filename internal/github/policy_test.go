@@ -31,6 +31,21 @@ func TestRepoPolicy(t *testing.T) {
 	f.mux.HandleFunc("GET /repos/octo/public/actions/permissions/fork-pr-workflows-private-repos", func(w http.ResponseWriter, _ *http.Request) {
 		publicForkCalls.Add(1)
 	})
+	f.mux.HandleFunc("GET /repos/octo/public/actions/permissions/fork-pr-contributor-approval", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"approval_policy":"first_time_contributors"}`))
+	})
+	f.mux.HandleFunc("GET /repos/octo/held", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"private":false}`))
+	})
+	f.mux.HandleFunc("GET /repos/octo/held/actions/permissions/fork-pr-contributor-approval", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"approval_policy":"all_external_contributors"}`))
+	})
+	f.mux.HandleFunc("GET /repos/octo/opaque", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"private":false}`))
+	})
+	f.mux.HandleFunc("GET /repos/octo/opaque/actions/permissions/fork-pr-contributor-approval", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	})
 	f.mux.HandleFunc("GET /repos/octo/broken", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"private":true}`))
 	})
@@ -48,6 +63,12 @@ func TestRepoPolicy(t *testing.T) {
 	}
 	if got, err := c.RepoPolicy(ctx, 9, "octo/public"); err != nil || got != (RepoPolicy{}) || publicForkCalls.Load() != 0 {
 		t.Errorf("public = %+v, %v, fork setting calls %d", got, err, publicForkCalls.Load())
+	}
+	if got, err := c.RepoPolicy(ctx, 9, "octo/held"); err != nil || got != (RepoPolicy{ApprovalAllExternal: true}) {
+		t.Errorf("held = %+v, %v", got, err)
+	}
+	if _, err := c.RepoPolicy(ctx, 9, "octo/opaque"); err == nil {
+		t.Error("opaque: want an error on 403 from the approval policy")
 	}
 	if _, err := c.RepoPolicy(ctx, 9, "octo/broken"); err == nil {
 		t.Error("broken: want an error on 403")

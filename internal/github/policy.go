@@ -12,9 +12,16 @@ type RepoPolicy struct {
 	Private bool
 	// ForkPRWorkflows reports whether the private repository runs workflows from fork pull requests.
 	ForkPRWorkflows bool
+	// ApprovalAllExternal reports whether the public repository waits for approval before running a workflow
+	// from any outside contributor's fork (decision 035).
+	ApprovalAllExternal bool
 }
 
-// RepoPolicy reads repo's visibility and, when private, its fork pull request workflow setting.
+// approvalAllExternal is the fork pull request approval policy that holds every outside contributor's workflow.
+const approvalAllExternal = "all_external_contributors"
+
+// RepoPolicy reads repo's visibility, then its fork pull request workflow setting when private, or its
+// fork pull request approval policy when public.
 func (c *Client) RepoPolicy(ctx context.Context, installationID int64, repo string) (RepoPolicy, error) {
 	if !repoPattern.MatchString(repo) {
 		return RepoPolicy{}, fmt.Errorf("repo policy: invalid repo %q", repo)
@@ -30,7 +37,14 @@ func (c *Client) RepoPolicy(ctx context.Context, installationID int64, repo stri
 		return RepoPolicy{}, fmt.Errorf("repo policy: %w", err)
 	}
 	if !meta.Private {
-		return RepoPolicy{}, nil
+		var approval struct {
+			Policy string `json:"approval_policy"`
+		}
+		path := "/repos/" + repo + "/actions/permissions/fork-pr-contributor-approval"
+		if err := c.do(ctx, http.MethodGet, path, token, nil, &approval, http.StatusOK); err != nil {
+			return RepoPolicy{}, fmt.Errorf("repo policy: %w", err)
+		}
+		return RepoPolicy{ApprovalAllExternal: approval.Policy == approvalAllExternal}, nil
 	}
 	var forks struct {
 		Run bool `json:"run_workflows_from_fork_pull_requests"`

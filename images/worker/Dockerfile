@@ -42,6 +42,10 @@ LABEL io.mayfly.worker.runner-version=${RUNNER_VERSION} \
 	io.mayfly.worker.node-version=${NODE_VERSION}
 COPY --from=toolchains --chown=runner:runner ${TOOL_CACHE} ${TOOL_CACHE}
 ENV RUNNER_TOOL_CACHE=${TOOL_CACHE} AGENT_TOOLSDIRECTORY=${TOOL_CACHE}
+# make is on hosted runners and in decision 022's list; Mayfly's own CI runs make targets (#43).
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends make && rm -rf /var/lib/apt/lists/*
+USER runner
 # Rename the variable the runner overwrites (UTF-16LE, same length), so ACTIONS_RESULTS_URL set by Mayfly
 # survives and actions/cache reaches the local cache server (decision 028). Fails the build if the patch no longer applies.
 RUN set -eu; \
