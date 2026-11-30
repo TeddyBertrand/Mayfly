@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -314,6 +315,45 @@ func TestContainerSpec(t *testing.T) {
 	wantEnv = append(wantEnv, "GOPROXY=http://goproxy:3000/", "npm_config_registry=http://npm-proxy:4873/")
 	if got := b.containerSpec(testSpec).Env; !reflect.DeepEqual(got, wantEnv) {
 		t.Errorf("env = %v, want %v", got, wantEnv)
+	}
+}
+
+// TestContainerSpecLimits checks resource limits, no swap and the reduced capability set, and the
+// JSON names Docker reads them under, since a wrong name is silently ignored.
+func TestContainerSpecLimits(t *testing.T) {
+	f := newFakeEngine()
+	b, _ := newFakeBackend(t, f, 5*time.Second)
+
+	hc := b.containerSpec(testSpec).HostConfig
+	if hc.Memory != 0 || hc.NanoCpus != 0 || hc.PidsLimit != 0 {
+		t.Errorf("zero Limits should leave resources unlimited: %+v", hc)
+	}
+	if !reflect.DeepEqual(hc.CapDrop, []string{"ALL"}) || !reflect.DeepEqual(hc.CapAdd, workerCaps) {
+		t.Errorf("caps = drop %v add %v, want drop ALL add %v", hc.CapDrop, hc.CapAdd, workerCaps)
+	}
+	if slices.Contains(hc.CapAdd, "NET_RAW") || slices.Contains(hc.CapAdd, "SYS_ADMIN") {
+		t.Errorf("CapAdd = %v, must not hold NET_RAW or SYS_ADMIN", hc.CapAdd)
+	}
+
+	b.limits = Limits{MemoryBytes: 2 << 30, NanoCPUs: 1_500_000_000, Pids: 4096}
+	cs := b.containerSpec(testSpec)
+	hc = cs.HostConfig
+	if hc.Memory != 2<<30 || hc.MemorySwap != 2<<30 || hc.NanoCpus != 1_500_000_000 || hc.PidsLimit != 4096 {
+		t.Errorf("HostConfig = %+v, want the limits with swap equal to memory", hc)
+	}
+
+	raw, err := json.Marshal(cs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct{ HostConfig map[string]any }
+	if err := json.Unmarshal(raw, &body); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"Memory", "MemorySwap", "NanoCpus", "PidsLimit", "CapDrop", "CapAdd"} {
+		if _, ok := body.HostConfig[key]; !ok {
+			t.Errorf("HostConfig JSON lacks %q: %s", key, raw)
+		}
 	}
 }
 

@@ -20,6 +20,12 @@ const (
 	DefaultPoolSize = 1
 	// defaultPoolMaxFactor sets the default cap on warm runners alive per repository, as a multiple of the pool size (decision 026).
 	defaultPoolMaxFactor = 2
+	// DefaultWorkerMemory caps each worker's memory, tmpfs included: three times the heaviest demo job (decision 032).
+	DefaultWorkerMemory = 2 * kib * kib * kib
+	// DefaultWorkerPids caps each worker's processes: far above a build's needs, far below a fork bomb's (decision 032).
+	DefaultWorkerPids = 4096
+	// nanosPerCPU converts MAYFLY_WORKER_CPUS into Docker's NanoCpus.
+	nanosPerCPU = 1e9
 	// DefaultPoolIdleTimeout is how long a warm runner may wait for a job before it is retired (decision 026).
 	DefaultPoolIdleTimeout = 30 * time.Minute
 	// repoSeparator splits MAYFLY_POOL_REPOS; ownerSeparator splits "owner/name".
@@ -66,9 +72,16 @@ type ProvisionerConfig struct {
 	CacheURL string
 	// TmpfsBytes is the memory budget for the workers' tmpfs mounts (decision 029); 0 keeps them on disk.
 	TmpfsBytes int64
+	// WorkerMemoryBytes, WorkerNanoCPUs and WorkerPids cap each worker (decision 032); a zero NanoCPUs leaves CPU uncapped.
+	WorkerMemoryBytes int64
+	WorkerNanoCPUs    int64
+	WorkerPids        int
 	// GoProxyURL and NPMRegistryURL are the package proxies workers download from (decision 030); empty keeps the public ones.
 	GoProxyURL     string
 	NPMRegistryURL string
+	// TrustedPublicRepos are public repositories served while they require approval for every outside
+	// contributor's workflow (decision 035); every other public repository is refused.
+	TrustedPublicRepos []string
 	// HostTag marks this host in runner names, so a benchmark can spot jobs taken by another instance (decision 031).
 	HostTag string
 }
@@ -126,6 +139,25 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	if cfg.TmpfsBytes, err = parseByteSize(getenv("MAYFLY_WORKER_TMPFS_SIZE")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_TMPFS_SIZE: %w", err)
 	}
+	if cfg.WorkerMemoryBytes, err = parseByteSize(getenv("MAYFLY_WORKER_MEMORY")); err != nil {
+		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_MEMORY: %w", err)
+	}
+	if cfg.WorkerMemoryBytes == 0 {
+		cfg.WorkerMemoryBytes = DefaultWorkerMemory
+	}
+	// tmpfs pages count against the container's memory, so a budget that reaches the limit leaves the job nothing.
+	if cfg.TmpfsBytes >= cfg.WorkerMemoryBytes {
+		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_TMPFS_SIZE: must be below MAYFLY_WORKER_MEMORY (%d bytes), got %d", cfg.WorkerMemoryBytes, cfg.TmpfsBytes)
+	}
+	if cfg.WorkerNanoCPUs, err = parseCPUs(getenv("MAYFLY_WORKER_CPUS")); err != nil {
+		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_CPUS: %w", err)
+	}
+	if cfg.WorkerPids, err = parsePositiveInt(getenv, "MAYFLY_WORKER_PIDS", DefaultWorkerPids); err != nil {
+		return ProvisionerConfig{}, err
+	}
+	if cfg.TrustedPublicRepos, err = parseRepos(getenv("MAYFLY_TRUSTED_PUBLIC_REPOS")); err != nil {
+		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_TRUSTED_PUBLIC_REPOS: %w", err)
+	}
 	if cfg.HostTag, err = parseHostTag(getenv("MAYFLY_HOST_TAG")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_HOST_TAG: %w", err)
 	}
@@ -155,6 +187,19 @@ func parseByteSize(v string) (int64, error) {
 		return 0, fmt.Errorf("must be a positive size such as 1500m or 2g, got %q", v)
 	}
 	return n * mult, nil
+}
+
+// parseCPUs reads a positive CPU count such as 1.5 and returns it in billionths of a CPU. An empty v returns 0.
+func parseCPUs(v string) (int64, error) {
+	if v == "" {
+		return 0, nil
+	}
+	f, err := strconv.ParseFloat(v, 64)
+	nanos := math.Round(f * nanosPerCPU)
+	if err != nil || math.IsNaN(f) || nanos < 1 || nanos > math.MaxInt64 {
+		return 0, fmt.Errorf("must be a positive number of CPUs such as 1.5, got %q", v)
+	}
+	return int64(nanos), nil
 }
 
 // parseServiceURL checks that v is an absolute http(s) URL with no query, and returns it with

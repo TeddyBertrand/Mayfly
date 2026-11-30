@@ -14,7 +14,9 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    # The repo variable CI_RUNNER, e.g. ["self-hosted","mayfly"], moves this job to Mayfly while a host is up (#43);
+    # unset, it runs on a hosted runner. Fork pull requests only run after approval (decision 035).
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-24.04"') }}
     steps:
       - uses: actions/checkout@v4
 

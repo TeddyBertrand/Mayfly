@@ -103,6 +103,7 @@ Each entry records one decision, the options considered and the consequences. En
   - **C. release-please:** computes the version from commit types and opens a release PR. Fully derived, but adds a third-party action and bot commits typed `chore`, which the commit rules do not allow, and does not know the `refacto` type.
 - **Decision:** A. A `VERSION` file and a release workflow on push to `main`, with a manual dry run.
 - **Consequences:** Releasing a milestone means bumping `VERSION` in the `dev` to `main` PR; forgetting it publishes nothing, which is safe. A push to `main` without a bump is a no-op. The version is stamped into the binary at build time. Release notes come from GitHub's generated list of merged PRs. Revisit if releases need signing or container images.
+- **Update (2026-11-30):** M6, the last milestone, ships as 1.0.0 rather than 0.6.0 (#199): the project is complete, and its configuration and Terraform variables are stable from here. Later fixes are patch versions, and a breaking change would need 2.0.0.
 
 ## 011. Worker state kept in memory
 - **Date:** 2026-11-13
@@ -396,3 +397,65 @@ Each entry records one decision, the options considered and the consequences. En
   - Without `-host-tag`, or with no tag on the host, nothing changes.
   - Contamination still costs time: the run stops, and the other instance has to be stopped before it is redone.
   - The reaper still matches every `mayfly-` runner, so one instance can remove another's offline registrations, as before.
+
+## 032. Worker resource limits and a reduced capability set
+- **Date:** 2026-11-29
+- **Status:** accepted
+- **Context:** #188 and #189, both found by the threat model (#38, boundary ③). The workflow's code runs as root inside the worker through passwordless `sudo`, as on GitHub-hosted runners. Workers had no memory, CPU or process limit, so one job could starve mayfly and the other services on the host, and they kept Docker's 14 default capabilities, so only the container runtime stood between a job and the host. Measured on the demo jobs: a peak of 417 MiB locally and 689 MB on Azure, and 68 processes. The host has 4 GB and 2 vCPUs for everything.
+- **Options considered:**
+  - **Memory:** 2g by default, 1g by default, or opt-in only.
+  - **Processes:** 4096 or 1024 by default.
+  - **CPU:** opt-in only, or a default of the host's CPUs minus half a core.
+  - **Capabilities:** a fixed reduced set, the same set with a setting to add capabilities back, or `no-new-privileges` on top. `no-new-privileges` stops setuid binaries, so it breaks `sudo`.
+- **Decision:** 2g of memory with swap turned off (`MemorySwap` equal to `Memory`), 4096 processes, CPU uncapped unless `MAYFLY_WORKER_CPUS` is set, each settable through `MAYFLY_WORKER_MEMORY` and `MAYFLY_WORKER_PIDS`. Capabilities: drop all, add back `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID`, `KILL` and `AUDIT_WRITE`, fixed in code. That is the smallest set tested to keep `sudo`, `apt-get install`, Go and npm builds and tests working; without `KILL`, `sudo kill` fails, and without `AUDIT_WRITE`, `sudo` warns on every call.
+- **Consequences:**
+  - A runaway job is OOM-killed at 2g or gets `fork` errors at 4096 processes, and the host stays up: both were checked against the Docker API with the exact request Mayfly sends.
+  - tmpfs pages count against the memory limit, so the config rejects a `MAYFLY_WORKER_TMPFS_SIZE` at or above `MAYFLY_WORKER_MEMORY`.
+  - Jobs lose `NET_RAW`: `ping` fails, and so does raw-socket or ARP traffic toward other workers on the bridge. `MKNOD`, `SYS_CHROOT`, `SETFCAP`, `SETPCAP`, `FSETID` and `NET_BIND_SERVICE` are gone too, so a job cannot listen on a port below 1024.
+  - A repository whose builds need more than 2g must raise `MAYFLY_WORKER_MEMORY`, within what the host can give.
+  - Without a CPU cap, one job can still slow mayfly down, but not stop it; CPU starvation does not crash a process the way memory does.
+
+## 033. Serve only private repositories that do not run fork pull request workflows
+- **Date:** 2026-11-29
+- **Status:** accepted
+- **Context:** #39, boundary ④ of the threat model. A fork pull request lets someone outside the repository choose the code a worker runs. GitHub hands a queued job to any idle runner with matching labels, not to the runner created for it: a warm runner, or a JIT runner registered for another job, can take a fork's job. So refusing one job does not stop it from running; only refusing the whole repository does. In private repositories, GitHub runs no workflow from a fork pull request unless the owner turns on "Run workflows from fork pull requests".
+- **Options considered:**
+  - **A. Private repositories, plus a check of that setting:** read the repository's visibility and the setting through the API, cache the answer, and register no runner while either fails. Two calls per repository per minute; the App's Administration permission already covers the setting.
+  - **B. Private repositories only, from the webhook:** no API call, but trusts that the setting stays at GitHub's default.
+  - **C. A per-job check of the run's head repository:** works for public repositories, but leaks whenever any Mayfly runner is idle, so it is no protection on its own.
+- **Decision:** A. The check runs before every runner registration, cold or warm, and every pool sweep refreshes it for pooled repositories. A refused repository gets no new runner, and its idle warm runners are retired at once. The verdict is cached for one minute. If the policy cannot be read, the repository is refused: Mayfly fails closed.
+- **Consequences:**
+  - Public and internal repositories are never served, whoever opens the pull requests.
+  - Turning on fork pull request workflows in a private repository stops Mayfly within about 90 seconds (the one-minute cache plus a 30s pool sweep). In that window, an idle warm runner registered before the change can still take a fork's job.
+  - A refused job stays queued on GitHub until another runner takes it or GitHub cancels it after 24h. It is logged as `job refused` and counted under `stage="policy"` in `mayfly_provision_failures_total`.
+  - A GitHub outage on the policy endpoints delays jobs instead of letting them through.
+
+## 034. Host price as a metric, cost per job summed over the host's up time
+- **Date:** 2026-11-29
+- **Status:** accepted
+- **Context:** #41 asks for infrastructure cost divided by jobs run, on the dashboard, with a configurable hourly price. The host exists only while it is in use (decision 014), so the cost has to count the hours it was up, not the hours on the dashboard's clock. A `Standard_B2als_v2` on Linux costs about $0.039-0.043 per hour pay as you go in nearby European regions on 2026-11-29; Denmark East is not listed in Azure's public price API for it.
+- **Options considered:**
+  - **A. An environment variable exported as a gauge:** `MAYFLY_HOST_HOURLY_PRICE`, set by Terraform next to the VM size. Prometheus keeps it over time, so a changed price leaves past costs right.
+  - **B. A Grafana dashboard variable:** no code, but the price lives in the dashboard instead of the deploy and has no history.
+- **Decision:** A. mayfly exports `mayfly_host_hourly_price_dollars` when the price is set. The Cost row computes the host cost as `sum_over_time` of the price times the 15s scrape interval over 3600, which multiplies each sample's price by the time it covers, and divides it by `increase(mayfly_jobs_total)` for the cost per job. Terraform's `host_hourly_price` defaults to 0.04.
+- **Consequences:**
+  - The cost counts only time when mayfly was up and scraped: a destroyed host costs nothing in the panel, as in the bill.
+  - The panel covers the VM only. The disk, the public IP and the bandwidth are left out unless the price is raised to include them.
+  - Prometheus keeps its data on the host, so the history goes with it when the host is destroyed.
+  - The 15s in the queries must follow `scrape_interval` in `prometheus.yml` if it changes.
+  - With no completed job in the range, the cost per job shows no data instead of an infinite or zero figure.
+
+## 035. Serve a listed public repository only while it holds every outside contributor's workflow
+- **Date:** 2026-11-30
+- **Status:** accepted
+- **Context:** #43 runs this project's own CI on Mayfly, but the Mayfly repository is public, and decision 033 refuses public repositories: a fork pull request runs its own copy of the workflow, so a stranger could set `runs-on: [self-hosted, mayfly]` and get code onto the host. A public repository has a setting that holds workflows from forks until a maintainer approves them; at its strictest, `all_external_contributors`, every outside contributor waits. The host also exists only on demand, so CI pointed at it would wait whenever it is down.
+- **Options considered:**
+  - **A. An allowlist of public repositories, checked against that setting:** a listed repository is served only while its approval policy is `all_external_contributors`, read with the rest of the repository policy and failing closed. CI picks its runner from a repository variable, so it falls back to a hosted runner when the variable is unset.
+  - **B. Drop #43:** self-hosting a public repository's CI contradicts the threat model, so leave it out. The cleanest security story, and no CI on Mayfly.
+  - **C. A private mirror repository:** pushes of `main` and `dev` run the same CI on Mayfly in a private copy. Decision 033 stays as it is, but pull requests on the real repository do not run there.
+- **Decision:** A, with `MAYFLY_TRUSTED_PUBLIC_REPOS` (Terraform `trusted_public_repos`, empty by default). An unlisted public repository is refused as before. `ci.yml` runs on `fromJSON(vars.CI_RUNNER || '"ubuntu-24.04"')`; `release.yml` stays on hosted runners, since it builds images with Docker and workers have no daemon. The worker image gains `make`, which the CI runs.
+- **Consequences:**
+  - No fork's code runs on Mayfly before a maintainer clicks "Approve and run". An approval given by mistake runs that code on the host, within the limits of decisions 016 and 032: an accepted risk.
+  - Loosening the setting refuses the repository within the policy cache's minute, and idle warm runners are retired, as in decision 033.
+  - The GitHub App must be installed on the public repository, which gives Mayfly's key Administration access there too ([github-app.md](github-app.md)).
+  - Setting `CI_RUNNER` while no host is up leaves CI queued; unset, CI runs on hosted runners as before.

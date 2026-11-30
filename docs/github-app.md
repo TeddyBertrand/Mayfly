@@ -32,7 +32,7 @@ The provisioner caches the installation token and refreshes it before it expires
 - **Homepage URL:** the Mayfly repository.
 - **Webhook:** **Active**, with a placeholder URL until the receiver exists (M1). GitHub hides event subscriptions while the webhook is inactive, so it must stay on; deliveries to the placeholder simply fail. The webhook secret is set from the start.
 - **Where can it be installed:** only on this account.
-- **Installed on:** `mayfly-demo` only.
+- **Installed on:** `mayfly-demo` and, for its own CI (#43, decision 035), `Mayfly`. Repository access stays on "Only select repositories".
 
 ### Permissions
 
@@ -58,7 +58,7 @@ Nothing else is granted. In particular, no Contents, Pull requests or Secrets ac
 
 For repositories owned by a personal account, GitHub offers no permission narrower than **Administration: write** for managing self-hosted runners. That permission also covers repo settings and repo deletion. Organizations have a narrower "Self-hosted runners" permission, but Mayfly runs on a personal account.
 
-Mitigation: the App is installed only on `mayfly-demo`, a throwaway repository with nothing of value. It is never installed on other repositories. If Mayfly moves to an organization, switch to the organization "Self-hosted runners: write" permission and drop Administration.
+Mitigation: the App is installed only on the repositories Mayfly serves: `mayfly-demo`, a throwaway repository with nothing of value, and, to run its own CI on Mayfly (#43, decision 035), `Mayfly` itself. On `Mayfly` the risk is real: whoever holds the App's private key can change that repository's settings or delete it, so the key lives only in Key Vault and in `~/.config/mayfly` with `chmod 600`. If Mayfly moves to an organization, switch to the organization "Self-hosted runners: write" permission and drop Administration.
 
 ## Secrets
 

@@ -48,9 +48,17 @@ services:
       MAYFLY_CACHE_URL: ${MAYFLY_CACHE_URL:-}
       # Memory budget for each worker's tmpfs mounts (decision 029), e.g. 1500m; empty keeps them on disk.
       MAYFLY_WORKER_TMPFS_SIZE: ${MAYFLY_WORKER_TMPFS_SIZE:-}
+      # Per-worker caps (decision 032); empty keeps the defaults: 2g memory with no swap, 4096 processes, CPU uncapped.
+      MAYFLY_WORKER_MEMORY: ${MAYFLY_WORKER_MEMORY:-}
+      MAYFLY_WORKER_CPUS: ${MAYFLY_WORKER_CPUS:-}
+      MAYFLY_WORKER_PIDS: ${MAYFLY_WORKER_PIDS:-}
       # Set to http://goproxy:3000/ and http://npm-proxy:4873/ with the proxy profile on; empty keeps the public ones.
       MAYFLY_GO_PROXY_URL: ${MAYFLY_GO_PROXY_URL:-}
       MAYFLY_NPM_REGISTRY_URL: ${MAYFLY_NPM_REGISTRY_URL:-}
+      # What the host costs per hour in US dollars, for the dashboard's cost per job (decision 034); empty leaves it blank.
+      MAYFLY_HOST_HOURLY_PRICE: ${MAYFLY_HOST_HOURLY_PRICE:-}
+      # Public repositories served while they require approval for every outside contributor's workflow (decision 035).
+      MAYFLY_TRUSTED_PUBLIC_REPOS: ${MAYFLY_TRUSTED_PUBLIC_REPOS:-}
       # Marks this host in runner names, e.g. mayfly-azure-warm-a3f9c1, for bench -host-tag (decision 031).
       MAYFLY_HOST_TAG: ${MAYFLY_HOST_TAG:-}
     ports:

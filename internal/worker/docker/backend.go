@@ -49,6 +49,7 @@ type Backend struct {
 	network  string
 	cacheURL string
 	tmpfs    int64
+	limits   Limits
 	proxyEnv []string
 	cmd      []string
 	timeout  time.Duration
@@ -72,6 +73,8 @@ type Options struct {
 	CacheURL string
 	// TmpfsBytes is the memory budget of the worker's tmpfs mounts; 0 keeps them on disk.
 	TmpfsBytes int64
+	// Limits caps each worker's memory, CPU and processes; its zero value leaves them unlimited.
+	Limits Limits
 	// GoProxyURL and NPMRegistryURL are the package proxies workers use; empty keeps the public ones.
 	GoProxyURL     string
 	NPMRegistryURL string
@@ -90,7 +93,7 @@ func New(opts Options, logger *slog.Logger) *Backend {
 		m = metrics.NewMayfly(nil)
 	}
 	return &Backend{
-		eng: newSocketEngine(opts.Socket), image: opts.Image, network: opts.Network, cacheURL: opts.CacheURL, tmpfs: opts.TmpfsBytes, proxyEnv: proxyEnv(opts), cmd: []string{runnerCommand},
+		eng: newSocketEngine(opts.Socket), image: opts.Image, network: opts.Network, cacheURL: opts.CacheURL, tmpfs: opts.TmpfsBytes, limits: opts.Limits, proxyEnv: proxyEnv(opts), cmd: []string{runnerCommand},
 		timeout: opts.Timeout, logger: logger, retry: retry.Default, owner: opts.Owner,
 		retries: m.Retries.WithLabelValues(metrics.OpWorkerStart),
 	}
@@ -177,6 +180,7 @@ func (b *Backend) containerSpec(spec worker.Spec) containerSpec {
 	cs.Env = append(cs.Env, b.proxyEnv...)
 	cs.HostConfig.AutoRemove = true
 	cs.HostConfig.NetworkMode = b.network
+	applyLimits(&cs, b.limits)
 	return cs
 }
 

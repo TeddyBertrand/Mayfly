@@ -175,6 +175,12 @@ All settings come from `MAYFLY_*` environment variables (decision 003). Secrets 
 - Depends on: `JITIssuer` (implemented by `github.Client`), `worker.Backend`, `retry`, `metrics`, `state.go`.
 - Failure: JIT registration is retried, then abandoned with a metric. A cancelled job (`dropped`) is logged as info, not as an error. On shutdown, running workers are cancelled and queued jobs are dropped with a warning.
 
+**`internal/provisioner/policy.go`**
+- Purpose: refuses repositories where a fork pull request could run (decision 033), before any runner is registered on them. A public repository listed in `TrustedPublicRepos` is served while it requires approval for every outside contributor's workflow (decision 035).
+- Key: `RepoPolicyReader` (implemented by `github.Client.RepoPolicy`), `ErrRepoRefused`, `policyCache` with `check` (a verdict per repository, kept for `policyTTL`), called from `register` and from the pool's `checkPolicies`.
+- Called by: `register` (cold and warm runners), `pool.checkPolicies` (every sweep, which also retires a refused repository's idle runners).
+- Failure: a public repository or one running fork workflows gives `ErrRepoRefused`, logged as `job refused` and counted under `stage="policy"`. A read error is returned too and not cached, so the repository is refused until a read succeeds: it fails closed.
+
 **`internal/provisioner/state.go`**
 - Purpose: the per-job state machine, held in memory (decision 011).
 - Key: `State` (`Waiting`, `Provisioning`, `Ready`, `Running`, `Done`, `Dropped`), `transitions`, `target` (which state an event asks for), `tracker` with `add`, `begin`, `ready`, `update`, `find`, `move`, `remove`.
@@ -206,6 +212,12 @@ All settings come from `MAYFLY_*` environment variables (decision 003). Secrets 
 - Purpose: a minimal Docker Engine API client over the Unix socket (decision 008).
 - Key: `engine`, `containerSpec`, `createContainer`, `startContainer`, `waitRemoved`, `removeContainer`, `imageExists`/`pullImage`, `networkExists`/`createNetwork`, `call`/`send`.
 - Failure: `engineError` (a non-2xx answer; 5xx counts as temporary) and `connError` (no answer, always temporary). Both feed `retry.Temporary`. A missing container on removal is not an error.
+
+**`internal/worker/docker/limits.go`**
+- Purpose: confines each worker (decision 032), since the workflow's code runs as root inside it.
+- Key: `Limits` (memory, CPU, processes), `applyLimits` (sets them with swap equal to memory, drops every capability and adds back `workerCaps`), `workerCaps`.
+- Called by: `containerSpec`.
+- Failure: a job over its memory is OOM-killed by the kernel and reported as a failed worker; one over its process count gets `fork` errors. A zero `Limits` field leaves that resource unlimited.
 
 **`internal/worker/docker/inventory.go`**
 - Purpose: lets the reaper see workers without knowing how they were started.

@@ -360,14 +360,14 @@ Under real npm load (the #37 run of 2026-11-29), Verdaccio went over its `mem_li
 In the #37 run of 2026-11-29, the local dev Mayfly (stock runner image, warm pool on the demo repo) took about 70% of the Mayfly jobs meant for the Azure host: they reinstalled Go and used no proxies, and nothing flagged it. `MAYFLY_HOST_TAG` now puts a tag in runner names (`mayfly-azure-warm-a3f9c1`, Terraform default `azure`), and `bench run -host-tag` records a Mayfly job on another runner as `foreign` and stops after two in a row (decision 031).
 - [x] A run with a second instance pooling the repo stops after two foreign rows
 
-### [ci] Release v0.5.0 (#184)
+### **done** [ci] Release v0.5.0 (#184)
 Publish v0.5.0 (decision 010) so `main` ships the end of M5: the local `actions/cache` server (#32), the off-by-default tmpfs (#36) and package proxies (#35), and the benchmark host tag (#177), with the final benchmark on Azure (#37). Mayfly gave the same medians in two runs, is on par with GitHub-hosted runners and 16-24% faster on the cached Go build, short of the 30-50% target on the demo workflows. One minor version per milestone, so M5 gets 0.5.0. No code change since 0.4.6, only the benchmark results and docs, so this is a milestone marker. Moves the Terraform default `mayfly_version` to `0.5.0` to keep it aligned.
-- [ ] `VERSION` is `0.5.0` on `dev` and merged into `main`
-- [ ] GitHub Release `v0.5.0` with `mayfly` binaries for linux/amd64 and linux/arm64 plus `SHA256SUMS`
-- [ ] `ghcr.io/teddybertrand/mayfly:0.5.0` published for amd64 and arm64
-- [ ] `ghcr.io/teddybertrand/mayfly-worker:0.5.0` published for amd64 and arm64, with the runner patch applied
-- [ ] `mayfly --version` in the image prints `0.5.0`
-- [ ] Terraform default `mayfly_version` is `0.5.0`
+- [x] `VERSION` is `0.5.0` on `dev` and merged into `main`
+- [x] GitHub Release `v0.5.0` with `mayfly` binaries for linux/amd64 and linux/arm64 plus `SHA256SUMS`
+- [x] `ghcr.io/teddybertrand/mayfly:0.5.0` published for amd64 and arm64
+- [x] `ghcr.io/teddybertrand/mayfly-worker:0.5.0` published for amd64 and arm64, with the runner patch applied
+- [x] `mayfly --version` in the image prints `0.5.0`
+- [x] Terraform default `mayfly_version` is `0.5.0`
 
 ### **done** [ci] Release v0.4.6 (#180)
 Publish v0.4.6 (decision 010) with the Verdaccio memory fix (#176) and the benchmark host tag (#177, decision 031), so the final M5 benchmark (#37) runs on a released version that can spot jobs taken by another instance. Adds `MAYFLY_HOST_TAG`, the Terraform `host_tag` (default `azure`) and `bench run -host-tag`. Moves the Terraform default `mayfly_version` to `0.4.6` to keep it aligned.
@@ -429,38 +429,59 @@ Publish v0.4.1 (decision 010) so the local cache server for `actions/cache` (#32
 
 ## M6 - Hardening, docs and demo
 
-### [security] Threat model document
+### **done** [security] Threat model document (#38)
 `docs/threat-model.md`: assets, trust boundaries, threats (fork PRs, runner escape, cache poisoning, secrets exposure, webhook spoofing) and mitigations.
-- [ ] Each threat maps to a mitigation or an accepted risk
+- [x] Each threat maps to a mitigation or an accepted risk
 
-### [security] Fork PR protection
-Enforce private repos or trusted PRs only. Ignore or refuse jobs from untrusted forks.
-- [ ] Test with a fork PR confirms no worker starts
+### **done** [security] Resource limits on worker containers (#188)
+Found by the threat model (boundary ③, denial of service): workers have no memory, CPU or process limit, and only `MAYFLY_WORKER_TIMEOUT` bounds a job. Set `Memory`, `NanoCpus` and `PidsLimit` in the worker's `HostConfig`, sized from the host and `MAYFLY_WORKERS`. Done with decision 032: 2g of memory with no swap and 4096 processes by default, CPU capped on request.
+- [x] A job that forks or allocates without bound is stopped by its limits, and mayfly stays up
 
-### [docs] Design decisions document
-Why Go, why JIT, why Docker first, why this cache design, and what was left out.
-- [ ] Reviewed for accuracy against the code
+### **done** [security] Drop unneeded capabilities from workers (#189)
+Found by the threat model (boundary ③, elevation of privilege): workers keep Docker's default capabilities and jobs are root inside through `sudo`. Drop the capabilities jobs do not need while keeping `sudo` working. Done with decision 032: 7 capabilities kept out of Docker's 14.
+- [x] Workers run with a reduced capability set, and the demo workflows still pass
 
-### [observability] Cost-per-job panel
-Compute infrastructure cost divided by jobs run and show it on the dashboard.
-- [ ] Hourly price configurable
+### **done** [security] Fork PR protection (#39)
+Enforce private repos or trusted PRs only. Ignore or refuse jobs from untrusted forks. Done with decision 033: Mayfly serves only private repositories whose "run workflows from fork pull requests" setting is off, checked before every runner registration and at every pool sweep.
+- [x] Test with a fork PR confirms no worker starts (tested by turning the fork setting on for `mayfly-demo` instead of opening a real fork PR: the idle warm runner was retired after 63s, a dispatched job was refused with no worker, and turning the setting off brought the pool back and ran the queued job)
 
-### [bench] 24h soak test
-Run a steady stream of jobs for 24h and check for orphans, leaks and memory growth.
+### **done** [docs] Design decisions document (#40)
+Why Go, why JIT, why Docker first, why this cache design, and what was left out. Written as `docs/design-overview.md`, a narrative that links to the numbered entries of `docs/design-decisions.md`.
+- [x] Reviewed for accuracy against the code
+
+### **done** [observability] Cost-per-job panel (#41)
+Compute infrastructure cost divided by jobs run and show it on the dashboard. Done with decision 034: `MAYFLY_HOST_HOURLY_PRICE` (Terraform `host_hourly_price`, default 0.04) is exported as a gauge, and the dashboard's Cost row shows the cost per job, the host cost and the hours up.
+- [x] Hourly price configurable
+
+### [bench] 24h soak test (dropped)
+Run a steady stream of jobs for 24h and check for orphans, leaks and memory growth. Dropped on 2026-11-29 as too time-consuming on the cloud host: #42 closed as not planned.
 - [ ] Zero orphaned workers at the end
 
-### [ci] Run this project's own CI on Mayfly
-Switch the project workflows to the Mayfly runner (keeping a hosted-runner fallback for the deploy job).
-- [ ] Recent runs visible on Mayfly runners
+### **done** [ci] Run this project's own CI on Mayfly (#43)
+Switch the project workflows to the Mayfly runner (keeping a hosted-runner fallback for the deploy job). Done with decision 035: the repository is public, so Mayfly serves it only as a listed trusted public repository that requires approval for every outside contributor's workflow. `ci.yml` runs on Mayfly while the repository variable `CI_RUNNER` is set and on hosted runners otherwise; `release.yml` stays hosted.
+- [x] Recent runs visible on Mayfly runners (#196's `check` job ran on `mayfly-141734995863-60c3d9` and passed in 63s)
 
-### [docs] README with diagram, quick start and benchmark table
-- [ ] Quick start verified on a clean machine
-- [ ] Benchmark table with methodology link
+### **done** [docs] README with diagram, quick start and benchmark table (#44)
+- [x] Quick start verified on a clean machine (a bare `ubuntu:24.04` container with only the listed prerequisites and the host's Docker socket: clone, `.env`, `make compose-dev`, `make smoke` and `make compose-down` passed; it found the port note now in the README)
+- [x] Benchmark table with methodology link
 
-### [docs] Demo GIF or video (2 minutes)
-- [ ] Embedded in the README
+### **done** [docs] Portfolio page for Mayfly (#45)
+Replaces the demo GIF or video: a Mayfly page in the owner's portfolio with the architecture, dashboard screenshots, benchmark charts and the security model. Published at https://teddy-bertrand.vercel.app/projects/mayfly (French at `/fr/projects/mayfly`), and the README opens with a banner linking to it (#197).
+- [x] Page published in the portfolio
+- [x] Linked from the README
 
-## M7 - Stretch: Firecracker
+### [ci] Release v1.0.0 (#199)
+Publish v1.0.0 (decision 010) so `main` ships the end of M6 and of the project: worker limits and dropped capabilities (#188, #189), the fork pull request protection and trusted public repos (#39, #43), the cost per job on the dashboard (#41), Mayfly running its own CI (#43), and the design overview, threat model and README (#38, #40, #44). M6 would be 0.6.0 under decision 010; the project is complete and its configuration is now stable, so it ships as 1.0.0 instead. Moves the Terraform default `mayfly_version` to `1.0.0` to keep it aligned.
+- [ ] `VERSION` is `1.0.0` on `dev` and merged into `main`
+- [ ] GitHub Release `v1.0.0` with `mayfly` binaries for linux/amd64 and linux/arm64 plus `SHA256SUMS`
+- [ ] `ghcr.io/teddybertrand/mayfly:1.0.0` published for amd64 and arm64
+- [ ] `ghcr.io/teddybertrand/mayfly-worker:1.0.0` published for amd64 and arm64, with the runner patch applied
+- [ ] `mayfly --version` in the image prints `1.0.0`
+- [ ] Terraform default `mayfly_version` is `1.0.0`
+
+## M7 - Stretch: Firecracker (dropped)
+
+Dropped on 2026-11-29 as not worth the effort for this project: the milestone and #46-#49 were closed as not planned. Kept below as the original plan.
 
 ### [stretch] Spike: run a job inside a Firecracker microVM
 Feasibility check on the host (KVM available, kernel, rootfs).

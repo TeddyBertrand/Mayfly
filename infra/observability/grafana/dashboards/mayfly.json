@@ -396,6 +396,62 @@
         "defaults": { "unit": "s", "decimals": 0, "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "orange", "value": 120 }, { "color": "red", "value": 300 } ] } },
         "overrides": []
       }
+    },
+    {
+      "id": 105,
+      "type": "row",
+      "title": "Cost",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 41 },
+      "panels": []
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "Cost per job",
+      "description": "Host cost in the selected range divided by the jobs completed in it (decision 034). The price is MAYFLY_HOST_HOURLY_PRICE; empty when it is unset or no job completed. Counts only the hours the host was up, from Prometheus samples every 15s.",
+      "gridPos": { "h": 4, "w": 8, "x": 0, "y": 42 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "(sum(sum_over_time(mayfly_host_hourly_price_dollars[$__range])) * 15 / 3600) / (sum(increase(mayfly_jobs_total[$__range])) > 0)", "instant": true }
+      ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "none", "textMode": "value" },
+      "fieldConfig": {
+        "defaults": { "unit": "currencyUSD", "decimals": 4, "thresholds": { "mode": "absolute", "steps": [ { "color": "blue", "value": null } ] } },
+        "overrides": []
+      }
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "Host cost",
+      "description": "What the host cost in the selected range: MAYFLY_HOST_HOURLY_PRICE times the hours it was up. Prometheus runs on the host, so time with no host has no samples and costs nothing here.",
+      "gridPos": { "h": 4, "w": 8, "x": 8, "y": 42 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(sum_over_time(mayfly_host_hourly_price_dollars[$__range])) * 15 / 3600", "instant": true }
+      ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "none", "textMode": "value" },
+      "fieldConfig": {
+        "defaults": { "unit": "currencyUSD", "decimals": 2, "thresholds": { "mode": "absolute", "steps": [ { "color": "blue", "value": null } ] } },
+        "overrides": []
+      }
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "Host hours up",
+      "description": "Hours in the selected range during which mayfly was up and scraped, the time the cost is counted over.",
+      "gridPos": { "h": 4, "w": 8, "x": 16, "y": 42 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(count_over_time(mayfly_host_hourly_price_dollars[$__range])) * 15 / 3600", "instant": true }
+      ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "none", "textMode": "value" },
+      "fieldConfig": {
+        "defaults": { "unit": "h", "decimals": 2, "thresholds": { "mode": "absolute", "steps": [ { "color": "blue", "value": null } ] } },
+        "overrides": []
+      }
     }
   ]
 }

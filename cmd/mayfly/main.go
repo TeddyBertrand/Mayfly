@@ -54,6 +54,10 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	price, err := config.LoadHostHourlyPrice(os.Getenv)
+	if err != nil {
+		return err
+	}
 	logger.Info("worker image selected", logkey.Image, pcfg.WorkerImage)
 	key, err := github.ParsePrivateKey(pcfg.App.Key)
 	if err != nil {
@@ -68,15 +72,18 @@ func run(logger *slog.Logger) error {
 
 	reg := metrics.NewRegistry()
 	m := metrics.NewMayfly(reg)
+	m.RegisterHostPrice(price)
 	gh := github.NewClient(pcfg.App.APIURL, pcfg.App.ID, key)
 	backend := docker.New(docker.Options{
 		Socket: pcfg.Docker.Socket, Image: pcfg.WorkerImage, Network: pcfg.WorkerNetwork,
 		CacheURL: pcfg.CacheURL, TmpfsBytes: pcfg.TmpfsBytes,
+		Limits:     docker.Limits{MemoryBytes: pcfg.WorkerMemoryBytes, NanoCPUs: pcfg.WorkerNanoCPUs, Pids: int64(pcfg.WorkerPids)},
 		GoProxyURL: pcfg.GoProxyURL, NPMRegistryURL: pcfg.NPMRegistryURL,
 		Timeout: pcfg.WorkerTimeout, Owner: instance, Metrics: m,
 	}, logger)
 	prov := provisioner.New(gh, backend, provisioner.Options{
 		Labels: rcfg.RunnerLabels, Workers: pcfg.Workers, QueueSize: pcfg.QueueSize, HostTag: pcfg.HostTag, Metrics: m,
+		Policy: gh, TrustedPublicRepos: pcfg.TrustedPublicRepos,
 		Pool: provisioner.PoolOptions{
 			Repos: pcfg.PoolRepos, Size: pcfg.PoolSize, Max: pcfg.PoolMax, IdleTimeout: pcfg.PoolIdleTimeout,
 			Installations: gh, Remover: gh,

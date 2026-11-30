@@ -29,6 +29,8 @@ const (
 const (
 	StageJITConfig = "jit_config"
 	StageWorker    = "worker"
+	// StagePolicy counts jobs refused because their repository could run fork pull requests (decision 033).
+	StagePolicy = "policy"
 )
 
 // knownConclusions are GitHub's job conclusions. Each starts at 0 so increase() also counts the first job of a kind:
@@ -63,7 +65,7 @@ func NewMayfly(reg prometheus.Registerer) *Mayfly {
 	m := newMayfly(promauto.With(reg))
 	m.reg = reg
 	Preset(m.Jobs, knownConclusions...)
-	Preset(m.ProvisionFailures, StageJITConfig, StageWorker)
+	Preset(m.ProvisionFailures, StageJITConfig, StageWorker, StagePolicy)
 	Preset(m.Retries, OpJITConfig, OpWorkerStart)
 	return m
 }

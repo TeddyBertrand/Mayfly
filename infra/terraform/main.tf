@@ -114,21 +114,23 @@ resource "azurerm_linux_virtual_machine" "host" {
     key_vault_uri = data.azurerm_key_vault.secrets.vault_uri
     domain        = azurerm_public_ip.host.fqdn
     env = {
-      COMPOSE_PROFILES         = join(",", compact(["cloud", var.cache_enabled ? "cache" : "", var.package_proxy_enabled ? "proxy" : ""]))
-      MAYFLY_CACHE_URL         = var.cache_enabled ? "http://cache:3000/" : ""
-      MAYFLY_GO_PROXY_URL      = var.package_proxy_enabled ? "http://goproxy:3000/" : ""
-      MAYFLY_NPM_REGISTRY_URL  = var.package_proxy_enabled ? "http://npm-proxy:4873/" : ""
-      MAYFLY_WORKER_TMPFS_SIZE = var.worker_tmpfs_size
-      MAYFLY_HOST_TAG          = var.host_tag
-      MAYFLY_VERSION           = var.mayfly_version
-      MAYFLY_APP_ID            = var.app_id
-      MAYFLY_RUNNER_LABELS     = var.runner_labels
-      MAYFLY_WORKERS           = var.workers
-      MAYFLY_WORKER_IMAGE      = var.worker_image
-      MAYFLY_POOL_REPOS        = var.pool_repos
-      MAYFLY_POOL_SIZE         = var.pool_size
-      MAYFLY_POOL_MAX          = var.pool_max == null ? "" : tostring(var.pool_max)
-      MAYFLY_POOL_IDLE_TIMEOUT = var.pool_idle_timeout
+      COMPOSE_PROFILES            = join(",", compact(["cloud", var.cache_enabled ? "cache" : "", var.package_proxy_enabled ? "proxy" : ""]))
+      MAYFLY_CACHE_URL            = var.cache_enabled ? "http://cache:3000/" : ""
+      MAYFLY_GO_PROXY_URL         = var.package_proxy_enabled ? "http://goproxy:3000/" : ""
+      MAYFLY_NPM_REGISTRY_URL     = var.package_proxy_enabled ? "http://npm-proxy:4873/" : ""
+      MAYFLY_WORKER_TMPFS_SIZE    = var.worker_tmpfs_size
+      MAYFLY_HOST_TAG             = var.host_tag
+      MAYFLY_TRUSTED_PUBLIC_REPOS = var.trusted_public_repos
+      MAYFLY_HOST_HOURLY_PRICE    = var.host_hourly_price
+      MAYFLY_VERSION              = var.mayfly_version
+      MAYFLY_APP_ID               = var.app_id
+      MAYFLY_RUNNER_LABELS        = var.runner_labels
+      MAYFLY_WORKERS              = var.workers
+      MAYFLY_WORKER_IMAGE         = var.worker_image
+      MAYFLY_POOL_REPOS           = var.pool_repos
+      MAYFLY_POOL_SIZE            = var.pool_size
+      MAYFLY_POOL_MAX             = var.pool_max == null ? "" : tostring(var.pool_max)
+      MAYFLY_POOL_IDLE_TIMEOUT    = var.pool_idle_timeout
     }
   }))
   tags = var.tags

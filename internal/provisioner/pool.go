@@ -66,6 +66,8 @@ type warmRepo struct {
 	busy map[string]bool
 	// reserved holds the queued jobs counting on an idle runner, with when they reserved it.
 	reserved map[int64]time.Time
+	// refused is set while the repository fails its policy check: no new runner, idle ones retired (decision 033).
+	refused bool
 }
 
 // available returns how many warm runners are free for a new job.
@@ -283,6 +285,7 @@ func (w *pool) run(ctx context.Context) {
 	defer tick.Stop()
 	for {
 		w.expire()
+		w.checkPolicies(ctx)
 		w.retireIdle(ctx, &wg)
 		w.fill(ctx, &wg)
 		select {
@@ -371,15 +374,13 @@ func (w *pool) expire() {
 
 // retireIdle starts retiring every warm runner idle for longer than idleTimeout.
 func (w *pool) retireIdle(ctx context.Context, wg *sync.WaitGroup) {
-	if w.idleTimeout == 0 {
-		return
-	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	now := w.p.now()
 	for name, rn := range w.warm {
 		r := rn.repo
-		if !r.idle[name] || now.Sub(rn.idleSince) < w.idleTimeout {
+		expired := w.idleTimeout != 0 && now.Sub(rn.idleSince) >= w.idleTimeout
+		if !r.idle[name] || (!expired && !r.refused) {
 			continue
 		}
 		delete(r.idle, name)
@@ -425,6 +426,38 @@ func (w *pool) retire(ctx context.Context, name string, rn *warmRunner) {
 	}
 }
 
+// checkPolicies refreshes each installed repository's refused flag, failing closed on a read error.
+// The checks run without the lock, since each may call GitHub.
+func (w *pool) checkPolicies(ctx context.Context) {
+	w.mu.Lock()
+	repos := make([]*warmRepo, 0, len(w.repos))
+	ids := make([]int64, 0, len(w.repos))
+	for _, r := range w.repos {
+		if r.installationID != 0 {
+			repos, ids = append(repos, r), append(ids, r.installationID)
+		}
+	}
+	w.mu.Unlock()
+
+	for i, r := range repos {
+		err := w.p.policy.check(ctx, ids[i], r.name)
+		if ctx.Err() != nil {
+			return
+		}
+		w.mu.Lock()
+		was := r.refused
+		r.refused = err != nil
+		w.mu.Unlock()
+		switch {
+		case err != nil && !was:
+			w.p.metrics.ProvisionFailures.WithLabelValues(metrics.StagePolicy).Inc()
+			w.p.logger.Warn("pooled repository refused, idle warm runners retired", logkey.Repo, r.name, logkey.Reason, err)
+		case err == nil && was:
+			w.p.logger.Info("pooled repository allowed again", logkey.Repo, r.name)
+		}
+	}
+}
+
 // fill starts warm runners until every installed repository has size of them free, without exceeding max alive.
 func (w *pool) fill(ctx context.Context, wg *sync.WaitGroup) {
 	w.mu.Lock()
@@ -433,7 +466,7 @@ func (w *pool) fill(ctx context.Context, wg *sync.WaitGroup) {
 		return
 	}
 	for _, r := range w.repos {
-		if r.installationID == 0 {
+		if r.installationID == 0 || r.refused {
 			continue
 		}
 		for r.available() < w.size && r.alive() < w.max {
