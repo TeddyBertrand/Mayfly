@@ -465,8 +465,19 @@ Switch the project workflows to the Mayfly runner (keeping a hosted-runner fallb
 - [x] Quick start verified on a clean machine (a bare `ubuntu:24.04` container with only the listed prerequisites and the host's Docker socket: clone, `.env`, `make compose-dev`, `make smoke` and `make compose-down` passed; it found the port note now in the README)
 - [x] Benchmark table with methodology link
 
-### [docs] Demo GIF or video (2 minutes)
-- [ ] Embedded in the README
+### **done** [docs] Portfolio page for Mayfly (#45)
+Replaces the demo GIF or video: a Mayfly page in the owner's portfolio with the architecture, dashboard screenshots, benchmark charts and the security model. Published at https://teddy-bertrand.vercel.app/projects/mayfly (French at `/fr/projects/mayfly`), and the README opens with a banner linking to it (#197).
+- [x] Page published in the portfolio
+- [x] Linked from the README
+
+### [ci] Release v1.0.0 (#199)
+Publish v1.0.0 (decision 010) so `main` ships the end of M6 and of the project: worker limits and dropped capabilities (#188, #189), the fork pull request protection and trusted public repos (#39, #43), the cost per job on the dashboard (#41), Mayfly running its own CI (#43), and the design overview, threat model and README (#38, #40, #44). M6 would be 0.6.0 under decision 010; the project is complete and its configuration is now stable, so it ships as 1.0.0 instead. Moves the Terraform default `mayfly_version` to `1.0.0` to keep it aligned.
+- [ ] `VERSION` is `1.0.0` on `dev` and merged into `main`
+- [ ] GitHub Release `v1.0.0` with `mayfly` binaries for linux/amd64 and linux/arm64 plus `SHA256SUMS`
+- [ ] `ghcr.io/teddybertrand/mayfly:1.0.0` published for amd64 and arm64
+- [ ] `ghcr.io/teddybertrand/mayfly-worker:1.0.0` published for amd64 and arm64, with the runner patch applied
+- [ ] `mayfly --version` in the image prints `1.0.0`
+- [ ] Terraform default `mayfly_version` is `1.0.0`
 
 ## M7 - Stretch: Firecracker (dropped)
 
