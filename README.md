@@ -1,6 +1,4 @@
-# Mayfly
-
-Ephemeral GitHub Actions runners that live for exactly one job.
+<a href="https://teddy-bertrand.vercel.app/projects/mayfly"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/mayfly-hero-dark.svg"><img src="docs/assets/mayfly-hero-light.svg" alt="Mayfly: ephemeral GitHub Actions runners that live for exactly one job" width="100%"></picture></a>
 
 - **One job, one worker.** Each job runs in a fresh container with a single-use runner, removed when the job ends. Nothing carries over to the next job.
 - **One host, one command.** Mayfly, its reaper, a cache server, package proxies, Prometheus and Grafana run from one Compose file, deployed to Azure with `terraform apply`.
