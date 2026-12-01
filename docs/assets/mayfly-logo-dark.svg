@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="470" viewBox="0 40 600 551" fill="none" role="img" aria-labelledby="t">
+<title id="t">Mayfly</title>
+<style>.w{fill:#4a86a8}.h{fill:#6fa8c9}.b{fill:#e58a43}.ks{stroke:#e8e6dc}.bs{stroke:#e58a43}.e{stroke:#e8e6dc;stroke-width:4}</style>
+<defs>
+<mask id="fore" maskUnits="userSpaceOnUse" x="0" y="-48" width="600" height="600">
+<path fill="#fff" d="M0-48H600V552H0z"/>
+<path stroke="#000" stroke-width="5" stroke-linecap="round" d="M380 226C300 176 180 138 62 130M370 234C290 214 170 180 74 162M350 246C280 252 180 236 108 212"/>
+<path stroke="#000" stroke-width="12" stroke-linejoin="round" d="M388 238C330 210 258 206 206 221C202 270 246 328 306 342C350 330 384 284 396 248Z"/>
+</mask>
+<mask id="hind" maskUnits="userSpaceOnUse" x="0" y="-48" width="600" height="600">
+<path fill="#fff" d="M0-48H600V552H0z"/>
+<path stroke="#000" stroke-width="4" stroke-linecap="round" d="M372 244C320 230 270 228 232 236M366 256C326 260 284 268 244 280M362 268C340 286 318 304 294 316"/>
+</mask>
+<mask id="tail" maskUnits="userSpaceOnUse" x="0" y="-48" width="600" height="600">
+<path fill="#fff" d="M0-48H600V552H0z"/>
+<path stroke="#000" stroke-width="5" d="M202 330Q214 354 205 382M233 329Q247 354 238 382M265 325Q282 352 274 380M296 316Q320 338 318 374M325 300Q352 316 356 354M349 278Q376 290 388 332"/>
+</mask>
+</defs>
+<g class="ks" stroke-width="7" stroke-linecap="round">
+<path d="M190 351C126 340 68 330 12 326M192 364C128 380 70 404 14 432"/>
+</g>
+<g class="bs" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<path d="M464 208L516 178L558 165M434 272L482 302L582 318M408 292L362 345L371 408"/>
+</g>
+<path class="w" mask="url(#fore)" d="M396 224C344 170 204 112 40 112C28 112 26 122 32 134C72 214 142 286 238 297C304 294 366 268 398 242Z"/>
+<path class="h" mask="url(#hind)" d="M388 238C330 210 258 206 206 221C202 270 246 328 306 342C350 330 384 284 396 248Z"/>
+<path class="b" mask="url(#tail)" d="M174 350C186 336 232 338 272 334C320 328 352 300 378 262L432 282C402 330 348 366 270 370C232 372 192 374 178 367Q170 359 174 350Z"/>
+<g class="b">
+<path d="M372 270Q372 250 390 238Q388 218 412 210Q438 206 448 232Q458 256 440 278Q420 302 390 308Z"/>
+<circle cx="448" cy="224" r="25"/>
+</g>
+<path class="ks" stroke-width="6" stroke-linecap="round" d="M468 222Q508 182 528 98"/>
+<circle class="e" fill="#101d2b" cx="446" cy="207" r="23"/>
+<circle fill="#e58a43" cx="454" cy="199" r="6"/>
+<path class="ks" transform="translate(123 482)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" d="M0 50V0M0 18C0-6 34-6 34 18V50M34 18C34-6 68-6 68 18V50M142 0V50M142 25A25 25 0 1 0 92 25A25 25 0 1 0 142 25M164 0L188 50M214 0L178 75M246 50V-12Q246-28 266-24M232 2H264M288-25V50M308 0L332 50M358 0L322 75"/>
+</svg>
