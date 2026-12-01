@@ -1,3 +1,5 @@
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/mayfly-logo-dark.svg"><img src="docs/assets/mayfly-logo.svg" alt="Mayfly logo" width="240"></picture></p>
+
 <a href="https://teddy-bertrand.vercel.app/projects/mayfly"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/mayfly-hero-dark.svg"><img src="docs/assets/mayfly-hero-light.svg" alt="Mayfly: ephemeral GitHub Actions runners that live for exactly one job" width="100%"></picture></a>
 
 - **One job, one worker.** Each job runs in a fresh container with a single-use runner, removed when the job ends. Nothing carries over to the next job.
