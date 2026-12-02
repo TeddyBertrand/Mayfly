@@ -40,6 +40,8 @@ type Options struct {
 	StuckAfter time.Duration
 	// Labels are the labels a job must request to be mayfly's, as in the receiver.
 	Labels []string
+	// HostTag limits the registrations the reaper deletes to those named with it, as the provisioner names them.
+	HostTag string
 	// Metrics receives what each sweep did; nil uses unregistered ones.
 	Metrics *metrics.Reaper
 }

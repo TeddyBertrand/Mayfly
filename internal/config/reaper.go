@@ -35,6 +35,8 @@ type ReaperConfig struct {
 	StaleAfter    time.Duration
 	StuckAfter    time.Duration
 	RunnerLabels  []string
+	// HostTag limits the registrations the reaper deletes to this host's runner names, as in the provisioner.
+	HostTag string
 	// OpsAddr is where the reaper serves /healthz and /metrics; it must never be published.
 	OpsAddr string
 }
@@ -57,11 +59,19 @@ func LoadReaper(getenv func(string) string, readFile func(string) ([]byte, error
 	if cfg.Interval, err = parseDuration(getenv, "MAYFLY_REAPER_INTERVAL", DefaultReaperInterval); err != nil {
 		return ReaperConfig{}, err
 	}
-	if cfg.MaxAge, err = parseDuration(getenv, "MAYFLY_WORKER_MAX_AGE", cfg.WorkerTimeout+maxAgeMargin); err != nil {
+	poolIdle, err := loadPoolIdleTimeout(getenv)
+	if err != nil {
 		return ReaperConfig{}, err
 	}
-	if cfg.MaxAge <= cfg.WorkerTimeout {
-		return ReaperConfig{}, fmt.Errorf("MAYFLY_WORKER_MAX_AGE: must be longer than MAYFLY_WORKER_TIMEOUT (%s), got %s", cfg.WorkerTimeout, cfg.MaxAge)
+	lifetime := cfg.WorkerTimeout + poolIdle
+	if cfg.MaxAge, err = parseDuration(getenv, "MAYFLY_WORKER_MAX_AGE", lifetime+maxAgeMargin); err != nil {
+		return ReaperConfig{}, err
+	}
+	if cfg.MaxAge <= lifetime {
+		return ReaperConfig{}, fmt.Errorf("MAYFLY_WORKER_MAX_AGE: must be longer than MAYFLY_WORKER_TIMEOUT plus MAYFLY_POOL_IDLE_TIMEOUT (%s), got %s", lifetime, cfg.MaxAge)
+	}
+	if cfg.HostTag, err = parseHostTag(getenv("MAYFLY_HOST_TAG")); err != nil {
+		return ReaperConfig{}, fmt.Errorf("MAYFLY_HOST_TAG: %w", err)
 	}
 	if cfg.Grace, err = parseDuration(getenv, "MAYFLY_REAPER_GRACE", DefaultReaperGrace); err != nil {
 		return ReaperConfig{}, err
