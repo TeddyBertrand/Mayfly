@@ -30,6 +30,13 @@ const (
 	headerAPIVersion         = "X-GitHub-Api-Version"
 	headerRateLimitRemaining = "X-RateLimit-Remaining"
 	headerRateLimitReset     = "X-RateLimit-Reset"
+
+	// Standard HTTP headers and the JSON media type of request bodies.
+	headerAccept        = "Accept"
+	headerAuthorization = "Authorization"
+	headerContentType   = "Content-Type"
+	headerRetryAfter    = "Retry-After"
+	mediaTypeJSON       = "application/json"
 )
 
 // Client calls the GitHub REST API as a GitHub App, caching installation tokens.
@@ -42,6 +49,34 @@ type Client struct {
 
 	mu     sync.Mutex
 	tokens map[int64]installationToken
+	// refresh serializes the token refresh of one installation, so another installation never waits for it.
+	refresh map[int64]*sync.Mutex
+}
+
+// refreshLock returns the lock that serializes the token refresh of installationID.
+func (c *Client) refreshLock(installationID int64) *sync.Mutex {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.refresh == nil {
+		c.refresh = make(map[int64]*sync.Mutex)
+	}
+	l := c.refresh[installationID]
+	if l == nil {
+		l = &sync.Mutex{}
+		c.refresh[installationID] = l
+	}
+	return l
+}
+
+// cachedToken returns the cached token of installationID when it is not near expiry.
+func (c *Client) cachedToken(installationID int64) (string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	tok, ok := c.tokens[installationID]
+	if ok && c.now().Add(tokenRefreshMargin).Before(tok.expiresAt) {
+		return tok.value, true
+	}
+	return "", false
 }
 
 // installationToken is a cached token and its expiry time.
@@ -91,7 +126,7 @@ func (e *netError) Temporary() bool { return true }
 // rateLimit reads GitHub's rate-limit headers and returns whether the response is a rate limit and the wait it asks for.
 // Retry-After (secondary limits) wins; otherwise an exhausted quota waits until X-RateLimit-Reset.
 func rateLimit(h http.Header, status int, now time.Time) (bool, time.Duration) {
-	if s, err := strconv.Atoi(h.Get("Retry-After")); err == nil && s >= 0 {
+	if s, err := strconv.Atoi(h.Get(headerRetryAfter)); err == nil && s >= 0 {
 		return status == http.StatusForbidden || status == http.StatusTooManyRequests, time.Duration(s) * time.Second
 	}
 	if h.Get(headerRateLimitRemaining) == "0" {
@@ -117,12 +152,13 @@ func NewClient(baseURL string, appID int64, key *rsa.PrivateKey) *Client {
 
 // InstallationToken returns a token for installationID, reusing the cached one until it nears expiry.
 func (c *Client) InstallationToken(ctx context.Context, installationID int64) (string, error) {
-	// Held across the refresh so concurrent callers wait for one request instead of all refreshing.
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	// Held across the refresh so concurrent callers of one installation wait for one request instead of all refreshing.
+	lock := c.refreshLock(installationID)
+	lock.Lock()
+	defer lock.Unlock()
 
-	if tok, ok := c.tokens[installationID]; ok && c.now().Add(tokenRefreshMargin).Before(tok.expiresAt) {
-		return tok.value, nil
+	if tok, ok := c.cachedToken(installationID); ok {
+		return tok, nil
 	}
 
 	jwt, err := appJWT(c.appID, c.key, c.now())
@@ -141,7 +177,9 @@ func (c *Client) InstallationToken(ctx context.Context, installationID int64) (s
 		return "", fmt.Errorf("github POST %s: empty token in response", path)
 	}
 
+	c.mu.Lock()
 	c.tokens[installationID] = installationToken{value: resp.Token, expiresAt: resp.ExpiresAt}
+	c.mu.Unlock()
 	return resp.Token, nil
 }
 
@@ -161,11 +199,11 @@ func (c *Client) do(ctx context.Context, method, path, bearer string, in, out an
 	if err != nil {
 		return fmt.Errorf("github %s %s: %w", method, path, err)
 	}
-	req.Header.Set("Accept", mediaType)
+	req.Header.Set(headerAccept, mediaType)
 	req.Header.Set(headerAPIVersion, apiVersion)
-	req.Header.Set("Authorization", "Bearer "+bearer)
+	req.Header.Set(headerAuthorization, "Bearer "+bearer)
 	if in != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(headerContentType, mediaTypeJSON)
 	}
 
 	resp, err := c.http.Do(req)

@@ -198,6 +198,12 @@ func (b *Backend) start(ctx context.Context, spec worker.Spec, log *slog.Logger)
 	}
 
 	id, err := b.eng.createContainer(ctx, spec.RunnerName, b.containerSpec(spec))
+	if isConflict(err) {
+		// An earlier attempt created it but its reply was lost; the name is unique to this worker, so remove that one.
+		log.Warn("worker container name already taken, removing the earlier attempt", logkey.Err, err)
+		b.remove(spec.RunnerName, log)
+		id, err = b.eng.createContainer(ctx, spec.RunnerName, b.containerSpec(spec))
+	}
 	if err != nil {
 		log.Error("worker create failed", logkey.Err, err)
 		return "", nil, nil, err

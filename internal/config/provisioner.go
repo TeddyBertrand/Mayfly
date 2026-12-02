@@ -121,7 +121,7 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	if cfg.PoolMax < cfg.PoolSize {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_POOL_MAX: must be at least MAYFLY_POOL_SIZE (%d), got %d", cfg.PoolSize, cfg.PoolMax)
 	}
-	if cfg.PoolIdleTimeout, err = parseDuration(getenv, "MAYFLY_POOL_IDLE_TIMEOUT", DefaultPoolIdleTimeout); err != nil {
+	if cfg.PoolIdleTimeout, err = loadPoolIdleTimeout(getenv); err != nil {
 		return ProvisionerConfig{}, err
 	}
 	if cfg.PoolIdleTimeout >= cfg.WorkerTimeout {

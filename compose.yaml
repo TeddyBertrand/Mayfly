@@ -79,6 +79,9 @@ services:
       <<: *env
       MAYFLY_HEALTH_URL: http://mayfly:8081/healthz
       MAYFLY_REAPER_INTERVAL: ${MAYFLY_REAPER_INTERVAL:-1m}
+      # Same values as mayfly: the reaper deletes only this host's runner registrations, and its max age covers the pool's idle wait.
+      MAYFLY_HOST_TAG: ${MAYFLY_HOST_TAG:-}
+      MAYFLY_POOL_IDLE_TIMEOUT: ${MAYFLY_POOL_IDLE_TIMEOUT:-30m}
       # The reaper's own /metrics for Prometheus over the Compose network; never published (decision 020).
       MAYFLY_REAPER_OPS_ADDR: ":8082"
     depends_on:

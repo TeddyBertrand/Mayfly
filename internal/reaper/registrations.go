@@ -26,7 +26,7 @@ func (r *Reaper) sweepRegistrations(ctx context.Context, repos []github.Repo, cl
 		}
 		for _, reg := range regs {
 			// Only names the provisioner generates; other self-hosted runners on the repo are never touched.
-			if !strings.HasPrefix(reg.Name, github.RunnerNamePrefix) || reg.Status != github.RunnerStatusOffline || claimed[reg.ID] {
+			if !strings.HasPrefix(reg.Name, github.HostPrefix(r.opts.HostTag)) || reg.Status != github.RunnerStatusOffline || claimed[reg.ID] {
 				continue
 			}
 			seen[reg.ID] = true

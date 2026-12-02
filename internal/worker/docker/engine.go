@@ -22,6 +22,10 @@ const (
 	// maxErrorBody caps how much of an error response is read for its message.
 	maxErrorBody = 64 << 10
 
+	// headerContentType and mediaTypeJSON describe the JSON request bodies.
+	headerContentType = "Content-Type"
+	mediaTypeJSON     = "application/json"
+
 	// networkDriver is the driver of the worker network.
 	networkDriver = "bridge"
 	// bridgeNameOption names the network's Linux bridge interface, which host firewall rules match.
@@ -70,6 +74,12 @@ func (e *connError) Temporary() bool { return true }
 func isNotFound(err error) bool {
 	var e *engineError
 	return errors.As(err, &e) && e.Status == http.StatusNotFound
+}
+
+// isConflict reports whether err is a 409 from the daemon.
+func isConflict(err error) bool {
+	var e *engineError
+	return errors.As(err, &e) && e.Status == http.StatusConflict
 }
 
 // newSocketEngine returns an engine that talks to the daemon on the Unix socket at path.
@@ -262,7 +272,7 @@ func (e *engine) send(ctx context.Context, method, path string, in any) (*http.R
 		return nil, err
 	}
 	if in != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(headerContentType, mediaTypeJSON)
 	}
 	return e.http.Do(req)
 }

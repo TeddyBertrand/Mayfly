@@ -93,3 +93,9 @@ func loadDocker(getenv func(string) string) Docker {
 func loadWorkerTimeout(getenv func(string) string) (time.Duration, error) {
 	return parseDuration(getenv, "MAYFLY_WORKER_TIMEOUT", DefaultWorkerTimeout)
 }
+
+// loadPoolIdleTimeout reads how long a warm runner may wait for a job. The worker timeout starts when its container
+// does, so the provisioner and the reaper both add this wait to the time a worker may live.
+func loadPoolIdleTimeout(getenv func(string) string) (time.Duration, error) {
+	return parseDuration(getenv, "MAYFLY_POOL_IDLE_TIMEOUT", DefaultPoolIdleTimeout)
+}
