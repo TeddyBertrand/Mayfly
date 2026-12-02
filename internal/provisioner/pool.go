@@ -285,6 +285,7 @@ func (w *pool) run(ctx context.Context) {
 	defer tick.Stop()
 	for {
 		w.expire()
+		w.resolveMissing(ctx)
 		w.checkPolicies(ctx)
 		w.retireIdle(ctx, &wg)
 		w.fill(ctx, &wg)
@@ -324,6 +325,26 @@ func (w *pool) resolve(ctx context.Context) bool {
 			return false
 		}
 	}
+}
+
+// resolveMissing looks the installations up again while a pooled repository still has none, so an App
+// installed after startup gets its pool without a restart.
+func (w *pool) resolveMissing(ctx context.Context) {
+	w.mu.Lock()
+	missing := false
+	for _, r := range w.repos {
+		missing = missing || r.installationID == 0
+	}
+	w.mu.Unlock()
+	if !missing {
+		return
+	}
+	repos, err := w.list.Repos(ctx)
+	if err != nil {
+		w.p.logger.Warn("warm pool installation lookup failed", logkey.Err, err)
+		return
+	}
+	w.setInstallations(repos)
 }
 
 // setInstallations records the installation ID of each pooled repository found in repos.
@@ -414,6 +435,8 @@ func (w *pool) retire(ctx context.Context, name string, rn *warmRunner) {
 	}
 	w.mu.Unlock()
 	switch {
+	case err != nil && !retiring:
+		log.Info("warm runner left the pool while its registration delete failed", logkey.Err, err)
 	case err != nil:
 		if ctx.Err() == nil {
 			log.Warn("idle warm runner not retired, kept", logkey.Err, err)
@@ -443,6 +466,10 @@ func (w *pool) checkPolicies(ctx context.Context) {
 		err := w.p.policy.check(ctx, ids[i], r.name)
 		if ctx.Err() != nil {
 			return
+		}
+		if err != nil && !errors.Is(err, ErrRepoRefused) {
+			w.p.logger.Warn("pooled repository policy unreadable, previous verdict kept", logkey.Repo, r.name, logkey.Err, err)
+			continue
 		}
 		w.mu.Lock()
 		was := r.refused
