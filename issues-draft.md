@@ -495,3 +495,47 @@ Feasibility check on the host (KVM available, kernel, rootfs).
 
 ### [stretch] Benchmark against the Docker backend
 - [ ] Results added to the table and the design-decisions doc
+
+## M8 - Beyond the demo: coverage and real load
+
+After 1.0.0, the benchmarks still flatter Mayfly: two workloads whose toolchains the worker image bakes, one job at a time, one host size. M8 keeps Mayfly fast beyond those workloads and measures it under real load. Suggested order: #205 first, for a baseline before #203; then #203 with #204, #206, #208, and #207 last.
+
+### [bench] Python and apt workload in the demo repo (#205)
+Every benchmark so far uses Go and Node, the two toolchains the worker image bakes. Add a `python-test` workload in `bench/demo/python` that uses neither: `setup-python` on a version not in the image, `sudo apt-get install`, `pip install`, `pytest`, with the usual `runner` input. Measured on hosted and mayfly before #203 lands.
+- [ ] Workload and workflow in `bench/demo` and `mayfly-demo`
+- [ ] Baseline run recorded in `bench/results` and `docs/benchmarks.md`, before #203
+- [ ] Step breakdown shows the cost of `setup-python`, apt and pip on mayfly against hosted
+
+### [worker] Learned worker image: toolchains, apt packages and actions (#203)
+A job on a toolchain the image does not bake downloads it in every job, as do its actions and apt packages. Mayfly reads the stopped container (tool cache markers, explicit apt installs, `_work/_actions`), learns names only, and rebakes a derived image on the host from official sources, debounced when idle, with a seed list in configuration. Private actions only behind an operator setting. Decision 036.
+- [ ] Decision 036 recorded
+- [ ] A job's toolchains, explicit apt packages and public actions are learned after it ends
+- [ ] The learned image is rebuilt when the host is idle and the warm pool moves to it
+- [ ] A seed list in configuration is baked at deploy
+- [ ] No file written by a job reaches the learned image
+- [ ] A Python + apt workload in the demo repo measures the gain before and after
+
+### [worker] Turn worker tmpfs on by default (#204)
+The tmpfs benchmark showed every cell about 1 s faster on 12-14 s jobs, so the default of decision 029 is reversed. The default budget stays below `MAYFLY_WORKER_MEMORY`, and `0` keeps workers on disk. Open point: action learning (decision 036) reads `_work/_actions`, which is gone when `_work` is on tmpfs.
+- [ ] tmpfs is on by default in mayfly and Terraform, and can be turned off
+- [ ] Decision recorded, decision 029 marked as superseded for the default
+- [ ] Action learning (decision 036) still works with the default
+- [ ] README, `docs/benchmarks.md` and config docs state the new default
+
+### [infra] PyPI proxy for workers (#206)
+The learned image removes the `setup-python` download, but `pip install` still downloads every package in every job. Add a Python proxy with the shape of decision 030 (optional Compose profile, off by default, Terraform switch, `PIP_INDEX_URL` set by mayfly), chosen through a design decision and sized from a measured cold install.
+- [ ] Decision recorded
+- [ ] Proxy in Compose and Terraform, off by default; workers use it when it is on
+- [ ] Measured with the Python workload, on and off
+
+### [bench] Local CPU sweep: job time against worker CPUs (#208)
+Mayfly has only been measured on one Azure size. Run the benchmark on the owner's machine with `MAYFLY_WORKER_CPUS` at 1, 2, 4 and 8 on the Go, npm and Python workloads, with hosted runs as the reference, at no Azure cost. A Docker CPU limit is not another machine, and WSL DNS is flaky; both are stated with the results.
+- [ ] Runs at 1, 2, 4 and 8 worker CPUs recorded in `bench/results`
+- [ ] Results and limits in `docs/benchmarks.md`, with the local PC against hosted
+- [ ] 0 failed jobs, or the DNS workaround documented
+
+### [bench] Burst benchmark: many jobs at once (#207)
+Every published number comes from one job at a time with `MAYFLY_WORKERS=1`. Add a burst mode to `cmd/bench` and run bursts of 5, 10 and 20 jobs with several workers, recording pool hits and misses, cold boots and peak memory. The host (local or Azure) is chosen with the run.
+- [ ] Burst mode in the harness, with tests
+- [ ] Results recorded in `bench/results` and `docs/benchmarks.md`
+- [ ] Decision 026 option B (demand-driven pool) revisited against the results
