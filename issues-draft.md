@@ -498,7 +498,7 @@ Feasibility check on the host (KVM available, kernel, rootfs).
 
 ## M8 - Beyond the demo: coverage and real load
 
-After 1.0.0, the benchmarks still flatter Mayfly: two workloads whose toolchains the worker image bakes, one job at a time, one host size. M8 keeps Mayfly fast beyond those workloads and measures it under real load. Suggested order: #205 first, for a baseline before #203; then #203 with #204, #206, #208, and #207 last.
+After 1.0.0, the benchmarks still flatter Mayfly: two workloads whose toolchains the worker image bakes, one job at a time, one host size. M8 keeps Mayfly fast beyond those workloads and measures it under real load. Suggested order: #209 first, so every later run is visible, then #205 for a baseline before #203; then #203 with #204, #206, #208, #207, and #210 last, once the new results exist.
 
 ### [bench] Python and apt workload in the demo repo (#205)
 Every benchmark so far uses Go and Node, the two toolchains the worker image bakes. Add a `python-test` workload in `bench/demo/python` that uses neither: `setup-python` on a version not in the image, `sudo apt-get install`, `pip install`, `pytest`, with the usual `runner` input. Measured on hosted and mayfly before #203 lands.
@@ -539,3 +539,18 @@ Every published number comes from one job at a time with `MAYFLY_WORKERS=1`. Add
 - [ ] Burst mode in the harness, with tests
 - [ ] Results recorded in `bench/results` and `docs/benchmarks.md`
 - [ ] Decision 026 option B (demand-driven pool) revisited against the results
+
+### [ci] Run the benchmark as a GitHub Actions workflow (#209)
+A benchmark run lasts up to 1h30 and runs as a local process, so only the person who started it can see its progress, and it stops if that session ends. Add a `workflow_dispatch` workflow in this repository that runs `cmd/bench run` on a GitHub-hosted runner, with the harness inputs (workflows, runners, iterations, host tag) as workflow inputs. The harness only dispatches and polls, so a hosted runner is enough, and minutes are free on a public repository. Progress is visible in the Actions tab, the summary is written to the job summary, and the CSV is kept as a run artifact. The token with Actions write on `mayfly-demo` is a repository secret, chosen through a design decision.
+- [ ] Decision recorded: token type and scope, how a run's CSV reaches `bench/results`
+- [ ] Workflow dispatchable with the harness inputs, timeout above the longest run
+- [ ] The job summary shows progress during the run and the summary table at the end
+- [ ] The CSV is uploaded as an artifact, even when the run fails or is cancelled
+- [ ] `docs/benchmarks.md` "Running it" covers the workflow next to the local command
+
+### [bench] Benchmark results page (#210)
+Results live in about 30 CSV and Markdown files under `bench/results` and in a long `docs/benchmarks.md`, so comparing two setups means reading tables. Add a `bench report` subcommand that turns the CSVs into one static HTML page: median and range per workflow and runner for each run, and the step-by-step history from the baseline to the latest stack. A workflow publishes it with GitHub Pages when a CSV changes on `main`. The CSVs stay the only source of truth, and the page needs no framework and no other repository.
+- [ ] `bench report` generates the page from `bench/results`, with tests
+- [ ] Every published run appears, with its setup and links to its CSV and Markdown
+- [ ] The history table matches "What M5 changed, step by step" in `docs/benchmarks.md`
+- [ ] Published with GitHub Pages on changes to `main`, linked from the README and `docs/benchmarks.md`
