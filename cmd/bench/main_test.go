@@ -102,6 +102,45 @@ func TestRunRefusesOverwrite(t *testing.T) {
 	}
 }
 
+// TestReport checks that report builds the page from a results directory and its manifest,
+// and refuses a directory holding a CSV the manifest does not mention.
+func TestReport(t *testing.T) {
+	csv := writeCSV(t, "a.csv", "2026-11-16T15:22:00Z,go-build,mayfly,1,false,3,4,m,success,8,12,40")
+	dir := filepath.Dir(csv)
+	files := map[string]string{
+		"a.md":      "summary",
+		"runs.json": `{"sections": [{"heading": "Check", "setup": "one host", "runs": [{"name": "a", "csv": "a.csv"}]}]}`,
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := filepath.Join(t.TempDir(), "site", "index.html")
+	if _, err := runArgs("report", "-results", dir, "-out", out, "-source", "https://x/"); err != nil {
+		t.Fatal(err)
+	}
+	page, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"https://x/bench/results/a.csv", "https://x/docs/benchmarks.md#check", "go-build · mayfly"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "b.csv"), []byte(csvHead), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runArgs("report", "-results", dir, "-out", out); err == nil || !strings.Contains(err.Error(), "b.csv") {
+		t.Errorf("err = %v, want one naming the unlisted b.csv", err)
+	}
+	if _, err := runArgs("report", "-results", dir); err == nil {
+		t.Error("want an error without -out")
+	}
+}
+
 // TestSplitList checks trimming and empty items.
 func TestSplitList(t *testing.T) {
 	if got, want := splitList(" hosted, mayfly,,classic "), []string{"hosted", "mayfly", "classic"}; !reflect.DeepEqual(got, want) {

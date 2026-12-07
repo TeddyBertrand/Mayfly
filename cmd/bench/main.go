@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -38,6 +39,14 @@ const (
 	compareFiles = 2
 	// tokenEnv holds the GitHub token; `gh auth token` prints one with the needed Actions write scope.
 	tokenEnv = "GH_TOKEN"
+	// defaultResultsDir is where the CSVs and the manifest live, relative to the repository root.
+	defaultResultsDir = "bench/results"
+	// defaultSource is the base URL the page links result files and docs from: the released branch.
+	defaultSource = "https://github.com/TeddyBertrand/Mayfly/blob/main/"
+	// docsPath is the benchmarks write-up, relative to the repository root.
+	docsPath = "docs/benchmarks.md"
+	// siteDirPerm lets the Pages upload read the generated directory.
+	siteDirPerm = 0o755
 )
 
 // errOutsideTolerance reports a comparison where at least one cell moved more than allowed.
@@ -47,7 +56,8 @@ var errOutsideTolerance = errors.New("at least one cell is outside the tolerance
 const usage = `usage:
   bench run -out results.csv [flags]   dispatch the runs, write a CSV and print the summary
   bench summary results.csv            print the summary of a CSV
-  bench compare a.csv b.csv [flags]    check that median totals moved by at most -tolerance`
+  bench compare a.csv b.csv [flags]    check that median totals moved by at most -tolerance
+  bench report -out site/index.html    build the results page from bench/results`
 
 // main dispatches to a subcommand and exits non-zero on failure.
 func main() {
@@ -77,6 +87,8 @@ func run(ctx context.Context, args []string, out io.Writer, logger *slog.Logger)
 		return runSummary(args[1:], out)
 	case "compare":
 		return runCompare(args[1:], out)
+	case "report":
+		return runReport(args[1:])
 	default:
 		return fmt.Errorf("unknown subcommand %q\n%s", args[0], usage)
 	}
@@ -177,6 +189,51 @@ func runCompare(args []string, out io.Writer) error {
 		return errOutsideTolerance
 	}
 	return nil
+}
+
+// runReport checks the manifest against the results directory and writes the results page.
+func runReport(args []string) error {
+	fs := flag.NewFlagSet("report", flag.ContinueOnError)
+	dir := fs.String("results", defaultResultsDir, "directory holding the CSVs, their summaries and "+bench.ManifestFile)
+	outPath := fs.String("out", "", "HTML file to write (required); its directory is created")
+	source := fs.String("source", defaultSource, "base URL the page links the result files and docs from")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *outPath == "" {
+		return errors.New("-out is required")
+	}
+	mf, err := os.Open(filepath.Join(*dir, bench.ManifestFile))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = mf.Close() }()
+	m, err := bench.ReadManifest(mf)
+	if err != nil {
+		return err
+	}
+	if err := m.Check(*dir); err != nil {
+		return err
+	}
+	links := bench.Links{Results: *source + defaultResultsDir + "/", Docs: *source + docsPath}
+	page, err := bench.BuildPage(m, func(csv string) ([]bench.Record, error) {
+		return readFile(filepath.Join(*dir, csv))
+	}, links)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(*outPath), siteDirPerm); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(*outPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, resultsPerm)
+	if err != nil {
+		return err
+	}
+	if err := bench.WritePage(f, page); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 // readFile reads the records of the CSV file at path.

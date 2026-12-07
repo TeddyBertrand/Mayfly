@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mayfly benchmark results</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #fbfbfa; --fg: #1d1d1f; --muted: #6b6b70; --rule: #e3e3e0; --panel: #ffffff;
+  --hosted: #8a94a6; --mayfly: #d9622b; --classic: #6f5fb3; --other: #4f8f6f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161618; --fg: #ececee; --muted: #9a9aa2; --rule: #2e2e33; --panel: #1e1e21;
+    --hosted: #8f9bb0; --mayfly: #f0804a; --classic: #9b8ce0; --other: #6fb38f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 48px 20px 80px; }
+h1 { font-size: 1.9rem; margin: 0 0 .3rem; letter-spacing: -.01em; }
+h2 { font-size: 1.3rem; margin: 3rem 0 .4rem; }
+h3 { font-size: 1rem; margin: 1.6rem 0 .3rem; }
+p { margin: .4rem 0; }
+a { color: inherit; text-decoration-color: var(--muted); text-underline-offset: 2px; }
+.lede, .setup, .meta { color: var(--muted); }
+.meta { font-size: .85rem; }
+.legend { display: flex; gap: 18px; margin: 1.2rem 0 0; font-size: .9rem; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.bar, .swatch { fill: var(--other); background: var(--other); }
+.bar.runner-hosted, .swatch.runner-hosted { fill: var(--hosted); background: var(--hosted); }
+.bar.runner-mayfly, .swatch.runner-mayfly { fill: var(--mayfly); background: var(--mayfly); }
+.bar.runner-classic, .swatch.runner-classic { fill: var(--classic); background: var(--classic); }
+.run { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px 8px; margin: .8rem 0; }
+svg { display: block; width: 100%; height: auto; }
+svg text { fill: var(--fg); font: 12px system-ui, sans-serif; }
+svg .tick text, svg .empty { fill: var(--muted); }
+svg .grid { stroke: var(--rule); }
+svg .whisker { stroke: var(--fg); stroke-width: 1.2; opacity: .7; }
+table { width: 100%; border-collapse: collapse; margin: .8rem 0; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.hbar { height: 6px; border-radius: 3px; background: var(--mayfly); margin-top: 4px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Mayfly benchmark results</h1>
+<p class="lede">Total job time (queue, runner boot and steps) of the demo workflows, per runner type. Each bar is the median of the measured jobs; the line spans the fastest to the slowest. Generated from the CSV files in <code>bench/results</code>; the method and the analysis are in <a href="{{.Docs}}">docs/benchmarks.md</a>.</p>
+<div class="legend">{{range .Runners}}<span><span class="swatch runner-{{.}}"></span>{{.}}</span>{{end}}</div>
+
+{{with .History}}{{if .Rows}}
+<h2>What M5 changed, step by step</h2>
+<p class="setup">Median Mayfly time of each workflow at each step, from the unoptimized baseline to the final stack. An empty cell is a step that did not run that workflow.</p>
+<table>
+<thead><tr><th>workflow</th>{{range .Steps}}<th>{{.}}</th>{{end}}</tr></thead>
+<tbody>
+{{range .Rows}}<tr><td>{{.Workflow}}</td>{{range .Cells}}<td>{{if not .Empty}}{{.Median}}<div class="hbar" style="width: {{.Percent}}%"></div>{{end}}</td>{{end}}</tr>
+{{end}}</tbody>
+</table>
+{{end}}{{end}}
+
+{{range .Sections}}
+<h2>{{.Heading}}</h2>
+<p class="setup">{{.Setup}} <a href="{{.DocURL}}">Full write-up</a>.</p>
+{{range .Runs}}
+<div class="run">
+<h3>{{.Name}}</h3>
+<p class="meta">{{.Jobs}} measured jobs, {{.Failed}} failed · <a href="{{.SummaryURL}}">summary</a> · <a href="{{.CSVURL}}">CSV</a></p>
+{{with .Chart}}
+<svg viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-label="Median total job time per workflow and runner">
+{{$plot := .PlotX}}{{$axis := .AxisY}}
+{{range .Ticks}}<g class="tick"><line class="grid" x1="{{.X}}" y1="0" x2="{{.X}}" y2="{{$axis}}"></line><text x="{{.X}}" y="{{$axis}}" dy="16" text-anchor="middle">{{.Label}}</text></g>
+{{end}}
+{{range .Bars}}<g><title>{{.Title}}</title>
+<text x="{{$plot}}" y="{{.MidY}}" dx="-6" dy="4" text-anchor="end">{{.Workflow}} · {{.Runner}}</text>
+{{if .Empty}}<text class="empty" x="{{.ValueX}}" y="{{.MidY}}" dy="4">{{.Median}}</text>{{else}}<rect class="bar runner-{{.Runner}}" x="{{$plot}}" y="{{.BarY}}" width="{{.Width}}" height="{{.Height}}" rx="2"></rect>
+<line class="whisker" x1="{{.MinX}}" y1="{{.MidY}}" x2="{{.MaxX}}" y2="{{.MidY}}"></line>
+<line class="whisker" x1="{{.MinX}}" y1="{{.CapTop}}" x2="{{.MinX}}" y2="{{.CapBottom}}"></line>
+<line class="whisker" x1="{{.MaxX}}" y1="{{.CapTop}}" x2="{{.MaxX}}" y2="{{.CapBottom}}"></line>
+<text x="{{.ValueX}}" y="{{.MidY}}" dy="4">{{.Median}}</text>{{end}}</g>
+{{end}}
+</svg>
+{{end}}
+</div>
+{{end}}
+{{end}}
+
+{{with .Excluded}}
+<h2>Left out</h2>
+<table>
+<thead><tr><th>CSV</th><th>why</th></tr></thead>
+<tbody>{{range .}}<tr><td><code>{{.CSV}}</code></td><td>{{.Reason}}</td></tr>{{end}}</tbody>
+</table>
+{{end}}
+</main>
+</body>
+</html>
