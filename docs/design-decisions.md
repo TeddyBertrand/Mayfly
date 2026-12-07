@@ -459,3 +459,17 @@ Each entry records one decision, the options considered and the consequences. En
   - Loosening the setting refuses the repository within the policy cache's minute, and idle warm runners are retired, as in decision 033.
   - The GitHub App must be installed on the public repository, which gives Mayfly's key Administration access there too ([github-app.md](github-app.md)).
   - Setting `CI_RUNNER` while no host is up leaves CI queued; unset, CI runs on hosted runners as before.
+
+## 037. Draw the benchmark page's charts as SVG from Go templates
+- **Date:** 2026-12-07
+- **Status:** accepted
+- **Context:** #210 adds `bench report`, which turns the CSVs in `bench/results` into one static HTML page published with GitHub Pages. The page shows, for each run, the median and range of job time per workflow and runner, and the history from the baseline to the latest stack: a few dozen numbers in small groups. The issue rules out a framework and another repository, and every part must stay explainable.
+- **Options considered:**
+  - **A. Hand-written SVG from `html/template`:** Go computes each bar and whisker position and writes the SVG elements into the page. No dependency and no JavaScript, and the scale math is tested in Go, but axes, labels and whiskers are code to write and tooltips are limited to SVG `<title>`.
+  - **B. A JS chart library such as Chart.js:** Go embeds the numbers as JSON and the library draws them. The least drawing code, with tooltips and legends, but a third-party script, from a CDN or vendored, on a static page, and charts that Go tests cannot check.
+  - **C. Tables with CSS bars:** each median cell holds a bar sized by its value. The least code and every number readable, but no good way to show the range.
+- **Decision:** A. Each run gets horizontal bars, one per workflow and runner, with a min-max whisker and the median as a label. The history stays a table, with CSS bars as in C. The words the CSVs lack (each run's section, setup, name and history column, and the CSVs left out) come from a hand-written `bench/results/runs.json`, rather than from parsing `docs/benchmarks.md` or from file names, and `bench report` refuses a CSV listed in neither part.
+- **Consequences:**
+  - The page has no dependency and no script, so it keeps working as long as the CSVs exist.
+  - The scale and layout code is ours to maintain; a new chart kind, such as a time series for #207's burst runs, means writing it too.
+  - Revisit if a later benchmark needs interactive charts, for example zooming into hundreds of points.
