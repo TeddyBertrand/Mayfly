@@ -495,3 +495,111 @@ Feasibility check on the host (KVM available, kernel, rootfs).
 
 ### [stretch] Benchmark against the Docker backend
 - [ ] Results added to the table and the design-decisions doc
+
+## M8 - Beyond the demo: coverage and real load
+
+After 1.0.0, the benchmarks still flatter Mayfly: two workloads whose toolchains the worker image bakes, one job at a time, one host size. M8 keeps Mayfly fast beyond those workloads and measures it under real load. Suggested order: #209 first, so every later run is visible, then #205 for a baseline before #203; then #203 with #204, #206, #208, #207, and #210 last, once the new results exist.
+
+### [bench] Python and apt workload in the demo repo (#205)
+Every benchmark so far uses Go and Node, the two toolchains the worker image bakes. Add a `python-test` workload in `bench/demo/python` that uses neither: `setup-python` on a version not in the image, `sudo apt-get install`, `pip install`, `pytest`, with the usual `runner` input. Measured on hosted and mayfly before #203 lands.
+- [ ] Workload and workflow in `bench/demo` and `mayfly-demo`
+- [ ] Baseline run recorded in `bench/results` and `docs/benchmarks.md`, before #203
+- [ ] Step breakdown shows the cost of `setup-python`, apt and pip on mayfly against hosted
+
+### [worker] Learned worker image: toolchains, apt packages and actions (#203)
+A job on a toolchain the image does not bake downloads it in every job, as do its actions and apt packages. Mayfly reads the stopped container (tool cache markers, explicit apt installs, `_work/_actions`), learns names only, and rebakes a derived image on the host from official sources, debounced when idle, with a seed list in configuration. Private actions only behind an operator setting. Decision 036.
+- [ ] Decision 036 recorded
+- [ ] A job's toolchains, explicit apt packages and public actions are learned after it ends
+- [ ] The learned image is rebuilt when the host is idle and the warm pool moves to it
+- [ ] A seed list in configuration is baked at deploy
+- [ ] No file written by a job reaches the learned image
+- [ ] A Python + apt workload in the demo repo measures the gain before and after
+
+### [worker] Turn worker tmpfs on by default (#204)
+The tmpfs benchmark showed every cell about 1 s faster on 12-14 s jobs, so the default of decision 029 is reversed. The default budget stays below `MAYFLY_WORKER_MEMORY`, and `0` keeps workers on disk. Open point: action learning (decision 036) reads `_work/_actions`, which is gone when `_work` is on tmpfs.
+- [ ] tmpfs is on by default in mayfly and Terraform, and can be turned off
+- [ ] Decision recorded, decision 029 marked as superseded for the default
+- [ ] Action learning (decision 036) still works with the default
+- [ ] README, `docs/benchmarks.md` and config docs state the new default
+
+### [infra] PyPI proxy for workers (#206)
+The learned image removes the `setup-python` download, but `pip install` still downloads every package in every job. Add a Python proxy with the shape of decision 030 (optional Compose profile, off by default, Terraform switch, `PIP_INDEX_URL` set by mayfly), chosen through a design decision and sized from a measured cold install.
+- [ ] Decision recorded
+- [ ] Proxy in Compose and Terraform, off by default; workers use it when it is on
+- [ ] Measured with the Python workload, on and off
+
+### [bench] Local CPU sweep: job time against worker CPUs (#208)
+Mayfly has only been measured on one Azure size. Run the benchmark on the owner's machine with `MAYFLY_WORKER_CPUS` at 1, 2, 4 and 8 on the Go, npm and Python workloads, with hosted runs as the reference, at no Azure cost. A Docker CPU limit is not another machine, and WSL DNS is flaky; both are stated with the results.
+- [ ] Runs at 1, 2, 4 and 8 worker CPUs recorded in `bench/results`
+- [ ] Results and limits in `docs/benchmarks.md`, with the local PC against hosted
+- [ ] 0 failed jobs, or the DNS workaround documented
+
+### [bench] Burst benchmark: many jobs at once (#207)
+Every published number comes from one job at a time with `MAYFLY_WORKERS=1`. Add a burst mode to `cmd/bench` and run bursts of 5, 10 and 20 jobs with several workers, recording pool hits and misses, cold boots and peak memory. The host (local or Azure) is chosen with the run.
+- [ ] Burst mode in the harness, with tests
+- [ ] Results recorded in `bench/results` and `docs/benchmarks.md`
+- [ ] Decision 026 option B (demand-driven pool) revisited against the results
+
+### [ci] Run the benchmark as a GitHub Actions workflow (#209)
+A benchmark run lasts up to 1h30 and runs as a local process, so only the person who started it can see its progress, and it stops if that session ends. Add a `workflow_dispatch` workflow in this repository that runs `cmd/bench run` on a GitHub-hosted runner, with the harness inputs (workflows, runners, iterations, host tag) as workflow inputs. The harness only dispatches and polls, so a hosted runner is enough, and minutes are free on a public repository. Progress is visible in the Actions tab, the summary is written to the job summary, and the CSV is kept as a run artifact. The token with Actions write on `mayfly-demo` is a repository secret, chosen through a design decision.
+- [ ] Decision recorded: token type and scope, how a run's CSV reaches `bench/results`
+- [ ] Workflow dispatchable with the harness inputs, timeout above the longest run
+- [ ] The job summary shows progress during the run and the summary table at the end
+- [ ] The CSV is uploaded as an artifact, even when the run fails or is cancelled
+- [ ] `docs/benchmarks.md` "Running it" covers the workflow next to the local command
+
+### [bench] Benchmark results page (#210)
+Results live in about 30 CSV and Markdown files under `bench/results` and in a long `docs/benchmarks.md`, so comparing two setups means reading tables. Add a `bench report` subcommand that turns the CSVs into one static HTML page: median and range per workflow and runner for each run, and the step-by-step history from the baseline to the latest stack. A workflow publishes it with GitHub Pages when a CSV changes on `main`. The CSVs stay the only source of truth, and the page needs no framework and no other repository.
+- [ ] `bench report` generates the page from `bench/results`, with tests
+- [ ] Every published run appears, with its setup and links to its CSV and Markdown
+- [ ] The history table matches "What M5 changed, step by step" in `docs/benchmarks.md`
+- [ ] Published with GitHub Pages on changes to `main`, linked from the README and `docs/benchmarks.md`
+
+## M9 - Measured gains on real workloads
+
+M8 measures Mayfly beyond the demo workloads. M9 uses those numbers: it sets the release rules for 1.x, protects the host under load, then makes one bet on speed, chosen from the data. Mayfly stays a focused single-host system: one repository, one version, no test splitting, no core/agent split. Suggested order: #211 first, then #212 and #213, #214, #215 only if #207 shows misses, and one of #216 or #217 last, chosen from #211's results.
+
+### [bench] Real-repository benchmark with a step breakdown (#211)
+The brief sets the 30-50% target "on a real repo", but every published number comes from demo jobs of about 13 s, where only about 8 s of work is left to save. Pick a medium-sized private repository with Go or Python tests and a build of several minutes, add it to the harness, and record how long each step takes on hosted and Mayfly. The breakdown decides between the Go build cache and per-repository layers.
+- [ ] Repository chosen and its workflow wired to the `runner` input
+- [ ] Two runs (A and B) on hosted and Mayfly, recorded in `bench/results` and `docs/benchmarks.md`
+- [ ] Step breakdown: setup and toolchains, dependency install, compile, tests
+- [ ] Recommendation between the Go build cache and per-repository layers written up with the results
+
+### [docs] SemVer contract for 1.x (#212)
+v1.0.0 promises stable settings, but nothing lists what counts as a breaking change. Write down the public contract: `MAYFLY_*` settings and their defaults, Terraform variables, metric names, `mayfly.*` labels and the `mayfly-` runner name prefix. Add the deprecation rule: keep the old name with a warning for one minor release, then remove it in the next major. Turning tmpfs on by default (#204) is a breaking change under this contract.
+- [ ] Decision recorded, decision 010 updated
+- [ ] Contract and deprecation rule in the docs
+- [ ] #204 checked against it: shipped as 2.0.0, or kept behind a setting
+
+### [ci] Release candidates from `dev` (#213)
+Images are only published from `main` (decision 023), so testing an unreleased image on Azure needs a manual workaround. Add a `workflow_dispatch` that publishes `X.Y.Z-rc.N` images from `dev`, never tagged `latest`.
+- [ ] RC images published from `dev` on demand, never tagged `latest`
+- [ ] Release docs explain when to cut an RC
+- [ ] Decision 023's open point closed
+
+### [provisioner] One memory budget for cold and warm workers (#214)
+The host can run `MAYFLY_WORKERS` cold workers plus up to `MAYFLY_POOL_MAX` warm runners per repository, and nothing caps the total memory. This is option C of decision 026, set aside at the time. Add a host-wide budget: a job that would go over it waits in the queue instead of starting a worker the host cannot hold. Off by default, so it ships as a minor release.
+- [ ] Decision recorded
+- [ ] Budget enforced across cold and warm workers, with a metric for jobs waiting on it
+- [ ] The #207 burst run repeated with the budget on: no OOM, no failed jobs
+
+### [provisioner] Pool sized from demand (#215)
+Only if #207 shows repeated misses. Option B of decision 026: each miss raises a repository's idle target by one, up to `MAYFLY_POOL_MAX`, and runners above the minimum that stay idle are retired. A small planner sets the pool's targets from above, so `pool.go` keeps its current job.
+- [ ] Decision 026 updated
+- [ ] Target rises on misses and decays when idle, with tests
+- [ ] Burst benchmark shows the miss rate before and after
+
+### [infra] Go build cache through `GOCACHEPROG` (#216)
+Pick this if the real-repository benchmark shows compilation is the main cost. Go can send its compile and test cache to an external program. Mayfly sets it through a worker environment variable, as it sets `GOPROXY`, so workflows do not change. Results are shared per compile step, not as whole tarballs, and across branches. Only default-branch runs may write; any job in the same repository may read.
+- [ ] Decision recorded: Go version required, existing tool or a small server in a third `cmd/`, how writes are scoped
+- [ ] Off by default, with a Compose profile and a Terraform switch
+- [ ] A job on a feature branch cannot write entries the default branch reads
+- [ ] Measured on the real repository and on `go-build`, on and off
+
+### [worker] Per-repository environment layers (#217)
+Pick this if the real-repository benchmark shows setup and dependency installs are the main cost. Decision 036 learns one image for the whole host. Add a per-repository layer on top of it, built from a recipe (the learned list, plus an optional declared file on the default branch). It is never a copy of a job's files, so nothing one job writes can reach another job.
+- [ ] Decision recorded
+- [ ] Each pooled repository's warm runners boot from its own layer; other repositories fall back to the host image
+- [ ] No file written by a job reaches a layer
+- [ ] Disk use and build time recorded next to the gain
