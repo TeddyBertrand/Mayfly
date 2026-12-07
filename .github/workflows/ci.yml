@@ -29,3 +29,6 @@ jobs:
           version: v2.1.6
 
       - run: make fmt-check test build
+
+      # Fails the PR, not the Pages deploy on main, when a result CSV is missing from runs.json.
+      - run: go run ./cmd/bench report -out "$RUNNER_TEMP/site/index.html"
