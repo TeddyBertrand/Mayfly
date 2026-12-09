@@ -37,6 +37,10 @@ type fakeEngine struct {
 	// createFails and startFails make the first N creates or starts answer 503.
 	createFails int
 	startFails  int
+	// waitCondition is the condition of the last wait; changesCode and changesBody answer GET changes.
+	waitCondition string
+	changesCode   int
+	changesBody   string
 }
 
 // injectFailure reports whether this call should answer 503, counting down *left under the lock.
@@ -52,7 +56,10 @@ func (f *fakeEngine) injectFailure(left *int) bool {
 
 // newFakeEngine returns a fakeEngine that succeeds on every call by default.
 func newFakeEngine() *fakeEngine {
-	return &fakeEngine{started: make(chan struct{}), imageExists: true, createCode: http.StatusCreated, startCode: http.StatusNoContent}
+	return &fakeEngine{
+		started: make(chan struct{}), imageExists: true, createCode: http.StatusCreated, startCode: http.StatusNoContent,
+		changesCode: http.StatusOK, changesBody: `null`,
+	}
 }
 
 // record appends a call name, safe for concurrent handlers.
@@ -115,6 +122,9 @@ func (f *fakeEngine) handler() http.Handler {
 	})
 	mux.HandleFunc("POST "+p+"/containers/{id}/wait", func(w http.ResponseWriter, r *http.Request) {
 		f.record("wait")
+		f.mu.Lock()
+		f.waitCondition = r.URL.Query().Get("condition")
+		f.mu.Unlock()
 		w.WriteHeader(http.StatusOK)
 		w.(http.Flusher).Flush()
 		if f.waitForever {
@@ -140,6 +150,11 @@ func (f *fakeEngine) handler() http.Handler {
 			return
 		}
 		_, _ = w.Write([]byte(`{"message":"exec: \"/nope\": no such file"}`))
+	})
+	mux.HandleFunc("GET "+p+"/containers/{id}/changes", func(w http.ResponseWriter, _ *http.Request) {
+		f.record("changes")
+		w.WriteHeader(f.changesCode)
+		_, _ = w.Write([]byte(f.changesBody))
 	})
 	mux.HandleFunc("DELETE "+p+"/containers/{id}", func(w http.ResponseWriter, _ *http.Request) {
 		f.record("remove")
@@ -271,7 +286,7 @@ func TestRunCancelledLogsNoError(t *testing.T) {
 	}
 }
 
-// TestContainerSpec checks image, command, JIT env, labels and AutoRemove in the create request.
+// TestContainerSpec checks image, command, JIT env, labels and network in the create request.
 func TestContainerSpec(t *testing.T) {
 	f := newFakeEngine()
 	b, _ := newFakeBackend(t, f, 5*time.Second)
@@ -292,9 +307,6 @@ func TestContainerSpec(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got.Labels, wantLabels) {
 		t.Errorf("labels = %v, want %v", got.Labels, wantLabels)
-	}
-	if !got.HostConfig.AutoRemove {
-		t.Error("AutoRemove not set")
 	}
 	if got.HostConfig.NetworkMode != "" {
 		t.Errorf("NetworkMode = %q, want empty (Docker default)", got.HostConfig.NetworkMode)

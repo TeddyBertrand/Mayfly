@@ -178,14 +178,13 @@ func (b *Backend) containerSpec(spec worker.Spec) containerSpec {
 	cs.HostConfig.Tmpfs, tmpfsEnv = tmpfsSpec(b.tmpfs)
 	cs.Env = append(cs.Env, tmpfsEnv...)
 	cs.Env = append(cs.Env, b.proxyEnv...)
-	cs.HostConfig.AutoRemove = true
 	cs.HostConfig.NetworkMode = b.network
 	applyLimits(&cs, b.limits)
 	return cs
 }
 
 // start makes sure the image is present, then creates and starts the container, as one retryable attempt.
-// On success it returns the container ID, the wait for its removal, and the function that ends that wait.
+// On success it returns the container ID, the wait for its exit, and the function that ends that wait.
 // On failure it leaves nothing behind, so the next attempt starts clean.
 func (b *Backend) start(ctx context.Context, spec worker.Spec, log *slog.Logger) (string, func() (int, error), context.CancelFunc, error) {
 	if err := b.ensureImage(ctx, log); err != nil {
@@ -217,7 +216,7 @@ func (b *Backend) start(ctx context.Context, spec worker.Spec, log *slog.Logger)
 		b.remove(id, log)
 		return "", nil, nil, err
 	}
-	waitDone, err := b.eng.waitRemoved(wctx, id)
+	waitDone, err := b.eng.waitExit(wctx, id)
 	if err != nil {
 		return fail("worker wait failed", err)
 	}
