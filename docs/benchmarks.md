@@ -1,6 +1,6 @@
 # Benchmarks
 
-How Mayfly is compared with other runners: what is measured, how, and how much the numbers can be trusted. The harness is [`cmd/bench`](../cmd/bench/main.go), with its logic in [`internal/bench`](../internal/bench/). The workloads are the demo repo's `go-build` and `npm-test` ([demo-repo.md](demo-repo.md)). Every result below is also charted on the [results page](https://teddybertrand.github.io/Mayfly/).
+How Mayfly is compared with other runners: what is measured, how, and how much the numbers can be trusted. The harness is [`cmd/bench`](../cmd/bench/main.go), with its logic in [`internal/bench`](../internal/bench/). The workloads are the demo repo's `go-build` and `npm-test` ([demo-repo.md](demo-repo.md)).
 
 ## Runner types
 
@@ -449,12 +449,6 @@ go run ./cmd/bench compare bench/results/$(date -u +%F)-a.csv bench/results/$(da
 `bench summary file.csv` reprints the table of an earlier run. The summary goes to stdout and progress logs to stderr, so `> results.md` keeps only the table.
 
 Hosted runs on a private repo use GitHub Actions minutes, billed per job rounded up to the minute: about 24 per default benchmark.
-
-### Results page
-
-`bench report -out site/index.html` turns the CSVs into one static page: a chart per run, with each cell's median and its fastest-to-slowest range, and the history table of [What M5 changed, step by step](#what-m5-changed-step-by-step). The CSVs hold the numbers; [`bench/results/runs.json`](../bench/results/runs.json) holds the words: each run's section, setup, name, and the history column it fills, plus the CSVs left out and why. `report` fails when a CSV in `bench/results` is in neither list, so a new run is published by adding one entry. The charts are SVG drawn by Go, with no script ([decision 037](design-decisions.md)).
-
-The `pages` workflow rebuilds the page and publishes it with GitHub Pages when the results or the harness change on `main`.
 
 ## CSV format
 
