@@ -12,18 +12,25 @@ The benchmark target is [`TeddyBertrand/mayfly-demo`](https://github.com/TeddyBe
 | `npm-test-cached` | Same as `npm-test`, with `setup-node` caching the npm download cache | hosted, mayfly, classic |
 | `mayfly-smoke` | One echo step | mayfly |
 | `mayfly-long` | Sleeps 10 minutes, for reaper and shutdown tests | mayfly |
+| `cibench-*` (11) | Real CI jobs of open-source projects at pinned commits: black, cli, codex-lint, fd, flask, guava, monorepo, pydantic, ts, vite, vue | any; first run planned for the final M9 benchmark |
 
-The benchmark workflows are `workflow_dispatch` only and take a `runner` input. It drives the one line that differs between runner types:
+### The full benchmark (`cibench-*`)
+
+The eleven `cibench-*` workflows come from [vitko-inc/runner-benchmark](https://github.com/vitko-inc/runner-benchmark) at commit `c324412` (the source of cibench.com), under the Apache License 2.0; its text is in [`bench/demo/LICENSE-runner-benchmark`](../bench/demo/LICENSE-runner-benchmark). Each checks out a real project at a pinned commit and runs one of its upstream CI jobs, with the project's own changes for portability marked `PORTABILITY`. Mayfly changes three things only, listed in each file's header: the `# mayfly-bench-*` lines, `runs-on` reading a JSON label list through `fromJSON`, and the `tag` input made optional. Their optional steps (warm starts, test splitting, provider caches) stay in, off by default, so a run is the same job they measured and their published GitHub-hosted times (CC BY 4.0) can be compared with ours. Their twelfth workload, a Mastodon image build, needs a Docker daemon in the job and is left out. The `# mayfly-bench-group: Full benchmark` line makes `bench serve` show them as one set with a button that picks them all. The project publishing them sells one of the runner services it ranks, so their workloads are reused, their claims are not.
+
+The benchmark workflows are `workflow_dispatch` only and take a `runs_on` input: the runner labels as a JSON string. It drives the one line that differs between runner types:
 
 ```yaml
-run-name: go-build on ${{ inputs.runner }}
-runs-on: ${{ fromJSON('{"hosted":"ubuntu-24.04","mayfly":["self-hosted","mayfly"],"classic":["self-hosted","classic"]}')[inputs.runner] }}
+run-name: go-build on ${{ inputs.runs_on }}
+runs-on: ${{ fromJSON(inputs.runs_on) }}
 ```
 
-`fromJSON` turns the JSON object into a lookup table and `[inputs.runner]` picks the labels. `classic` is the stock long-lived self-hosted runner from [benchmarks.md](benchmarks.md#runner-types). `run-name` puts the runner type in the run title, so runs are easy to tell apart in the UI. Mayfly ignores the `workflow_job` events of hosted and classic runs, because their labels do not include `mayfly` (`MAYFLY_RUNNER_LABELS`).
+`fromJSON` turns the string into a label list. `bench` sends the labels of each runner type from [`bench/runners.json`](../bench/runners.json), so a new runner type needs a catalog entry and no workflow change. Until M8 the workflows took a `runner` name and held the name-to-labels table themselves; that table moved to the catalog so the UI can add runners (decision 038). `classic` is the stock long-lived self-hosted runner from [benchmarks.md](benchmarks.md#runner-types). `run-name` puts the labels in the run title, so runs are easy to tell apart in the UI. Mayfly ignores the `workflow_job` events of hosted and classic runs, because their labels do not include `mayfly` (`MAYFLY_RUNNER_LABELS`).
+
+A workflow is listed by `bench serve` when its first lines are `# mayfly-bench-title:` and `# mayfly-bench-description:` comments. Jobs added from the page are committed here under `.github/workflows/` with the same header around the pasted steps.
 
 ```bash
-gh workflow run go-build -R TeddyBertrand/mayfly-demo -f runner=mayfly
+gh workflow run go-build -R TeddyBertrand/mayfly-demo -f runs_on='["self-hosted","mayfly"]'
 gh run list -R TeddyBertrand/mayfly-demo --workflow go-build
 ```
 

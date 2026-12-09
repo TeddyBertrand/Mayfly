@@ -1,0 +1,3 @@
+# mayfly-bench-title: Say hello
+# mayfly-bench-description: Starts a runner and prints one line. Measures only how fast a runner gets ready, with no real work.
+- run: echo "Hello from $RUNNER_NAME"

@@ -1,0 +1,25 @@
+{
+  "runners": [
+    {
+      "name": "hosted",
+      "title": "GitHub's computers",
+      "description": "A fresh virtual machine from GitHub for every job, with 2 CPUs and 7 GB of memory. What most projects use; on a private repository every job uses minutes from your GitHub plan.",
+      "labels": ["ubuntu-24.04"],
+      "kind": "hosted"
+    },
+    {
+      "name": "mayfly",
+      "title": "Mayfly",
+      "description": "A fresh container on this machine for every job, started by Mayfly and thrown away afterwards. Pick the Mayfly version to test.",
+      "labels": ["self-hosted", "mayfly"],
+      "kind": "mayfly"
+    },
+    {
+      "name": "classic",
+      "title": "Classic self-hosted runner",
+      "description": "One long-lived runner on this machine that keeps its files between jobs: fast, but jobs can leave things behind for the next one.",
+      "labels": ["self-hosted", "classic"],
+      "kind": "self-hosted"
+    }
+  ]
+}

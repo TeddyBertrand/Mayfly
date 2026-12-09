@@ -1,0 +1,67 @@
+{
+  "sections": [
+    {
+      "heading": "Check of 2026-11-16 (local)",
+      "setup": "Mayfly at commit 01303f9 on the owner's machine (WSL2, Docker Desktop, 20 CPUs). classic and the Mayfly workers share one Docker engine; hosted runners come from GitHub.",
+      "runs": [
+        {"name": "a", "csv": "2026-11-16-local-a.csv"},
+        {"name": "b", "csv": "2026-11-16-local-b.csv"}
+      ]
+    },
+    {
+      "heading": "Baseline of 2026-11-25 (Azure, unoptimized Mayfly)",
+      "setup": "Azure Standard_B2als_v2 (2 vCPU, 4 GB), one job at a time. Mayfly 0.2.6 with no optimization: a fresh stock runner per job, nothing cached.",
+      "runs": [
+        {"name": "a", "csv": "2026-11-25-azure-a.csv", "history": "baseline (0.2.6)"},
+        {"name": "b", "csv": "2026-11-25-azure-b.csv"}
+      ]
+    },
+    {
+      "heading": "Pre-baked worker image of 2026-11-25 (Azure)",
+      "setup": "The baseline's host. Mayfly 0.3.6 with the worker image, which bakes Go and Node into the runner's tool cache.",
+      "runs": [
+        {"name": "a", "csv": "2026-11-25-azure-image-a.csv"},
+        {"name": "b", "csv": "2026-11-25-azure-image-b.csv"}
+      ]
+    },
+    {
+      "heading": "Warm pool of 2026-11-26 (Azure), alone and with the worker image",
+      "setup": "The baseline's host. Mayfly 0.3.9 with a warm pool of one runner on the demo repo, first with the stock runner image, then with the worker image.",
+      "runs": [
+        {"name": "pool alone, a", "csv": "2026-11-26-azure-pool-a.csv"},
+        {"name": "pool alone, b", "csv": "2026-11-26-azure-pool-b.csv"},
+        {"name": "image and pool, a", "csv": "2026-11-26-azure-image-pool-a.csv", "history": "worker image and pool (0.3.9)"},
+        {"name": "image and pool, b", "csv": "2026-11-26-azure-image-pool-b.csv"}
+      ]
+    },
+    {
+      "heading": "Local cache server of 2026-11-27 (Azure)",
+      "setup": "The baseline's host, on the cached workloads. Mayfly 0.4.0 caching to GitHub's service, then 0.4.1 with the cache server on the host, then 0.4.1 with the cache server and the warm pool.",
+      "runs": [
+        {"name": "GitHub cache", "csv": "2026-11-27-azure-cache-github.csv"},
+        {"name": "local cache", "csv": "2026-11-27-azure-cache-local.csv"},
+        {"name": "local cache and pool", "csv": "2026-11-27-azure-cache-pool.csv", "history": "plus local cache (0.4.1)"}
+      ]
+    },
+    {
+      "heading": "Worker tmpfs of 2026-11-27/28 (Azure)",
+      "setup": "The baseline's host, Mayfly only, with the cache server and the warm pool. Release 0.4.3 with workers on disk, then 0.4.4 with _work, /tmp and the caches on a 1500m tmpfs.",
+      "runs": [
+        {"name": "tmpfs off", "csv": "2026-11-27-azure-tmpfs-off.csv"},
+        {"name": "tmpfs on", "csv": "2026-11-28-azure-tmpfs-on.csv"}
+      ]
+    },
+    {
+      "heading": "Final M5 stack of 2026-11-29 (Azure)",
+      "setup": "The baseline's host. Mayfly 0.4.6 with everything M5 kept: worker image, warm pool, cache server, Go and npm proxies. Runs A and B against hosted runners, then Mayfly alone with the proxies off.",
+      "runs": [
+        {"name": "A", "csv": "2026-11-29-azure-final-a.csv", "history": "final stack (0.4.6)"},
+        {"name": "B", "csv": "2026-11-29-azure-final-b.csv"},
+        {"name": "proxies off", "csv": "2026-11-29-azure-final-noproxy.csv"}
+      ]
+    }
+  ],
+  "excluded": [
+    {"csv": "2026-11-29-azure-full-a.csv", "reason": "measured two Mayfly hosts at once; kept as evidence, left out of every table"}
+  ]
+}

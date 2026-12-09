@@ -498,7 +498,7 @@ Feasibility check on the host (KVM available, kernel, rootfs).
 
 ## M8 - Beyond the demo: coverage and real load
 
-After 1.0.0, the benchmarks still flatter Mayfly: two workloads whose toolchains the worker image bakes, one job at a time, one host size. M8 keeps Mayfly fast beyond those workloads and measures it under real load. Suggested order: #209 first, so every later run is visible, then #205 for a baseline before #203; then #203 with #204, #206, #208, #207, and #210 last, once the new results exist.
+After 1.0.0, the benchmarks still flatter Mayfly: two workloads whose toolchains the worker image bakes, one job at a time, one host size. M8 keeps Mayfly fast beyond those workloads and measures it under real load. Suggested order: #209 first, so every later run is visible, then #205 for a baseline before #203; then #203 with #204, #206, #208, #207. #210 can come at any point; the earlier it lands, the more of these runs are watched live.
 
 ### [bench] Python and apt workload in the demo repo (#205)
 Every benchmark so far uses Go and Node, the two toolchains the worker image bakes. Add a `python-test` workload in `bench/demo/python` that uses neither: `setup-python` on a version not in the image, `sudo apt-get install`, `pip install`, `pytest`, with the usual `runner` input. Measured on hosted and mayfly before #203 lands.
@@ -528,17 +528,21 @@ The learned image removes the `setup-python` download, but `pip install` still d
 - [ ] Proxy in Compose and Terraform, off by default; workers use it when it is on
 - [ ] Measured with the Python workload, on and off
 
-### [bench] Local CPU sweep: job time against worker CPUs (#208)
-Mayfly has only been measured on one Azure size. Run the benchmark on the owner's machine with `MAYFLY_WORKER_CPUS` at 1, 2, 4 and 8 on the Go, npm and Python workloads, with hosted runs as the reference, at no Azure cost. A Docker CPU limit is not another machine, and WSL DNS is flaky; both are stated with the results.
-- [ ] Runs at 1, 2, 4 and 8 worker CPUs recorded in `bench/results`
-- [ ] Results and limits in `docs/benchmarks.md`, with the local PC against hosted
-- [ ] 0 failed jobs, or the DNS workaround documented
+### **done** [bench] Worker CPU sweep in the benchmark page (#208)
+Mayfly has only been measured on one Azure size. Let the benchmark page compare Mayfly at several `MAYFLY_WORKER_CPUS` values in one run: "Mayfly at 1, 2, 4 and 8 CPUs" show as separate computers on the same chart, and the page restarts the Mayfly under test with the next value between groups of jobs. This issue builds the tool only; the sweep itself runs in the final M9 benchmark (#220). A Docker CPU limit is not another machine, and the page says so next to the results.
+- [x] CPU values picked on the page, under "Put Mayfly under pressure"; each becomes its own computer in the run, chart and CSV (e.g. `mayfly-cpu2`)
+- [x] The schedule runs each Mayfly setting's jobs together, restarting Mayfly once per setting, and the usual Mayfly is restored afterwards
+- [x] The setting used is recorded with each row, so runs can be compared later
+- [x] Tests for the schedule and the restarts, with a fake Docker
+- [x] `docs/benchmarks.md` covers the sweep and its limits
 
-### [bench] Burst benchmark: many jobs at once (#207)
-Every published number comes from one job at a time with `MAYFLY_WORKERS=1`. Add a burst mode to `cmd/bench` and run bursts of 5, 10 and 20 jobs with several workers, recording pool hits and misses, cold boots and peak memory. The host (local or Azure) is chosen with the run.
-- [ ] Burst mode in the harness, with tests
-- [ ] Results recorded in `bench/results` and `docs/benchmarks.md`
-- [ ] Decision 026 option B (demand-driven pool) revisited against the results
+### **done** [bench] Burst jobs in the benchmark page (#207)
+Every published number comes from one job at a time with `MAYFLY_WORKERS=1`. Add a burst mode to the harness and the page: send N jobs at once (e.g. 5, 10, 20) with a chosen `MAYFLY_WORKERS`, and record each job's queue and total time plus what Mayfly did: pool hits and misses, cold boots, and peak worker memory. This issue builds the tool only; the bursts run in the final M9 benchmark (#220).
+- [x] "One at a time" or "N at once" chosen on the page; bursts dispatch together and are polled together
+- [x] Pool hits and misses and cold boots read from Mayfly's `/metrics` before and after each burst; peak worker memory sampled through Docker; missing metrics (older releases) leave those columns empty
+- [x] Burst results shown live (queue time per job, hits/misses) and written to the CSV or a side file
+- [x] Tests for burst dispatch, polling and the metric deltas
+- [x] `docs/benchmarks.md` covers burst mode
 
 ### [ci] Run the benchmark as a GitHub Actions workflow (#209)
 A benchmark run lasts up to 1h30 and runs as a local process, so only the person who started it can see its progress, and it stops if that session ends. Add a `workflow_dispatch` workflow in this repository that runs `cmd/bench run` on a GitHub-hosted runner, with the harness inputs (workflows, runners, iterations, host tag) as workflow inputs. The harness only dispatches and polls, so a hosted runner is enough, and minutes are free on a public repository. Progress is visible in the Actions tab, the summary is written to the job summary, and the CSV is kept as a run artifact. The token with Actions write on `mayfly-demo` is a repository secret, chosen through a design decision.
@@ -548,23 +552,37 @@ A benchmark run lasts up to 1h30 and runs as a local process, so only the person
 - [ ] The CSV is uploaded as an artifact, even when the run fails or is cancelled
 - [ ] `docs/benchmarks.md` "Running it" covers the workflow next to the local command
 
-### [bench] Benchmark results page (#210)
-Results live in about 30 CSV and Markdown files under `bench/results` and in a long `docs/benchmarks.md`, so comparing two setups means reading tables. Add a `bench report` subcommand that turns the CSVs into one static HTML page: median and range per workflow and runner for each run, and the step-by-step history from the baseline to the latest stack. A workflow publishes it with GitHub Pages when a CSV changes on `main`. The CSVs stay the only source of truth, and the page needs no framework and no other repository.
-- [ ] `bench report` generates the page from `bench/results`, with tests
-- [ ] Every published run appears, with its setup and links to its CSV and Markdown
-- [ ] The history table matches "What M5 changed, step by step" in `docs/benchmarks.md`
-- [ ] Published with GitHub Pages on changes to `main`, linked from the README and `docs/benchmarks.md`
+### **done** [bench] Live benchmark UI (#210)
+A benchmark run lasts up to 1h30 and only shows log lines in a terminal, and setting one up takes knowing the workflows, the runner labels and the flags. Add `bench serve`, a local web UI that someone who does not write CI can use: pick the computers to compare (any Mayfly release among them), the jobs, and how careful to be, press Start, and see each job as it finishes, with median and range charts and plain-sentence findings updating live. New runners and jobs are added from the page. Past runs from `bench/results` open in the same view. Server-Sent Events push each job, htmx swaps in charts rendered by Go, and the server listens on localhost only.
+- [x] Decision 038 recorded: SSE, htmx and Go SVG, localhost only with an Origin check, runner catalog, job catalog, version switch
+- [x] `bench serve` starts a run from the form, one at a time, and writes its CSV and summary as `bench run` does
+- [ ] Progress (jobs done of planned, failures) and charts update as each job finishes, without a reload
+- [x] A run can be stopped from the UI, and the CSV keeps what was measured
+- [x] Past runs listed in `runs.json` open in the same view
+- [x] Runner types come from `bench/runners.json`, sent as a `runs_on` labels input; the page adds self-hosted runners
+- [x] Jobs are the marked workflows of the demo repo; the page adds one from a template or pasted steps
+- [x] Any Mayfly release from 0.2.0 can be picked; the page swaps it in for the run and restores the usual one
+- [x] Readiness checks, a jobs/time/GitHub-minutes estimate, and findings as sentences
+- [x] Tests for the event stream, the handlers, the catalogs and the version switch
+- [x] `docs/benchmarks.md` "Running it" covers `bench serve`
 
 ## M9 - Measured gains on real workloads
 
-M8 measures Mayfly beyond the demo workloads. M9 uses those numbers: it sets the release rules for 1.x, protects the host under load, then makes one bet on speed, chosen from the data. Mayfly stays a focused single-host system: one repository, one version, no test splitting, no core/agent split. Suggested order: #211 first, then #212 and #213, #214, #215 only if #207 shows misses, and one of #216 or #217 last, chosen from #211's results.
+M8 measures Mayfly beyond the demo workloads. M9 uses those numbers: it sets the release rules for 1.x, protects the host under load, then makes one bet on speed, chosen from the data. Mayfly stays a focused single-host system: one repository, one version, no test splitting, no core/agent split. Suggested order: #211 first, then #212 and #213, #214, #215, and one of #216 or #217, chosen from #211's breakdown; the final benchmark (#220) closes the milestone and is the only full benchmark run. #215 is built before the burst results exist, so the final benchmark is where it is checked.
 
 ### [bench] Real-repository benchmark with a step breakdown (#211)
-The brief sets the 30-50% target "on a real repo", but every published number comes from demo jobs of about 13 s, where only about 8 s of work is left to save. Pick a medium-sized private repository with Go or Python tests and a build of several minutes, add it to the harness, and record how long each step takes on hosted and Mayfly. The breakdown decides between the Go build cache and per-repository layers.
-- [ ] Repository chosen and its workflow wired to the `runner` input
-- [ ] Two runs (A and B) on hosted and Mayfly, recorded in `bench/results` and `docs/benchmarks.md`
-- [ ] Step breakdown: setup and toolchains, dependency install, compile, tests
-- [ ] Recommendation between the Go build cache and per-repository layers written up with the results
+The brief sets the 30-50% target "on a real repo", but every published number comes from demo jobs of about 13 s, where only about 8 s of work is left to save. The eleven `cibench-*` real-project jobs (added in #210) are the workloads. Show how long each step takes on hosted and Mayfly, from one Quick look run of a few of them: the breakdown decides between the Go build cache and per-repository layers, so it comes early in M9. The publishable numbers come from the final benchmark (#220).
+- [ ] Step breakdown (setup and toolchains, dependency install, compile, tests) shown for a run, on the page or in its summary
+- [ ] One Quick look run of a few `cibench-*` jobs on hosted and Mayfly, recorded in `bench/results`
+- [ ] Recommendation between the Go build cache and per-repository layers written up from the breakdown
+
+### [bench] Final benchmark: every workload, bursts and CPU sweep (#220)
+Benchmark runs are slow and cost GitHub minutes, so M8 and M9 build the tools and this issue runs everything once, at the end of M9, from `bench serve`: the demo and the eleven real-project jobs at the Publishable preset on hosted, classic and the final Mayfly release, the release before it as a reference, bursts of 5, 10 and 20 jobs (#207) and the worker CPU sweep (#208). Two runs (A and B) of the main comparison, as before, so the numbers can be repeated.
+- [ ] Main comparison A and B recorded in `bench/results`, listed in `runs.json`
+- [ ] Bursts and CPU sweep recorded, with their limits stated
+- [ ] Hosted times checked against runner-benchmark's published GitHub-hosted numbers (CC BY 4.0, credited)
+- [ ] `docs/benchmarks.md` and the README results updated; decision 026 option B revisited against the burst results
+- [ ] 0 failed jobs, or each failure explained
 
 ### [docs] SemVer contract for 1.x (#212)
 v1.0.0 promises stable settings, but nothing lists what counts as a breaking change. Write down the public contract: `MAYFLY_*` settings and their defaults, Terraform variables, metric names, `mayfly.*` labels and the `mayfly-` runner name prefix. Add the deprecation rule: keep the old name with a warning for one minor release, then remove it in the next major. Turning tmpfs on by default (#204) is a breaking change under this contract.

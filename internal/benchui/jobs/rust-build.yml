@@ -1,0 +1,12 @@
+# mayfly-bench-title: Build a Rust program
+# mayfly-bench-description: Installs Rust if missing, then builds a small program with two libraries in release mode. CPU-heavy.
+- run: |
+    if ! command -v cargo >/dev/null; then
+      curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+      echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+    fi
+- run: |
+    cargo new --quiet bench-app && cd bench-app
+    cargo add --quiet serde --features derive
+    cargo add --quiet serde_json
+    cargo build --release

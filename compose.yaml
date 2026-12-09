@@ -222,6 +222,42 @@ services:
       - classic_runner:/home/runner
     networks: [workers]
 
+  # Live benchmark UI (decision 038). Run it on a dev machine, not on the host under test, so it does not share
+  # the CPUs it measures. Loopback only: it holds a token that can dispatch workflows.
+  bench:
+    profiles: [bench]
+    image: ghcr.io/teddybertrand/mayfly:${MAYFLY_VERSION:-dev}
+    build:
+      context: .
+      args:
+        VERSION: ${MAYFLY_VERSION:-dev}
+    entrypoint: ["/usr/local/bin/bench"]
+    # -hosts lists what browsers send as Host; it must match BENCH_PUBLISH, or every request gets a 421.
+    command: ["serve", "-addr", ":8090", "-results", "/bench/results", "-catalog", "/bench/runners.json",
+              "-tunnel-metrics", "http://tunnel:20241/quicktunnel", "-mayfly-metrics", "http://mayfly:8081/metrics", "-hosts", "${BENCH_HOSTS:-127.0.0.1:3004,localhost:3004}"]
+    restart: unless-stopped
+    # Host UID so the token file stays readable and new files belong to you; the docker GID lets the page
+    # switch Mayfly versions (decision 038), which is root-equivalent access, as for the mayfly service.
+    user: "${MAYFLY_UID:?set MAYFLY_UID in .env}:${MAYFLY_UID}"
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID in .env}"
+    environment:
+      GH_TOKEN_FILE: /run/secrets/bench_token
+    secrets: [bench_token]
+    volumes:
+      # The whole folder: the runner catalog is saved through a temporary file and a rename.
+      - ./bench:/bench
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "${BENCH_PUBLISH:-127.0.0.1:3004}:8090"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 128m
+    # Long enough to cancel the run in flight, write the summary and put the usual Mayfly back.
+    stop_grace_period: 2m
+
   tunnel:
     profiles: [tunnel]
     image: cloudflare/cloudflared:2025.11.1
@@ -269,3 +305,6 @@ secrets:
     file: ${MAYFLY_APP_KEY_PATH:?set MAYFLY_APP_KEY_PATH in .env}
   webhook_secret:
     file: ${MAYFLY_WEBHOOK_SECRET_PATH:?set MAYFLY_WEBHOOK_SECRET_PATH in .env}
+  # Not `:?`: only the bench profile needs it; an unset path gives bench a clear "empty token" error.
+  bench_token:
+    file: ${BENCH_TOKEN_PATH:-/dev/null}

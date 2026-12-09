@@ -102,6 +102,53 @@ func TestRunRefusesOverwrite(t *testing.T) {
 	}
 }
 
+// TestServeHosts checks that only a loopback address may go without -hosts.
+func TestServeHosts(t *testing.T) {
+	if got, err := serveHosts("127.0.0.1:3004", nil); err != nil || !reflect.DeepEqual(got, []string{"127.0.0.1:3004", "localhost:3004"}) {
+		t.Errorf("loopback: hosts = %v, err = %v", got, err)
+	}
+	for _, addr := range []string{":8090", "0.0.0.0:8090", "192.168.1.10:8090", "localhost:8090"} {
+		if _, err := serveHosts(addr, nil); err == nil {
+			t.Errorf("%s without -hosts: want an error", addr)
+		}
+	}
+	if got, err := serveHosts(":8090", []string{"127.0.0.1:3004"}); err != nil || !reflect.DeepEqual(got, []string{"127.0.0.1:3004"}) {
+		t.Errorf("container: hosts = %v, err = %v", got, err)
+	}
+}
+
+// TestReadToken checks the token from the environment, from a file, and the errors for neither or an empty file.
+func TestReadToken(t *testing.T) {
+	dir := t.TempDir()
+	file, empty := filepath.Join(dir, "token"), filepath.Join(dir, "empty")
+	if err := os.WriteFile(file, []byte("from-file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(empty, []byte("\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, env, file, want string
+		wantErr               bool
+	}{
+		{"environment first", "from-env", file, "from-env", false},
+		{"file, trimmed", "", file, "from-file", false},
+		{"neither", "", "", "", true},
+		{"empty file", "", empty, "", true},
+		{"missing file", "", filepath.Join(dir, "nope"), "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(tokenEnv, tt.env)
+			t.Setenv(tokenFileEnv, tt.file)
+			got, err := readToken()
+			if (err != nil) != tt.wantErr || got != tt.want {
+				t.Errorf("token = %q, err = %v", got, err)
+			}
+		})
+	}
+}
+
 // TestSplitList checks trimming and empty items.
 func TestSplitList(t *testing.T) {
 	if got, want := splitList(" hosted, mayfly,,classic "), []string{"hosted", "mayfly", "classic"}; !reflect.DeepEqual(got, want) {

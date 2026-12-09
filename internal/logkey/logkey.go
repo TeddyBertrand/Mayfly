@@ -85,6 +85,9 @@ const (
 	Iteration = "iteration"
 	Total     = "total"
 	Progress  = "progress"
+	File      = "file"
+	Host      = "host"
+	Origin    = "origin"
 )
 
 // Keys for redacted log values.
