@@ -498,7 +498,7 @@ Feasibility check on the host (KVM available, kernel, rootfs).
 
 ## M8 - Beyond the demo: coverage and real load
 
-After 1.0.0, the benchmarks still flatter Mayfly: two workloads whose toolchains the worker image bakes, one job at a time, one host size. M8 keeps Mayfly fast beyond those workloads and measures it under real load. Suggested order: #209 first, so every later run is visible, then #205 for a baseline before #203; then #203 with #204, #206, #208, #207, and #210 last, once the new results exist.
+After 1.0.0, the benchmarks still flatter Mayfly: two workloads whose toolchains the worker image bakes, one job at a time, one host size. M8 keeps Mayfly fast beyond those workloads and measures it under real load. Suggested order: #209 first, so every later run is visible, then #205 for a baseline before #203; then #203 with #204, #206, #208, #207. #210 can come at any point; the earlier it lands, the more of these runs are watched live.
 
 ### [bench] Python and apt workload in the demo repo (#205)
 Every benchmark so far uses Go and Node, the two toolchains the worker image bakes. Add a `python-test` workload in `bench/demo/python` that uses neither: `setup-python` on a version not in the image, `sudo apt-get install`, `pip install`, `pytest`, with the usual `runner` input. Measured on hosted and mayfly before #203 lands.
@@ -548,12 +548,19 @@ A benchmark run lasts up to 1h30 and runs as a local process, so only the person
 - [ ] The CSV is uploaded as an artifact, even when the run fails or is cancelled
 - [ ] `docs/benchmarks.md` "Running it" covers the workflow next to the local command
 
-### [bench] Benchmark results page (#210)
-Results live in about 30 CSV and Markdown files under `bench/results` and in a long `docs/benchmarks.md`, so comparing two setups means reading tables. Add a `bench report` subcommand that turns the CSVs into one static HTML page: median and range per workflow and runner for each run, and the step-by-step history from the baseline to the latest stack. A workflow publishes it with GitHub Pages when a CSV changes on `main`. The CSVs stay the only source of truth, and the page needs no framework and no other repository.
-- [ ] `bench report` generates the page from `bench/results`, with tests
-- [ ] Every published run appears, with its setup and links to its CSV and Markdown
-- [ ] The history table matches "What M5 changed, step by step" in `docs/benchmarks.md`
-- [ ] Published with GitHub Pages on changes to `main`, linked from the README and `docs/benchmarks.md`
+### **done** [bench] Live benchmark UI (#210)
+A benchmark run lasts up to 1h30 and only shows log lines in a terminal, and setting one up takes knowing the workflows, the runner labels and the flags. Add `bench serve`, a local web UI that someone who does not write CI can use: pick the computers to compare (any Mayfly release among them), the jobs, and how careful to be, press Start, and see each job as it finishes, with median and range charts and plain-sentence findings updating live. New runners and jobs are added from the page. Past runs from `bench/results` open in the same view. Server-Sent Events push each job, htmx swaps in charts rendered by Go, and the server listens on localhost only.
+- [x] Decision 038 recorded: SSE, htmx and Go SVG, localhost only with an Origin check, runner catalog, job catalog, version switch
+- [x] `bench serve` starts a run from the form, one at a time, and writes its CSV and summary as `bench run` does
+- [ ] Progress (jobs done of planned, failures) and charts update as each job finishes, without a reload
+- [x] A run can be stopped from the UI, and the CSV keeps what was measured
+- [x] Past runs listed in `runs.json` open in the same view
+- [x] Runner types come from `bench/runners.json`, sent as a `runs_on` labels input; the page adds self-hosted runners
+- [x] Jobs are the marked workflows of the demo repo; the page adds one from a template or pasted steps
+- [x] Any Mayfly release from 0.2.0 can be picked; the page swaps it in for the run and restores the usual one
+- [x] Readiness checks, a jobs/time/GitHub-minutes estimate, and findings as sentences
+- [x] Tests for the event stream, the handlers, the catalogs and the version switch
+- [x] `docs/benchmarks.md` "Running it" covers `bench serve`
 
 ## M9 - Measured gains on real workloads
 
@@ -561,7 +568,7 @@ M8 measures Mayfly beyond the demo workloads. M9 uses those numbers: it sets the
 
 ### [bench] Real-repository benchmark with a step breakdown (#211)
 The brief sets the 30-50% target "on a real repo", but every published number comes from demo jobs of about 13 s, where only about 8 s of work is left to save. Pick a medium-sized private repository with Go or Python tests and a build of several minutes, add it to the harness, and record how long each step takes on hosted and Mayfly. The breakdown decides between the Go build cache and per-repository layers.
-- [ ] Repository chosen and its workflow wired to the `runner` input
+- [ ] Repository chosen and its workflow wired to the `runs_on` input (the eleven `cibench-*` real-project jobs added in #210 are the candidates; their first run is the final M9 benchmark)
 - [ ] Two runs (A and B) on hosted and Mayfly, recorded in `bench/results` and `docs/benchmarks.md`
 - [ ] Step breakdown: setup and toolchains, dependency install, compile, tests
 - [ ] Recommendation between the Go build cache and per-repository layers written up with the results

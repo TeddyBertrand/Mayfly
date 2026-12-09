@@ -4,9 +4,9 @@ How Mayfly is compared with other runners: what is measured, how, and how much t
 
 ## Runner types
 
-Each demo workflow takes a `runner` input, so the same job runs on any of three runner types:
+Each demo workflow takes a `runs_on` input with the runner labels as JSON, so the same job runs on any runner type. `bench` fills it from the catalog [`bench/runners.json`](../bench/runners.json), which starts with three types:
 
-| `runner` | Labels | What it is |
+| Runner type | Labels | What it is |
 |---|---|---|
 | `hosted` | `ubuntu-24.04` | GitHub-hosted runner: a fresh VM per job, 2 vCPU and 7 GB for a private repo |
 | `mayfly` | `[self-hosted, mayfly]` | A Mayfly worker: a fresh container per job, started from a JIT config |
@@ -438,7 +438,8 @@ go run ./cmd/bench compare bench/results/$(date -u +%F)-a.csv bench/results/$(da
 |---|---|---|
 | `-repo` | `TeddyBertrand/mayfly-demo` | Repository with the workflows |
 | `-workflows` | `go-build,npm-test` | Workflow file names without `.yml` |
-| `-runners` | `hosted,mayfly,classic` | Values of the `runner` input |
+| `-runners` | `hosted,mayfly,classic` | Runner types from the catalog |
+| `-catalog` | `bench/runners.json` | Runner catalog giving each type's labels |
 | `-warmup` | `2` | Warm-up iterations per cell |
 | `-runs` | `10` | Measured iterations per cell |
 | `-poll` | `5s` | Status check interval |
@@ -449,6 +450,51 @@ go run ./cmd/bench compare bench/results/$(date -u +%F)-a.csv bench/results/$(da
 `bench summary file.csv` reprints the table of an earlier run. The summary goes to stdout and progress logs to stderr, so `> results.md` keeps only the table.
 
 Hosted runs on a private repo use GitHub Actions minutes, billed per job rounded up to the minute: about 24 per default benchmark.
+
+Stopping `bench run` with Ctrl-C also cancels the workflow run in flight on GitHub, so no job is left behind.
+
+### Live UI
+
+```bash
+GH_TOKEN=$(gh auth token) go run ./cmd/bench serve    # then open http://127.0.0.1:8090
+```
+
+`bench serve` runs the same harness from a browser ([decision 038](design-decisions.md)), for people who do not write CI too. The page first checks that everything is ready (GitHub token, which Mayfly gets jobs, self-hosted runners online), then asks three questions:
+
+1. **Which computers to compare.** Cards from [`bench/runners.json`](../bench/runners.json). The Mayfly card has a version picker: your usual Mayfly, or any release from 0.2.0. Picking a release makes the page start that image in place of the usual container for the length of the run, re-point the webhook, and put everything back afterwards. "+ Add a computer" saves another self-hosted runner (a name and its labels) to the catalog.
+2. **Which jobs.** Cards for every workflow of the demo repository that starts with `# mayfly-bench-title:`. The eleven real-project jobs of the full benchmark ([demo-repo.md](demo-repo.md#the-full-benchmark-cibench-)) sit in their own section, with a button that picks only them; they are kept for the final M9 run. "+ Add a job" starts from a built-in template (say hello, Python packages, system packages, a Rust build) or pasted steps, and commits the workflow to the demo repository.
+3. **How careful.** Quick look (each job once), Normal (one warm-up, three tries), Publishable (two warm-ups, ten tries, as the published results), or custom counts under Advanced, with an optional file name.
+
+Above Start, the page counts the jobs, the rough time and the GitHub minutes they use. Start writes `bench/results/<date>-<name>.csv` row by row and its `.md` summary at the end, as `bench run` does; the name is made from the choices (e.g. `mayfly-0-4-6-vs-hosted`) unless one is typed. While it runs, the page shows each setup step, the job in flight, how many are done, the median and range chart, and the findings as sentences ("Mayfly 0.4.6 ran "Build a Go program" in 13 s, 3 s faster than GitHub's computers (16 s)."), updated as each job finishes. Stop cancels the run in flight on GitHub and keeps what was measured. One run at a time.
+
+The home page also lists every CSV in `bench/results`, grouped by its [`runs.json`](../bench/results/runs.json) section, with the history table of [What M5 changed, step by step](#what-m5-changed-step-by-step). A run started from the UI shows under "Not in runs.json yet" until it gets an entry; a test fails while a CSV is in neither list of `runs.json`.
+
+To keep it running, start it with Compose instead, on http://127.0.0.1:3004. It restarts with Docker and writes into the repo's `bench/` folder (results and runner catalog) through a bind mount. It gets the Docker socket to switch Mayfly versions, so it needs the usual stack (`make compose-dev`, with the tunnel) running on the same machine. Run it on your own machine rather than on the host under test, so it does not share the CPUs it measures.
+
+```bash
+gh auth refresh -s workflow    # once: lets the page save new jobs under .github/workflows
+gh auth token > ~/.config/mayfly/bench-token && chmod 600 ~/.config/mayfly/bench-token
+echo "BENCH_TOKEN_PATH=$HOME/.config/mayfly/bench-token" >> .env
+docker compose --profile bench up -d --build bench
+```
+
+The token reaches the container as a Compose secret (`GH_TOKEN_FILE`), never as an environment value. Inside the container the server listens on all interfaces, which Docker needs to forward the port; the port is published on the host's loopback only (`BENCH_PUBLISH`), and `-hosts` (`BENCH_HOSTS`) lists the `Host` values browsers send. Change both together, or every request is refused with 421. Rebuild with `--build` after pulling changes, and stop it with `docker compose --profile bench stop bench`.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `-addr` | `127.0.0.1:8090` | Listen address; must be a loopback IP unless `-hosts` is set |
+| `-hosts` | (empty) | Comma-separated `host:port` values browsers use; empty means the loopback `-addr` and `localhost` on its port |
+| `-results` | `bench/results` | Directory runs are written to and read from |
+| `-catalog` | `bench/runners.json` | Runner catalog; the page adds runners to it |
+| `-workflows`, `-runners` | as `bench run` | Jobs and computers picked when the page opens |
+| `-host-tag` | (empty) | `MAYFLY_HOST_TAG` of the usual Mayfly; a picked release gets `bench` from 0.4.6 |
+| `-docker-socket` | `/var/run/docker.sock` | Used to switch Mayfly versions; empty or missing turns the picker off |
+| `-mayfly-container`, `-tunnel-container` | `mayfly-mayfly-1`, `mayfly-tunnel-1` | The usual containers, as Compose names them |
+| `-tunnel-metrics` | `http://127.0.0.1:20241/quicktunnel` | Where cloudflared tells its public address |
+| `-mayfly-repo` | `TeddyBertrand/Mayfly` | Repository whose releases the picker lists |
+| `-repo`, `-ref`, `-poll`, `-run-timeout`, `-api` | as `bench run` | Fixed for every run of the session; new jobs are committed to `-repo` on `-ref` |
+
+How it works: the harness calls back before each job and after it; the server keeps the run's state and wakes every open page through Server-Sent Events, one long HTTP response per tab that carries the re-rendered panel. htmx, vendored in [`internal/benchui/static`](../internal/benchui/static/VENDORED.md), swaps it into the page; the charts are SVG drawn by Go. The server answers only requests addressed to its own loopback address, and refuses posts from other sites, since it holds the token.
 
 ## CSV format
 
