@@ -70,6 +70,10 @@ body:has(.is-running) #start { display: none; }
 .bar.runner-hosted, .swatch.runner-hosted { fill: var(--hosted); background: var(--hosted); }
 .bar.runner-mayfly, .swatch.runner-mayfly { fill: var(--mayfly); background: var(--mayfly); }
 .bar.runner-classic, .swatch.runner-classic { fill: var(--classic); background: var(--classic); }
+.bar[class*="runner-mayfly-cpu"], .swatch[class*="runner-mayfly-cpu"] { fill: var(--mayfly); background: var(--mayfly); }
+.bar.runner-mayfly-cpu1, .swatch.runner-mayfly-cpu1 { opacity: .45; }
+.bar.runner-mayfly-cpu2, .swatch.runner-mayfly-cpu2 { opacity: .65; }
+.bar.runner-mayfly-cpu4, .swatch.runner-mayfly-cpu4 { opacity: .82; }
 svg { display: block; width: 100%; height: auto; margin: .6rem 0; }
 svg text { fill: var(--fg); font: 12px system-ui, sans-serif; }
 svg .tick text, svg .empty { fill: var(--muted); }
@@ -124,6 +128,7 @@ function pickGroup(form, id) {
 {{if .Running}}
 <div class="panel is-running">
 <h2 style="margin-top:0">Running{{if .Label}} with {{.Label}}{{end}}</h2>
+{{if gt .Stages 1}}<p class="muted">Mayfly setting {{.Stage}} of {{.Stages}}: Mayfly restarts with the next one when this one's jobs are done.</p>{{end}}
 <p>{{.Done}} of {{.Total}} jobs done{{if .Failed}} · <span class="bad">{{.Failed}} failed</span>{{end}} · started {{.Started}}{{if .Stopping}} · <b>stopping…</b>{{end}}</p>
 <progress max="100" value="{{.Percent}}"></progress>
 {{if .Phase}}<p>{{.Phase}}…</p>{{else if .NowJob}}<p>Now: <b>{{.NowJob}}</b> on <b>{{.NowOn}}</b>, try {{inc .Current.Iteration}}{{if .Current.Warmup}} (warm-up, not counted){{end}}. Waiting for GitHub to finish it.</p>{{end}}
@@ -141,6 +146,16 @@ function pickGroup(form, id) {
 {{if .Findings}}<h3>What we found</h3><ul class="findings">{{range .Findings}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{template "legend" .Legend}}
 {{template "chart" .Chart}}
+{{if .BurstRows}}<h3>Jobs sent together</h3>
+<p class="muted small">Each row is one burst: the same job sent several times at once. "Wait" is how long a job waited for a computer.
+For Mayfly, "ready" counts jobs that found a computer already started, "not ready" those that did not, and "started for it" the computers
+Mayfly had to start while the burst ran. A dash means this Mayfly version does not report it.</p>
+<table>
+<thead><tr><th>job</th><th>computer</th><th>try</th><th>finished</th><th>average wait</th><th>longest wait</th><th>slowest job</th><th>ready</th><th>not ready</th><th>started for it</th><th>most memory</th></tr></thead>
+<tbody>{{range .BurstRows}}<tr><td>{{.Job}}</td><td>{{.Runner}}</td><td>{{.Iteration}}{{if .Warmup}} (warm-up){{end}}</td><td {{if lt .Succeeded .Sent}}class="bad"{{end}}>{{.Succeeded}} of {{.Sent}}</td>
+<td>{{.MeanWait}}</td><td>{{.LongestWait}}</td><td>{{.Slowest}}</td><td>{{.Hits}}</td><td>{{.Misses}}</td><td>{{.ColdBoots}}</td><td>{{.PeakMemory}}</td></tr>
+{{end}}</tbody>
+</table>{{end}}
 {{if .Recent}}<details><summary class="muted">Latest jobs, one by one</summary>
 <table>
 <thead><tr><th>job</th><th>computer</th><th>try</th><th>result</th><th>time</th><th>runner name</th></tr></thead>
@@ -238,6 +253,28 @@ the full set is for a final, publishable run.</p>
 <label class="field">Tries per job (counted)<input name="runs" type="number" min="1" value="{{.Form.Runs}}"></label>
 <label class="field">File name (optional, made from your choices otherwise)<input name="name" value="{{.Form.Name}}" placeholder="mayfly-0-4-6-vs-hosted"></label>
 </div>
+</div></details>
+
+<details class="advanced" {{if or .Form.CPUs .Form.Workers (gt .Form.Burst 1)}}open{{end}}><summary>Put Mayfly under pressure (for the final benchmark)</summary>
+<div class="panel">
+<p class="muted small">So far every job runs alone. These tests show what happens when many jobs arrive together, and how much
+the computing power Mayfly gives each job matters.</p>
+<label class="field">Send each job
+<select name="burst">{{$burst := .Form.Burst}}
+{{range .BurstChoices}}<option value="{{.}}" {{if eq . $burst}}selected{{end}}>{{if eq . 1}}once, one job at a time{{else}}{{.}} times at once{{end}}</option>{{end}}
+</select></label>
+{{if .CanSwitch}}
+<p style="margin-bottom:4px">Compare Mayfly with this many CPUs per job</p>
+<p class="muted small" style="margin-top:0">Pick several: each one shows as its own computer, and Mayfly restarts between them. It is the same
+machine with a limit, not a bigger machine.</p>
+<div class="row">{{$cpus := .Form.CPUs}}
+{{range .CPUChoices}}<label><input type="checkbox" name="cpus" value="{{.}}" {{if has $cpus .}}checked{{end}}> {{.}} CPU{{if ne . "1"}}s{{end}}</label>{{end}}
+</div>
+<label class="field">Jobs Mayfly runs at the same time
+<select name="workers">{{$workers := .Form.Workers}}
+{{range .WorkerChoices}}<option value="{{if ne . 0}}{{.}}{{end}}" {{if eq . $workers}}selected{{end}}>{{if eq . 0}}its usual setting{{else}}{{.}}{{end}}</option>{{end}}
+</select></label>
+{{else}}<p class="muted small">Changing Mayfly's CPUs or jobs at once needs access to Docker, which this page does not have.</p>{{end}}
 </div></details>
 
 <div class="panel summary">

@@ -60,6 +60,8 @@ const (
 	defaultTunnelContainer = "mayfly-tunnel-1"
 	// defaultTunnelMetrics is cloudflared's metrics endpoint as compose.yaml publishes it on the host.
 	defaultTunnelMetrics = "http://127.0.0.1:20241/quicktunnel"
+	// defaultMayflyMetrics is the ops listener of a Mayfly started with make compose-dev, seen from the host.
+	defaultMayflyMetrics = "http://127.0.0.1:8081/metrics"
 	// defaultPreset is how careful the form's first choice is.
 	defaultPreset = "normal"
 	// readHeaderTimeout bounds a request's headers; no write timeout, since an event stream stays open.
@@ -230,6 +232,7 @@ func runServe(ctx context.Context, args []string, logger *slog.Logger) error {
 		jobs, runners       string
 		socket, metrics     string
 		mayflyC, tunnelC    string
+		mayflyMetrics       string
 	)
 	fs.StringVar(&addr, "addr", defaultAddr, "loopback address to listen on")
 	fs.StringVar(&o.Dir, "results", defaultResultsDir, "directory the runs are written to and read from")
@@ -247,6 +250,7 @@ func runServe(ctx context.Context, args []string, logger *slog.Logger) error {
 	fs.StringVar(&mayflyC, "mayfly-container", defaultMayflyContainer, "container of the usual Mayfly")
 	fs.StringVar(&tunnelC, "tunnel-container", defaultTunnelContainer, "container of the cloudflared tunnel")
 	fs.StringVar(&metrics, "tunnel-metrics", defaultTunnelMetrics, "cloudflared quick tunnel metrics URL, which tells its address")
+	fs.StringVar(&mayflyMetrics, "mayfly-metrics", defaultMayflyMetrics, "Mayfly's ops /metrics, read before and after each burst")
 	fs.StringVar(&hostList, "hosts", "", "comma-separated host:port browsers use; required to listen beyond loopback, e.g. in a container")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -268,11 +272,15 @@ func runServe(ctx context.Context, args []string, logger *slog.Logger) error {
 	if o.Mayfly, err = mayflySwitch(ctx, socket, mayflyC, tunnelC, metrics, logger); err != nil {
 		return err
 	}
+	o.Probe = &benchui.Probe{MetricsURL: mayflyMetrics, Client: &http.Client{}}
+	if o.Mayfly != nil {
+		o.Probe.Memory = docker.NewControl(socket).WorkersMemory
+	}
 
 	h := &bench.Harness{API: client, Logger: logger, Now: time.Now, Sleep: bench.SleepContext}
-	runFn := func(ctx context.Context, cfg bench.Config, onStart func(n, total int, it bench.Item), emit func(bench.Record) error) error {
+	runFn := func(ctx context.Context, cfg bench.Config, hooks benchui.Hooks, emit func(bench.Record) error) error {
 		h := *h
-		h.OnStart = onStart
+		h.OnStart, h.Observe = hooks.OnStart, hooks.Observe
 		return h.Run(ctx, cfg, emit)
 	}
 	m := benchui.NewManager(runFn, o.Dir, time.Now, logger)

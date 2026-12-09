@@ -27,6 +27,9 @@ const (
 	benchHostTag = "bench"
 	// hostTagEnv is the setting that carries the host tag.
 	hostTagEnv = "MAYFLY_HOST_TAG"
+	// workerCPUsEnv and workersEnv are the settings a CPU sweep and a burst change.
+	workerCPUsEnv = "MAYFLY_WORKER_CPUS"
+	workersEnv    = "MAYFLY_WORKERS"
 	// setWebhookPath is the setwebhook binary inside the Mayfly image.
 	setWebhookPath = "/usr/local/bin/setwebhook"
 	// webhookPath is Mayfly's webhook route; a GET answers 405 once the tunnel reaches it.
@@ -52,6 +55,8 @@ const (
 var (
 	// tunnelHostPattern finds the quick tunnel's host name in cloudflared's metrics answer.
 	tunnelHostPattern = regexp.MustCompile(`[a-z0-9-]+\.trycloudflare\.com`)
+	// cpuPattern accepts what MAYFLY_WORKER_CPUS takes: a positive number such as 2 or 1.5.
+	cpuPattern = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
 	// versionPattern accepts a release tag such as v0.4.6 or 0.4.6.
 	versionPattern = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)$`)
 	// hostTagSince is the first release that names runners after MAYFLY_HOST_TAG (decision 031).
@@ -93,13 +98,20 @@ func NewMayfly(d Docker, base, tunnel, metrics string) *Mayfly {
 
 // Prepare starts release version in place of the usual Mayfly and points the webhook at it, describing each
 // step through say. It returns the host tag the benchmark should check, empty for releases without one.
-func (m *Mayfly) Prepare(ctx context.Context, version string, say func(string)) (string, error) {
-	v, ok := parseVersion(version)
-	if !ok {
-		return "", fmt.Errorf("%q is not a release version such as 0.4.6", version)
+func (m *Mayfly) Prepare(ctx context.Context, t Target, say func(string)) (string, error) {
+	tagged := true
+	if t.Version != "" {
+		v, ok := parseVersion(t.Version)
+		if !ok {
+			return "", fmt.Errorf("%q is not a release version such as 0.4.6", t.Version)
+		}
+		if less(v, oldestImage) {
+			return "", fmt.Errorf("Mayfly %s has no published image; the oldest one is 0.2.0", t.Version)
+		}
+		tagged = !less(v, hostTagSince)
 	}
-	if less(v, oldestImage) {
-		return "", fmt.Errorf("Mayfly %s has no published image; the oldest one is 0.2.0", version)
+	if t.CPUs != "" && !cpuPattern.MatchString(t.CPUs) {
+		return "", fmt.Errorf("%q is not a number of CPUs such as 2 or 1.5", t.CPUs)
 	}
 	base, found, err := m.docker.Inspect(ctx, m.base)
 	if err != nil {
@@ -108,20 +120,34 @@ func (m *Mayfly) Prepare(ctx context.Context, version string, say func(string)) 
 	if !found {
 		return "", errors.New("Mayfly is not set up on this machine yet: run `make compose-dev` once, then try again")
 	}
-	image := ImageRepo + ":" + strings.TrimPrefix(version, "v")
-	say("Downloading Mayfly " + version + " (only the first time)")
-	if err := m.docker.EnsureImage(ctx, image); err != nil {
-		return "", err
+	// The usual image is the one built from this repository, which has every setting.
+	image := base.Image
+	if t.Version != "" {
+		image = ImageRepo + ":" + strings.TrimPrefix(t.Version, "v")
+		say("Downloading Mayfly " + t.Version + " (only the first time)")
+		if err := m.docker.EnsureImage(ctx, image); err != nil {
+			return "", err
+		}
 	}
 	say("Pausing your usual Mayfly")
 	if err := m.docker.Stop(ctx, m.base, stopGrace); err != nil {
 		return "", err
 	}
+	if err := m.docker.Stop(ctx, targetName, stopGrace); err != nil {
+		return "", err
+	}
 	if err := m.docker.Remove(ctx, targetName); err != nil {
 		return "", err
 	}
-	say("Starting Mayfly " + version)
-	spec := docker.RunSpec{Image: image, Env: withEnv(base.Env, hostTagEnv, benchHostTag), User: base.User, GroupAdd: base.GroupAdd,
+	say("Starting " + t.String())
+	env := withEnv(base.Env, hostTagEnv, benchHostTag)
+	if t.CPUs != "" {
+		env = withEnv(env, workerCPUsEnv, t.CPUs)
+	}
+	if t.Workers > 0 {
+		env = withEnv(env, workersEnv, strconv.Itoa(t.Workers))
+	}
+	spec := docker.RunSpec{Image: image, Env: env, User: base.User, GroupAdd: base.GroupAdd,
 		Binds: base.Binds, Network: base.Network, Aliases: []string{serviceAlias}, ReadOnly: base.ReadOnly,
 		Labels: map[string]string{labelRole: "bench-target"}}
 	if _, err := m.docker.Run(ctx, targetName, spec); err != nil {
@@ -139,10 +165,38 @@ func (m *Mayfly) Prepare(ctx context.Context, version string, say func(string)) 
 	if err := m.waitReachable(ctx, url+webhookPath); err != nil {
 		return "", err
 	}
-	if less(v, hostTagSince) {
+	if !tagged {
 		return "", nil
 	}
 	return benchHostTag, nil
+}
+
+// Target is a Mayfly setting under test: a release (empty for the usual image), the CPUs each job gets
+// (empty to keep the usual setting) and how many jobs Mayfly runs at once (0 to keep it).
+type Target struct {
+	Version string
+	CPUs    string
+	Workers int
+}
+
+// String describes t for the page, e.g. "Mayfly 0.4.6, 2 CPUs per job".
+func (t Target) String() string {
+	s := "your usual Mayfly"
+	if t.Version != "" {
+		s = "Mayfly " + t.Version
+	}
+	if t.CPUs != "" {
+		s += ", " + t.CPUs + " CPUs per job"
+	}
+	if t.Workers > 0 {
+		s += ", " + strconv.Itoa(t.Workers) + " jobs at once"
+	}
+	return s
+}
+
+// Changes reports whether t differs from the usual Mayfly, so the page has to start a copy for it.
+func (t Target) Changes() bool {
+	return t != Target{}
 }
 
 // Restore removes the version under test and starts the usual Mayfly again. The tunnel address is unchanged,

@@ -3,11 +3,17 @@ package benchui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,9 +34,9 @@ func job(r string, total int) bench.Record {
 
 // scripted returns a RunFunc that starts and emits recs in order, then waits on gate (if not nil) or ctx.
 func scripted(recs []bench.Record, gate chan struct{}) RunFunc {
-	return func(ctx context.Context, _ bench.Config, onStart func(int, int, bench.Item), emit func(bench.Record) error) error {
+	return func(ctx context.Context, _ bench.Config, hooks Hooks, emit func(bench.Record) error) error {
 		for i, r := range recs {
-			onStart(i, len(recs), r.Item)
+			hooks.OnStart(i, len(recs), r.Item)
 			if err := emit(r); err != nil {
 				return err
 			}
@@ -60,7 +66,7 @@ func TestManagerRun(t *testing.T) {
 	m, dir := newTestManager(t, scripted([]bench.Record{job("hosted", 40), job("mayfly", 30)}, gate))
 	changed, unsubscribe := m.Subscribe()
 	defer unsubscribe()
-	if err := m.Start("azure-a", testCfg, Setup{}); err != nil {
+	if err := m.Start("azure-a", testCfg, Plan{}); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, changed, func() bool { return m.Snapshot().Done == 2 })
@@ -88,10 +94,10 @@ func TestManagerRun(t *testing.T) {
 // as "stopped" with its files written.
 func TestManagerBusyAndStop(t *testing.T) {
 	m, dir := newTestManager(t, scripted([]bench.Record{job("hosted", 40)}, make(chan struct{})))
-	if err := m.Start("a", testCfg, Setup{}); err != nil {
+	if err := m.Start("a", testCfg, Plan{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Start("b", testCfg, Setup{}); !errors.Is(err, ErrBusy) {
+	if err := m.Start("b", testCfg, Plan{}); !errors.Is(err, ErrBusy) {
 		t.Errorf("second start err = %v, want ErrBusy", err)
 	}
 	m.Stop()
@@ -102,7 +108,7 @@ func TestManagerBusyAndStop(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "2026-12-08-a.md")); err != nil {
 		t.Errorf("summary of a stopped run: %v", err)
 	}
-	if err := m.Start("b", testCfg, Setup{}); err != nil {
+	if err := m.Start("b", testCfg, Plan{}); err != nil {
 		t.Errorf("start after stop: %v", err)
 	}
 	m.Stop()
@@ -111,10 +117,10 @@ func TestManagerBusyAndStop(t *testing.T) {
 
 // TestManagerRunError checks that a harness error ends the run with its message.
 func TestManagerRunError(t *testing.T) {
-	m, _ := newTestManager(t, func(context.Context, bench.Config, func(int, int, bench.Item), func(bench.Record) error) error {
+	m, _ := newTestManager(t, func(context.Context, bench.Config, Hooks, func(bench.Record) error) error {
 		return errors.New("2 runs in a row timed out")
 	})
-	if err := m.Start("a", testCfg, Setup{}); err != nil {
+	if err := m.Start("a", testCfg, Plan{}); err != nil {
 		t.Fatal(err)
 	}
 	m.Wait()
@@ -123,45 +129,150 @@ func TestManagerRunError(t *testing.T) {
 	}
 }
 
-// TestManagerSetup checks that the host tag from Prepare reaches the run, and that Restore runs after a stop
-// and after a failed Prepare, which skips the run.
-func TestManagerSetup(t *testing.T) {
-	var gotTag string
-	var ran bool
-	m, _ := newTestManager(t, func(ctx context.Context, cfg bench.Config, _ func(int, int, bench.Item), _ func(bench.Record) error) error {
-		gotTag, ran = cfg.HostTag, true
-		<-ctx.Done()
-		return ctx.Err()
+// TestManagerStages checks a CPU sweep: each stage runs its own runners after its own Prepare, with the host
+// tag it returned, progress counts every stage, Restore runs once at the end, and after a stop or a failed
+// Prepare, which skips the rest.
+func TestManagerStages(t *testing.T) {
+	type call struct {
+		runners []string
+		tag     string
+		tagged  []string
+	}
+	var (
+		mu    sync.Mutex
+		calls []call
+		block bool
+	)
+	m, _ := newTestManager(t, func(ctx context.Context, cfg bench.Config, hooks Hooks, emit func(bench.Record) error) error {
+		mu.Lock()
+		calls = append(calls, call{cfg.Runners, cfg.HostTag, cfg.HostTagged})
+		b := block
+		mu.Unlock()
+		if b {
+			<-ctx.Done()
+			return ctx.Err()
+		}
+		for _, r := range cfg.Runners {
+			hooks.OnStart(0, 1, bench.Item{Workflow: "go-build", Runner: r})
+			if err := emit(job(r, 30)); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	restored := 0
-	setup := Setup{
-		Label: "Mayfly 0.4.6",
-		Prepare: func(_ context.Context, say func(string)) (string, error) {
-			say("Starting Mayfly 0.4.6")
-			return "bench", nil
-		},
+	stage := func(cpus string) Stage {
+		return Stage{Label: "Mayfly, " + cpus + " CPUs per job", Runners: []string{"mayfly-cpu" + cpus}, Tagged: []string{"mayfly-cpu" + cpus},
+			Prepare: func(_ context.Context, say func(string)) (string, error) { say("Starting"); return "bench", nil }}
+	}
+	plan := Plan{
+		Stages:  []Stage{{Runners: []string{"hosted"}}, stage("1"), stage("2")},
 		Restore: func(context.Context) error { restored++; return nil },
 	}
-	changed, unsubscribe := m.Subscribe()
-	defer unsubscribe()
-	if err := m.Start("a", testCfg, setup); err != nil {
+	cfg := testCfg
+	cfg.Runners = []string{"hosted", "mayfly-cpu1", "mayfly-cpu2"}
+	if err := m.Start("sweep", cfg, plan); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, changed, func() bool { return m.Snapshot().Config.HostTag == "bench" })
-	m.Stop()
 	m.Wait()
-	if s := m.Snapshot(); !ran || gotTag != "bench" || restored != 1 || s.Label != "Mayfly 0.4.6" || s.Phase != "" || s.Err != runStopped {
-		t.Errorf("ran = %v, tag = %q, restored = %d, state = %+v", ran, gotTag, restored, s)
+	s := m.Snapshot()
+	want := []call{{[]string{"hosted"}, "", nil}, {[]string{"mayfly-cpu1"}, "bench", []string{"mayfly-cpu1"}},
+		{[]string{"mayfly-cpu2"}, "bench", []string{"mayfly-cpu2"}}}
+	if !reflect.DeepEqual(calls, want) || restored != 1 || s.Err != "" || s.Done != 3 || s.Total != 3 || s.Stages != 3 ||
+		s.Stage != 3 || s.Label != "Mayfly, 2 CPUs per job" {
+		t.Errorf("calls = %v, restored = %d, state = %+v", calls, restored, s)
 	}
 
-	ran = false
-	setup.Prepare = func(context.Context, func(string)) (string, error) { return "", errors.New("no image") }
-	if err := m.Start("b", testCfg, setup); err != nil {
+	calls, block = nil, true
+	changed, unsubscribe := m.Subscribe()
+	defer unsubscribe()
+	if err := m.Start("stopped", cfg, plan); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, changed, func() bool { mu.Lock(); defer mu.Unlock(); return len(calls) == 1 })
+	m.Stop()
+	m.Wait()
+	if s := m.Snapshot(); len(calls) != 1 || restored != 1 || s.Err != runStopped {
+		t.Errorf("stopped before any Prepare: calls = %v, restored = %d, err = %q", calls, restored, s.Err)
+	}
+
+	calls, block = nil, false
+	plan.Stages[1].Prepare = func(context.Context, func(string)) (string, error) { return "", errors.New("no image") }
+	if err := m.Start("failed", cfg, plan); err != nil {
 		t.Fatal(err)
 	}
 	m.Wait()
-	if s := m.Snapshot(); ran || restored != 2 || s.Err != "no image" {
-		t.Errorf("ran = %v, restored = %d, err = %q", ran, restored, s.Err)
+	if s := m.Snapshot(); len(calls) != 1 || restored != 2 || s.Err != "no image" {
+		t.Errorf("failed prepare: calls = %v, restored = %d, err = %q", calls, restored, s.Err)
+	}
+}
+
+// TestManagerBursts checks that each burst is summarised with Mayfly's metric deltas and peak memory on tagged
+// runners only, shown in the state and written to the burst file.
+func TestManagerBursts(t *testing.T) {
+	var reads atomic.Int32
+	metrics := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n := reads.Add(1) - 1
+		_, _ = fmt.Fprintf(w, "mayfly_pool_requests_total{repo=\"o/r\",result=\"hit\"} %d\n"+
+			"mayfly_pool_requests_total{repo=\"o/r\",result=\"miss_max\"} %d\nmayfly_worker_boot_seconds_count %d\n", 2*n, n, n)
+	}))
+	defer metrics.Close()
+	probe := &Probe{MetricsURL: metrics.URL, Client: metrics.Client(), Every: time.Millisecond,
+		Memory: func(context.Context) (uint64, error) { return 300 * megabyte, nil }}
+
+	m, dir := newTestManager(t, func(ctx context.Context, cfg bench.Config, hooks Hooks, emit func(bench.Record) error) error {
+		for _, r := range cfg.Runners {
+			it := bench.Item{Workflow: "go-build", Runner: r}
+			done := hooks.Observe(ctx, it, cfg.Burst)
+			recs := []bench.Record{job(r, 30), job(r, 50)}
+			recs[1].Queue = 20 * time.Second
+			for _, rec := range recs {
+				if err := emit(rec); err != nil {
+					return err
+				}
+			}
+			done(recs)
+		}
+		return nil
+	})
+	cfg := testCfg
+	cfg.Burst, cfg.HostTagged = 2, []string{"mayfly"}
+	if err := m.Start("burst", cfg, Plan{Probe: probe}); err != nil {
+		t.Fatal(err)
+	}
+	m.Wait()
+	s := m.Snapshot()
+	if s.Err != "" || len(s.Bursts) != 2 {
+		t.Fatalf("state = %+v", s)
+	}
+	hosted, mayfly := s.Bursts[0], s.Bursts[1]
+	if hosted.Hits != unknown || hosted.PeakMemory != 0 || hosted.Succeeded != 2 || hosted.MaxQueue != 20*time.Second ||
+		hosted.MeanQueue != 10*time.Second || hosted.MaxTotal != 50*time.Second {
+		t.Errorf("hosted burst = %+v, want times only", hosted)
+	}
+	if mayfly.Hits != 2 || mayfly.Misses != 1 || mayfly.ColdBoots != 1 || mayfly.PeakMB() != 300 {
+		t.Errorf("mayfly burst = %+v, want the metric deltas and peak memory", mayfly)
+	}
+	file, err := os.ReadFile(filepath.Join(dir, "2026-12-08-burst.bursts.csv"))
+	if err != nil || !strings.Contains(string(file), "go-build,hosted,0,false,2,2,10,20,50,,,,\n") ||
+		!strings.Contains(string(file), "go-build,mayfly,0,false,2,2,10,20,50,2,1,1,300\n") {
+		t.Errorf("burst file = %q, err = %v", file, err)
+	}
+}
+
+// TestParseCounts checks the sums read from /metrics, and that missing metrics stay unknown.
+func TestParseCounts(t *testing.T) {
+	in := "# HELP x\nmayfly_pool_requests_total{repo=\"a\",result=\"hit\"} 3\nmayfly_pool_requests_total{repo=\"b\",result=\"hit\"} 1\n" +
+		"mayfly_pool_requests_total{repo=\"a\",result=\"miss_empty\"} 2\nmayfly_pool_requests_total{repo=\"a\",result=\"miss_max\"} 1\n" +
+		"mayfly_worker_boot_seconds_count 7\nmayfly_worker_boot_seconds_sum 70.5\n"
+	if c := parseCounts(strings.NewReader(in)); c != (counts{4, 3, 7}) {
+		t.Errorf("counts = %+v", c)
+	}
+	if c := parseCounts(strings.NewReader("mayfly_jobs_waiting 0\n")); c != (counts{unknown, unknown, unknown}) {
+		t.Errorf("old release: counts = %+v, want all unknown", c)
+	}
+	if c := parseCounts(strings.NewReader("mayfly_pool_requests_total{repo=\"a\",result=\"miss_unresolved\"} 0\n")); c.hits != 0 || c.misses != 0 {
+		t.Errorf("pool without hits: counts = %+v, want zeros", c)
 	}
 }
 
@@ -183,7 +294,7 @@ func TestManagerStartErrors(t *testing.T) {
 		"existing file": {"taken", testCfg},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if err := m.Start(tc.name, tc.cfg, Setup{}); err == nil {
+			if err := m.Start(tc.name, tc.cfg, Plan{}); err == nil {
 				t.Error("want an error")
 				m.Wait()
 			}

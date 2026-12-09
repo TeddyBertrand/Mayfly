@@ -64,8 +64,10 @@ type Options struct {
 	API        RepoAPI
 	Jobs       *JobStore
 	MayflyRepo string
-	// Mayfly switches versions; nil when the UI has no access to Docker.
+	// Mayfly switches versions and settings; nil when the UI has no access to Docker.
 	Mayfly *Mayfly
+	// Probe reads Mayfly's metrics and worker memory during bursts; nil records burst times only.
+	Probe  *Probe
 	Now    func() time.Time
 	Logger *slog.Logger
 }
@@ -172,6 +174,7 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, status int, 
 		}
 	}
 	sv.Presets = presets
+	sv.CPUChoices, sv.WorkerChoices, sv.BurstChoices = cpuChoices, workerChoices, burstChoices
 	if sv.Templates, err = Templates(); err != nil {
 		s.fail(w, err)
 		return
@@ -221,40 +224,42 @@ func (s *Server) startRun(form Form) error {
 	if est := newEstimate(form, catalog); est.Missing != "" {
 		return errors.New(est.Missing)
 	}
-	cfg := s.o.Base
-	cfg.Workflows, cfg.Runners = form.Jobs, form.Runners
-	cfg.Warmup, cfg.Runs = form.counts()
-	if cfg.Labels, err = catalog.Labels(form.Runners); err != nil {
-		return err
-	}
 	for _, j := range form.Jobs {
 		if !jobNamePattern.MatchString(j) {
 			return fmt.Errorf("unknown job %q", j)
 		}
 	}
-	var setup Setup
-	usesMayfly := slices.ContainsFunc(form.Runners, func(r string) bool {
-		d, _ := catalog.Find(r)
-		return d.Kind == bench.KindMayfly
-	})
-	if usesMayfly && form.Version != "" {
-		if s.o.Mayfly == nil {
-			return errors.New("this page cannot switch Mayfly versions: it has no access to Docker. Pick \"your usual Mayfly\"")
+	stages, labels, err := form.stages(catalog)
+	if err != nil {
+		return err
+	}
+	cfg := s.o.Base
+	cfg.Workflows, cfg.Runners, cfg.Labels, cfg.Burst = form.Jobs, runners(stages), labels, form.Burst
+	cfg.Warmup, cfg.Runs = form.counts()
+	plan := Plan{Probe: s.o.Probe}
+	if form.Version != "" {
+		plan.Mayfly = "Mayfly " + form.Version
+	}
+	for _, st := range stages {
+		ps := Stage{Runners: st.Runners, Tagged: st.Tagged}
+		if st.Target.Changes() && len(st.Tagged) > 0 {
+			if s.o.Mayfly == nil {
+				return errors.New("this page cannot change Mayfly: it has no access to Docker. Keep \"your usual Mayfly\" and its settings")
+			}
+			target := st.Target
+			ps.Label = target.String()
+			ps.Prepare = func(ctx context.Context, say func(string)) (string, error) {
+				return s.o.Mayfly.Prepare(ctx, target, say)
+			}
+			plan.Restore = s.o.Mayfly.Restore
 		}
-		version := form.Version
-		setup = Setup{
-			Label: "Mayfly " + version,
-			Prepare: func(ctx context.Context, say func(string)) (string, error) {
-				return s.o.Mayfly.Prepare(ctx, version, say)
-			},
-			Restore: s.o.Mayfly.Restore,
-		}
+		plan.Stages = append(plan.Stages, ps)
 	}
 	name := runName(form, catalog)
 	if name == "" {
 		return errors.New("give the run a name made of letters or digits")
 	}
-	return s.m.Start(name, cfg, setup)
+	return s.m.Start(name, cfg, plan)
 }
 
 // stop asks the running benchmark to stop and returns to the home page.
@@ -540,13 +545,29 @@ func parseForm(r *http.Request) (Form, error) {
 		Runners: r.PostForm["runner"],
 		Jobs:    r.PostForm["job"],
 		Version: strings.TrimSpace(r.PostFormValue("version")),
+		CPUs:    r.PostForm["cpus"],
 		Preset:  r.PostFormValue("preset"),
 		Name:    strings.TrimSpace(r.PostFormValue("name")),
-	}
-	if f.Preset != presetCustom {
-		return f, nil
+		Burst:   1,
 	}
 	var errs []error
+	if v := r.PostFormValue("workers"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || !slices.Contains(workerChoices, n) {
+			errs = append(errs, fmt.Errorf("jobs at once must be one of %v", workerChoices[1:]))
+		}
+		f.Workers = n
+	}
+	if v := r.PostFormValue("burst"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || !slices.Contains(burstChoices, n) {
+			errs = append(errs, fmt.Errorf("jobs sent together must be one of %v", burstChoices))
+		}
+		f.Burst = n
+	}
+	if f.Preset != presetCustom {
+		return f, errors.Join(errs...)
+	}
 	var err error
 	if f.Warmup, err = strconv.Atoi(r.PostFormValue("warmup")); err != nil || f.Warmup < 0 {
 		errs = append(errs, errors.New("warm-ups must be a number, 0 or more"))

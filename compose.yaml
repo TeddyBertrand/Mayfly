@@ -234,7 +234,7 @@ services:
     entrypoint: ["/usr/local/bin/bench"]
     # -hosts lists what browsers send as Host; it must match BENCH_PUBLISH, or every request gets a 421.
     command: ["serve", "-addr", ":8090", "-results", "/bench/results", "-catalog", "/bench/runners.json",
-              "-tunnel-metrics", "http://tunnel:20241/quicktunnel", "-hosts", "${BENCH_HOSTS:-127.0.0.1:3004,localhost:3004}"]
+              "-tunnel-metrics", "http://tunnel:20241/quicktunnel", "-mayfly-metrics", "http://mayfly:8081/metrics", "-hosts", "${BENCH_HOSTS:-127.0.0.1:3004,localhost:3004}"]
     restart: unless-stopped
     # Host UID so the token file stays readable and new files belong to you; the docker GID lets the page
     # switch Mayfly versions (decision 038), which is root-equivalent access, as for the mayfly service.

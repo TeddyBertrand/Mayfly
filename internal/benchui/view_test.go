@@ -24,6 +24,27 @@ func cell(job, runner string, median int) bench.CellSummary {
 		Total: bench.Summary{N: 1, Median: time.Duration(median) * time.Second}}
 }
 
+// TestSweepNames checks how the computers a CPU sweep adds are titled and counted as Mayfly, and that a
+// name merely containing "-cpu" is left alone.
+func TestSweepNames(t *testing.T) {
+	n := testNames
+	n.version = "Mayfly 0.4.6"
+	for name, want := range map[string]string{
+		"mayfly-cpu2":   "Mayfly 0.4.6, 2 CPUs per job",
+		"mayfly-cpu1-5": "Mayfly 0.4.6, 1.5 CPUs per job",
+		"mayfly":        "Mayfly 0.4.6",
+		"hosted-cpu2":   "GitHub's computers",
+		"my-cpu-box":    "my-cpu-box",
+	} {
+		if got := n.runner(name); got != want {
+			t.Errorf("runner(%q) = %q, want %q", name, got, want)
+		}
+	}
+	if n.kind("mayfly-cpu4") != bench.KindMayfly {
+		t.Error("a sweep computer should count as Mayfly")
+	}
+}
+
 // TestFindings checks that GitHub's computers are the reference wherever they ran, and the wording.
 func TestFindings(t *testing.T) {
 	n := testNames

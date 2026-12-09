@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -29,6 +30,21 @@ const (
 	maxSlug = 60
 	// presetCustom takes warm-up and tries from the advanced fields.
 	presetCustom = "custom"
+	// cpuSuffix names the computer a CPU sweep adds per value, e.g. mayfly-cpu2.
+	cpuSuffix = "-cpu"
+	// noValue stands for a number that could not be measured.
+	noValue = "—"
+	// restartCost is the time the estimate adds for each restart of Mayfly in a CPU sweep.
+	restartCost = time.Minute
+)
+
+var (
+	// cpuChoices are the CPUs-per-job values offered for a sweep.
+	cpuChoices = []string{"1", "2", "4", "8"}
+	// workerChoices are the jobs-at-once settings offered; 0 keeps the usual one.
+	workerChoices = []int{0, 1, 2, 4, 8, 16}
+	// burstChoices are the burst sizes offered; 1 sends one job at a time.
+	burstChoices = []int{1, 5, 10, 20}
 )
 
 // slugUnsafe matches what a generated name cannot hold.
@@ -54,11 +70,71 @@ var presets = []preset{
 type Form struct {
 	Runners []string
 	Version string
-	Jobs    []string
-	Preset  string
-	Warmup  int
-	Runs    int
-	Name    string
+	// CPUs are the CPUs-per-job values of a sweep; each becomes its own Mayfly computer. Empty keeps the usual.
+	CPUs []string
+	// Workers is how many jobs Mayfly runs at once; 0 keeps the usual setting.
+	Workers int
+	// Burst is how many copies of each job are sent at once; 1 sends one at a time.
+	Burst  int
+	Jobs   []string
+	Preset string
+	Warmup int
+	Runs   int
+	Name   string
+}
+
+// stage is one Mayfly setting of a run and the runner types measured under it.
+type stage struct {
+	Target  Target
+	Runners []string
+	Tagged  []string
+}
+
+// stages splits f's runners into one stage per CPU value, adding a computer per Mayfly runner and value
+// (mayfly-cpu2) with the Mayfly runner's labels; other runners go with the first stage. Without a sweep it
+// returns one stage. It also returns the labels of every runner, added ones included.
+func (f Form) stages(catalog bench.Catalog) ([]stage, map[string][]string, error) {
+	labels, err := catalog.Labels(f.Runners)
+	if err != nil {
+		return nil, nil, err
+	}
+	var others, mayflys []string
+	for _, r := range f.Runners {
+		if d, _ := catalog.Find(r); d.Kind == bench.KindMayfly {
+			mayflys = append(mayflys, r)
+		} else {
+			others = append(others, r)
+		}
+	}
+	if len(f.CPUs) == 0 || len(mayflys) == 0 {
+		return []stage{{Target: Target{Version: f.Version, Workers: f.Workers}, Runners: f.Runners, Tagged: mayflys}}, labels, nil
+	}
+	out := make([]stage, 0, len(f.CPUs))
+	for i, cpus := range f.CPUs {
+		if !cpuPattern.MatchString(cpus) {
+			return nil, nil, fmt.Errorf("%q is not a number of CPUs such as 2 or 1.5", cpus)
+		}
+		st := stage{Target: Target{Version: f.Version, CPUs: cpus, Workers: f.Workers}}
+		if i == 0 {
+			st.Runners = slices.Clone(others)
+		}
+		for _, m := range mayflys {
+			name := m + cpuSuffix + slug(cpus)
+			labels[name] = labels[m]
+			st.Runners, st.Tagged = append(st.Runners, name), append(st.Tagged, name)
+		}
+		out = append(out, st)
+	}
+	return out, labels, nil
+}
+
+// runners returns every runner type of stages, in order.
+func runners(stages []stage) []string {
+	var out []string
+	for _, st := range stages {
+		out = append(out, st.Runners...)
+	}
+	return out
 }
 
 // counts returns the warm-up and measured tries per job the chosen preset stands for.
@@ -80,24 +156,73 @@ type names struct {
 
 // runner returns the title of runner name, with the Mayfly version under test when there is one.
 func (n names) runner(name string) string {
-	i := slices.IndexFunc(n.runners, func(d bench.RunnerDef) bool { return d.Name == name })
+	base, cpus := splitSweep(name)
+	i := slices.IndexFunc(n.runners, func(d bench.RunnerDef) bool { return d.Name == base })
 	if i < 0 {
 		return name
 	}
+	title := n.runners[i].Title
 	if n.runners[i].Kind == bench.KindMayfly && n.version != "" {
-		return n.version
+		title = n.version
 	}
-	return n.runners[i].Title
+	if cpus != "" && n.runners[i].Kind == bench.KindMayfly {
+		title += ", " + cpus + " CPUs per job"
+	}
+	return title
 }
 
-// kind returns the kind of runner name, empty when the catalog no longer has it.
+// kind returns the kind of runner name, a sweep's computer counting as its Mayfly runner; empty when the
+// catalog no longer has it.
 func (n names) kind(name string) string {
+	base, _ := splitSweep(name)
 	for _, d := range n.runners {
-		if d.Name == name {
+		if d.Name == base {
 			return d.Kind
 		}
 	}
 	return ""
+}
+
+// splitSweep splits a computer a CPU sweep added, mayfly-cpu1-5, into its runner and CPU value, mayfly and
+// 1.5; other names come back whole with no CPU value.
+func splitSweep(name string) (base, cpus string) {
+	i := strings.LastIndex(name, cpuSuffix)
+	if i < 0 {
+		return name, ""
+	}
+	v := strings.ReplaceAll(name[i+len(cpuSuffix):], "-", ".")
+	if !cpuPattern.MatchString(v) {
+		return name, ""
+	}
+	return name[:i], v
+}
+
+// burstRow is one burst in the live panel, with unknown Mayfly counts shown as a dash.
+type burstRow struct {
+	Job, Runner                    string
+	Iteration                      int
+	Warmup                         bool
+	Sent, Succeeded                int
+	MeanWait, LongestWait, Slowest string
+	Hits, Misses, ColdBoots        string
+	PeakMemory                     string
+}
+
+// newBurstRow formats b with the titles of n.
+func newBurstRow(b Burst, n names) burstRow {
+	count := func(v int) string {
+		if v == unknown {
+			return noValue
+		}
+		return strconv.Itoa(v)
+	}
+	mem := noValue
+	if b.PeakMemory > 0 {
+		mem = strconv.FormatUint(b.PeakMB(), 10) + " MB"
+	}
+	return burstRow{Job: n.job(b.Workflow), Runner: n.runner(b.Runner), Iteration: b.Iteration + 1, Warmup: b.Warmup,
+		Sent: b.Size, Succeeded: b.Succeeded, MeanWait: seconds(b.MeanQueue), LongestWait: seconds(b.MaxQueue),
+		Slowest: seconds(b.MaxTotal), Hits: count(b.Hits), Misses: count(b.Misses), ColdBoots: count(b.ColdBoots), PeakMemory: mem}
 }
 
 // job returns the title of job name.
@@ -128,6 +253,8 @@ type liveView struct {
 	Recent   []jobRow
 	NowJob   string
 	NowOn    string
+	// BurstRows lists the bursts, latest first.
+	BurstRows []burstRow
 }
 
 // jobRow is one finished job in the live panel's list.
@@ -206,12 +333,16 @@ type startView struct {
 	Versions  []string
 	VersNote  string
 	CanSwitch bool
-	Presets   []preset
-	Templates []Template
-	Error     string
-	AddRunner addRunnerForm
-	AddJob    addJobForm
-	Estimate  estimate
+	// CPUChoices, WorkerChoices and BurstChoices are the options of the pressure tests.
+	CPUChoices    []string
+	WorkerChoices []int
+	BurstChoices  []int
+	Presets       []preset
+	Templates     []Template
+	Error         string
+	AddRunner     addRunnerForm
+	AddJob        addJobForm
+	Estimate      estimate
 }
 
 // pastGroup is a section of runs.json, or the CSVs it does not list, with links to each run.
@@ -250,7 +381,7 @@ type pastView struct {
 
 // newLiveView computes the live panel from a state snapshot.
 func newLiveView(s State, n names) liveView {
-	n.version = s.Label
+	n.version = s.Mayfly
 	v := liveView{State: s, HasRun: s.CSV != "", Started: s.StartedAt.UTC().Format(startedLayout)}
 	if !s.Running && !s.EndedAt.IsZero() {
 		v.Took = s.EndedAt.Sub(s.StartedAt).Truncate(time.Second).String()
@@ -274,6 +405,9 @@ func newLiveView(s State, n names) liveView {
 			row.Total = seconds(r.Total)
 		}
 		v.Recent = append(v.Recent, row)
+	}
+	for i := len(s.Bursts) - 1; i >= 0; i-- {
+		v.BurstRows = append(v.BurstRows, newBurstRow(s.Bursts[i], n))
 	}
 	return v
 }
@@ -349,14 +483,25 @@ func newEstimate(f Form, catalog bench.Catalog) estimate {
 		return estimate{Missing: "Pick at least one job."}
 	}
 	warmup, runs := f.counts()
+	// A burst's copies run side by side, so it lasts about one job when the runners are free.
 	perRunner := len(f.Jobs) * (warmup + runs)
-	e := estimate{Jobs: perRunner * len(f.Runners)}
-	e.Minutes = int((time.Duration(e.Jobs) * assumedJob).Minutes())
+	burst := max(f.Burst, 1)
+	var e estimate
+	sweeps := 0
 	for _, r := range f.Runners {
-		if d, ok := catalog.Find(r); ok && d.Kind == bench.KindHosted {
-			e.GitHubMins += perRunner * int(assumedJob.Minutes())
+		d, _ := catalog.Find(r)
+		copies := 1
+		if d.Kind == bench.KindMayfly {
+			copies = max(len(f.CPUs), 1)
+			sweeps += len(f.CPUs)
+		}
+		e.Jobs += perRunner * copies * burst
+		e.Minutes += int((time.Duration(perRunner*copies) * assumedJob).Minutes())
+		if d.Kind == bench.KindHosted {
+			e.GitHubMins += perRunner * burst * int(assumedJob.Minutes())
 		}
 	}
+	e.Minutes += sweeps * int(restartCost.Minutes())
 	return e
 }
 
@@ -367,12 +512,21 @@ func runName(f Form, catalog bench.Catalog) string {
 	}
 	parts := make([]string, 0, len(f.Runners))
 	for _, r := range f.Runners {
-		if d, ok := catalog.Find(r); ok && d.Kind == bench.KindMayfly && f.Version != "" {
-			r += "-" + f.Version
+		if d, ok := catalog.Find(r); ok && d.Kind == bench.KindMayfly {
+			if f.Version != "" {
+				r += "-" + f.Version
+			}
+			if len(f.CPUs) > 0 {
+				r += "-cpus-" + strings.Join(f.CPUs, "-")
+			}
 		}
 		parts = append(parts, r)
 	}
-	return slug(strings.Join(parts, "-vs-"))
+	name := strings.Join(parts, "-vs-")
+	if f.Burst > 1 {
+		name += "-burst-" + strconv.Itoa(f.Burst)
+	}
+	return slug(name)
 }
 
 // slug turns free text into lowercase words joined by single dashes, at most maxSlug long.

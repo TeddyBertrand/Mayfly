@@ -53,9 +53,10 @@ func (f *fakeDocker) Start(_ context.Context, name string) error {
 // Stop marks a container stopped.
 func (f *fakeDocker) Stop(_ context.Context, name string, _ time.Duration) error {
 	f.calls = append(f.calls, "stop "+name)
-	c := f.containers[name]
-	c.Running = false
-	f.containers[name] = c
+	if c, ok := f.containers[name]; ok {
+		c.Running = false
+		f.containers[name] = c
+	}
 	return nil
 }
 
@@ -108,14 +109,14 @@ func TestMayflyPrepareAndRestore(t *testing.T) {
 	d := newFakeDocker()
 	m := newTestMayfly(t, d, http.StatusMethodNotAllowed)
 	var said []string
-	tag, err := m.Prepare(context.Background(), "v0.4.6", func(s string) { said = append(said, s) })
+	tag, err := m.Prepare(context.Background(), Target{Version: "v0.4.6"}, func(s string) { said = append(said, s) })
 	if err != nil {
 		t.Fatal(err)
 	}
 	if tag != benchHostTag {
 		t.Errorf("host tag = %q, want %q for 0.4.6", tag, benchHostTag)
 	}
-	want := []string{"pull " + ImageRepo + ":0.4.6", "stop mayfly-mayfly-1", "run mayfly-bench", "start mayfly-tunnel-1",
+	want := []string{"pull " + ImageRepo + ":0.4.6", "stop mayfly-mayfly-1", "stop mayfly-bench", "run mayfly-bench", "start mayfly-tunnel-1",
 		"run mayfly-bench-setwebhook", "remove mayfly-bench-setwebhook"}
 	if !slices.Equal(d.calls, want) {
 		t.Errorf("calls = %v\nwant    %v", d.calls, want)
@@ -152,9 +153,35 @@ func TestMayflyPrepareAndRestore(t *testing.T) {
 // TestMayflyPrepareOldVersion checks that a release before host tags gets none, so foreign jobs are not checked.
 func TestMayflyPrepareOldVersion(t *testing.T) {
 	m := newTestMayfly(t, newFakeDocker(), http.StatusMethodNotAllowed)
-	tag, err := m.Prepare(context.Background(), "0.2.6", func(string) {})
+	tag, err := m.Prepare(context.Background(), Target{Version: "0.2.6"}, func(string) {})
 	if err != nil || tag != "" {
 		t.Errorf("tag = %q, err = %v", tag, err)
+	}
+}
+
+// TestMayflyPrepareSettings checks a sweep stage: the usual image with the CPUs and jobs-at-once settings
+// changed, and that a bad CPU value is refused before anything is touched.
+func TestMayflyPrepareSettings(t *testing.T) {
+	d := newFakeDocker()
+	m := newTestMayfly(t, d, http.StatusMethodNotAllowed)
+	tag, err := m.Prepare(context.Background(), Target{CPUs: "2", Workers: 4}, func(string) {})
+	if err != nil || tag != benchHostTag {
+		t.Fatalf("tag = %q, err = %v", tag, err)
+	}
+	spec := d.specs["mayfly-bench"]
+	if spec.Image != ImageRepo+":dev" || !slices.Contains(spec.Env, "MAYFLY_WORKER_CPUS=2") || !slices.Contains(spec.Env, "MAYFLY_WORKERS=4") {
+		t.Errorf("copy spec = %+v", spec)
+	}
+	if slices.ContainsFunc(d.calls, func(c string) bool { return strings.HasPrefix(c, "pull") }) {
+		t.Errorf("calls = %v, want no pull for the usual image", d.calls)
+	}
+
+	d.calls = nil
+	if _, err := m.Prepare(context.Background(), Target{CPUs: "two"}, func(string) {}); err == nil || len(d.calls) != 0 {
+		t.Errorf("bad cpus: err = %v, calls = %v", err, d.calls)
+	}
+	if s := (Target{Version: "0.4.6", CPUs: "2", Workers: 4}).String(); s != "Mayfly 0.4.6, 2 CPUs per job, 4 jobs at once" {
+		t.Errorf("String() = %q", s)
 	}
 }
 
@@ -180,7 +207,7 @@ func TestMayflyPrepareErrors(t *testing.T) {
 			if tt.setup != nil {
 				tt.setup(d)
 			}
-			_, err := newTestMayfly(t, d, tt.status).Prepare(context.Background(), tt.version, func(string) {})
+			_, err := newTestMayfly(t, d, tt.status).Prepare(context.Background(), Target{Version: tt.version}, func(string) {})
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("err = %v, want one containing %q", err, tt.want)
 			}

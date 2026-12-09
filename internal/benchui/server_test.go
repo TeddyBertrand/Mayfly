@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -237,7 +238,7 @@ func TestStartErrors(t *testing.T) {
 // the counts of the preset, and that the usual Mayfly is back afterwards.
 func TestStartWithVersion(t *testing.T) {
 	var got bench.Config
-	run := func(_ context.Context, cfg bench.Config, _ func(int, int, bench.Item), _ func(bench.Record) error) error {
+	run := func(_ context.Context, cfg bench.Config, _ Hooks, _ func(bench.Record) error) error {
 		got = cfg
 		return nil
 	}
@@ -260,6 +261,40 @@ func TestStartWithVersion(t *testing.T) {
 	}
 }
 
+// TestStartSweepAndBurst checks a CPU sweep with a burst: one stage per CPU value, other runners in the first,
+// the added computers carrying Mayfly's labels, the burst size and settings passed on, and the generated name.
+func TestStartSweepAndBurst(t *testing.T) {
+	var got []bench.Config
+	run := func(_ context.Context, cfg bench.Config, _ Hooks, _ func(bench.Record) error) error {
+		got = append(got, cfg)
+		return nil
+	}
+	d := newFakeDocker()
+	s := newTestServer(t, run, newTestMayfly(t, d, http.StatusMethodNotAllowed))
+	form := url.Values{"runner": {"mayfly", "hosted"}, "job": {"npm-test"}, "preset": {"quick"},
+		"cpus": {"1", "2"}, "workers": {"4"}, "burst": {"5"}}
+	if w := do(s, http.MethodPost, "/runs", testAddr, form, nil); w.Code != http.StatusSeeOther {
+		t.Fatalf("start: status %d: %s", w.Code, w.Body)
+	}
+	s.m.Wait()
+	st := s.m.Snapshot()
+	if st.Err != "" || st.Name != "mayfly-cpus-1-2-vs-hosted-burst-5" || st.Stages != 2 || st.Label != "your usual Mayfly, 2 CPUs per job, 4 jobs at once" {
+		t.Errorf("state = %+v", st)
+	}
+	if len(got) != 2 || !slices.Equal(got[0].Runners, []string{"hosted", "mayfly-cpu1"}) || !slices.Equal(got[1].Runners, []string{"mayfly-cpu2"}) ||
+		!slices.Equal(got[1].HostTagged, []string{"mayfly-cpu2"}) || got[1].Burst != 5 || len(got[0].Labels["mayfly-cpu1"]) != 2 {
+		t.Fatalf("stage configs = %+v", got)
+	}
+	if !slices.Contains(d.specs[targetName].Env, "MAYFLY_WORKER_CPUS=2") || !slices.Contains(d.specs[targetName].Env, "MAYFLY_WORKERS=4") {
+		t.Errorf("last copy env = %v", d.specs[targetName].Env)
+	}
+
+	form.Set("burst", "7")
+	if w := do(s, http.MethodPost, "/runs", testAddr, form, nil); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "sent together") {
+		t.Errorf("bad burst: status %d: %s", w.Code, w.Body)
+	}
+}
+
 // TestEstimate checks the summary the page asks for on every change.
 func TestEstimate(t *testing.T) {
 	s := newTestServer(t, nil, nil)
@@ -268,6 +303,15 @@ func TestEstimate(t *testing.T) {
 	if !strings.Contains(body, "<b>8 jobs</b>, up to about 16 minutes") || !strings.Contains(body, "about 8 GitHub Actions minutes") {
 		t.Errorf("estimate = %s", body)
 	}
+	// Two CPU values double Mayfly's jobs and add a restart each; a burst of 5 multiplies jobs, not time.
+	form.Set("burst", "5")
+	form["cpus"] = []string{"1", "2"}
+	body = do(s, http.MethodPost, "/estimate", testAddr, form, nil).Body.String()
+	if !strings.Contains(body, "<b>60 jobs</b>, up to about 26 minutes") || !strings.Contains(body, "about 40 GitHub Actions minutes") {
+		t.Errorf("sweep and burst estimate = %s", body)
+	}
+	delete(form, "cpus")
+	form.Del("burst")
 	form.Del("runner")
 	if body := do(s, http.MethodPost, "/estimate", testAddr, form, nil).Body.String(); !strings.Contains(body, "Pick at least one computer") {
 		t.Errorf("estimate without runner = %s", body)
