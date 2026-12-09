@@ -1,0 +1,81 @@
+# Workload "monorepo": vercel/ai@ai@7.0.126 (45e1fbc3ea10d22f852e12b1c1851e289c85e835)
+# Adapted from upstream .github/workflows/ci.yml, job "Build Examples (next-core)". Changes from upstream are marked "PORTABILITY" and are
+# identical for every provider. See suite/monorepo/README.md.
+# mayfly-bench-title: Build a TypeScript monorepo (Vercel AI SDK)
+# mayfly-bench-description: The real job that installs Vercel's AI SDK monorepo with pnpm and builds its Next.js examples. Up to 90 minutes.
+# mayfly-bench-group: Full benchmark
+# From vitko-inc/runner-benchmark@c324412, Apache-2.0 (see bench/demo/LICENSE-runner-benchmark). Mayfly's changes:
+# these header lines, runs_on as a JSON label list for fromJSON, tag optional. Their optional steps stay off by default.
+name: cibench-monorepo
+run-name: cibench-monorepo on ${{ inputs.runs_on }}
+on:
+  workflow_dispatch:
+    inputs:
+      runs_on:
+        description: Runner labels as JSON, set by bench
+        type: string
+        default: '["ubuntu-24.04"]'
+      tag:
+        description: run identifier assigned by the harness (shown as the run name)
+        type: string
+        default: ''
+      split:
+        description: Track B only - run the test step through vitko-inc/split-tests (on other runners it runs all tests in one part)
+        type: boolean
+        default: false
+      checkpoint:
+        description: Track B only - add the checkpoint step (warm starts) after the setup steps
+        type: boolean
+        default: false
+      accel:
+        description: Provider-recommended accelerator to enable (for example runson, blacksmith); empty for none
+        type: string
+        default: ''
+permissions:
+  contents: read
+jobs:
+  build-examples:
+    name: 'Build Examples (next-core)'
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 90
+    steps:
+      - name: rb-probe
+        shell: bash
+        run: |
+          m=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)
+          case "$m" in *EPYC*) fam="AMD EPYC";; *Ryzen*) fam="AMD Ryzen";; *Xeon*|*XEON*) fam="Intel Xeon";; *Intel*) fam="Intel";; *AMD*) fam="AMD";; *) fam="other";; esac
+          ghz=$(awk -F: '/cpu MHz/{printf "%.1f", $2/1000; exit}' /proc/cpuinfo)
+          echo "rb-probe cpu=\"$fam\" ghz=${ghz:-unknown} nproc=$(nproc) mem_kib=$(awk '/MemTotal/{print $2}' /proc/meminfo) swap_kib=$(awk '/SwapTotal/{print $2}' /proc/meminfo)"
+      # Provider accelerator (RunsOn): its documented S3-backed cache sidecar. Runs only when asked.
+      - name: RunsOn cache sidecar
+        if: ${{ inputs.accel == 'runson' }}
+        uses: runs-on/action@17b59092eb37ebfdbb034460892887c09100eaa3 # v2.5.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: vercel/ai
+          ref: 45e1fbc3ea10d22f852e12b1c1851e289c85e835 # ai@7.0.126
+          persist-credentials: false
+      # PORTABILITY: Node before pnpm (see wl-vue.yml).
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - name: Use Node.js 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # Track B (warm starts): save the setup above from runs of the default branch; later jobs start
+      # with it in place. On other runners, and when the input is off, nothing happens.
+      - name: Checkpoint (warm starts)
+        if: ${{ inputs.checkpoint }}
+        uses: vitko-inc/checkpoint@8fcc0f65bf4e270f9e7de0e3a4cd9ad622723b74 # v1.0.4
+      # PORTABILITY (source-keyed caches): upstream restores .turbo/.next build caches keyed by commit.
+      # The benchmark builds the same commit on every run, so a restored cache would replay every
+      # task and turn the job into a no-op. The restore is omitted: this is the full build that a
+      # change to shared packages triggers. Dependency caches (pnpm store) are kept.
+      - name: Build Examples
+        run: pnpm exec turbo build --filter=@example/next --filter=@example/next-openai --filter=@example/next-agent

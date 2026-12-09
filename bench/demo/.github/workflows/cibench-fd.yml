@@ -1,0 +1,85 @@
+# Workload "fd": sharkdp/fd@v10.5.0 (4f81778774463bf414a184cbe6d5219ad2229646)
+# Adapted from upstream .github/workflows/CICD.yml, job "x86_64-unknown-linux-gnu (ubuntu-24.04)". Changes from upstream are marked "PORTABILITY" and are
+# identical for every provider. See suite/fd/README.md.
+# mayfly-bench-title: Build fd (Rust)
+# mayfly-bench-description: The real release build of fd, a file search tool, compiled from source with Rust. Up to 45 minutes.
+# mayfly-bench-group: Full benchmark
+# From vitko-inc/runner-benchmark@c324412, Apache-2.0 (see bench/demo/LICENSE-runner-benchmark). Mayfly's changes:
+# these header lines, runs_on as a JSON label list for fromJSON, tag optional. Their optional steps stay off by default.
+name: cibench-fd
+run-name: cibench-fd on ${{ inputs.runs_on }}
+on:
+  workflow_dispatch:
+    inputs:
+      runs_on:
+        description: Runner labels as JSON, set by bench
+        type: string
+        default: '["ubuntu-24.04"]'
+      tag:
+        description: run identifier assigned by the harness (shown as the run name)
+        type: string
+        default: ''
+      split:
+        description: Track B only - run the test step through vitko-inc/split-tests (on other runners it runs all tests in one part)
+        type: boolean
+        default: false
+      checkpoint:
+        description: Track B only - add the checkpoint step (warm starts) after the setup steps
+        type: boolean
+        default: false
+      accel:
+        description: Provider-recommended accelerator to enable (for example runson, blacksmith); empty for none
+        type: string
+        default: ''
+permissions:
+  contents: read
+jobs:
+  build:
+    name: fd x86_64-unknown-linux-gnu
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 45
+    env:
+      # PORTABILITY: upstream builds this target with cross (a Docker-based wrapper); on an x86_64
+      # host the native cargo build of the same target is equivalent and needs no Docker.
+      BUILD_CMD: cargo
+      target: x86_64-unknown-linux-gnu
+    steps:
+      - name: rb-probe
+        shell: bash
+        run: |
+          m=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)
+          case "$m" in *EPYC*) fam="AMD EPYC";; *Ryzen*) fam="AMD Ryzen";; *Xeon*|*XEON*) fam="Intel Xeon";; *Intel*) fam="Intel";; *AMD*) fam="AMD";; *) fam="other";; esac
+          ghz=$(awk -F: '/cpu MHz/{printf "%.1f", $2/1000; exit}' /proc/cpuinfo)
+          echo "rb-probe cpu=\"$fam\" ghz=${ghz:-unknown} nproc=$(nproc) mem_kib=$(awk '/MemTotal/{print $2}' /proc/meminfo) swap_kib=$(awk '/SwapTotal/{print $2}' /proc/meminfo)"
+      # Provider accelerator (RunsOn): its documented S3-backed cache sidecar. Runs only when asked.
+      - name: RunsOn cache sidecar
+        if: ${{ inputs.accel == 'runson' }}
+        uses: runs-on/action@17b59092eb37ebfdbb034460892887c09100eaa3 # v2.5.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sharkdp/fd
+          ref: 4f81778774463bf414a184cbe6d5219ad2229646 # v10.5.0
+          persist-credentials: false
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+          toolchain: "stable"
+      # Track B (warm starts): save the setup above from runs of the default branch; later jobs start
+      # with it in place. On other runners, and when the input is off, nothing happens.
+      - name: Checkpoint (warm starts)
+        if: ${{ inputs.checkpoint }}
+        uses: vitko-inc/checkpoint@8fcc0f65bf4e270f9e7de0e3a4cd9ad622723b74 # v1.0.4
+      - name: Show version information (Rust, cargo, GCC)
+        shell: bash
+        run: |
+          gcc --version || true
+          rustup -V
+          cargo -V
+          rustc -V
+      - name: Build
+        shell: bash
+        run: $BUILD_CMD build --locked --release --target="${target}"
+      - name: Run tests
+        shell: bash
+        run: $BUILD_CMD test --locked --target="${target}"
