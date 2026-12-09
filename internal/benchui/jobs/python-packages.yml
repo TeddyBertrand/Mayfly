@@ -1,0 +1,13 @@
+# mayfly-bench-title: Install Python data packages
+# mayfly-bench-description: Sets up Python 3.12, installs numpy, pandas and scikit-learn, and runs a tiny model. Mostly downloads.
+- uses: actions/setup-python@v5
+  with:
+    python-version: "3.12"
+- run: pip install numpy pandas scikit-learn
+- run: |
+    python - <<'EOF'
+    import numpy as np
+    from sklearn.linear_model import LinearRegression
+    x = np.arange(100).reshape(-1, 1)
+    print("slope:", LinearRegression().fit(x, 2 * x.ravel() + 1).coef_[0])
+    EOF

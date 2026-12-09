@@ -1,0 +1,285 @@
+{{define "head"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.}} · Mayfly bench</title>
+<script src="/static/htmx.min.js"></script>
+<script src="/static/sse.min.js"></script>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #fbfbfa; --fg: #1d1d1f; --muted: #6b6b70; --rule: #e3e3e0; --panel: #ffffff; --bad: #c0392b; --ok: #2f7d4f; --accent: #d9622b;
+  --pick: #fff4ec; --hosted: #8a94a6; --mayfly: #d9622b; --classic: #6f5fb3; --other: #4f8f6f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161618; --fg: #ececee; --muted: #9a9aa2; --rule: #2e2e33; --panel: #1e1e21; --bad: #ef6f5e; --ok: #6fc48f; --accent: #f0804a;
+    --pick: #2a1f18; --hosted: #8f9bb0; --mayfly: #f0804a; --classic: #9b8ce0; --other: #6fb38f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+h1 { font-size: 1.8rem; margin: 0 0 .2rem; }
+h2 { font-size: 1.3rem; margin: 2.2rem 0 .4rem; }
+h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
+p { margin: .4rem 0; }
+a { color: inherit; text-decoration-color: var(--muted); text-underline-offset: 2px; }
+code { font-size: .9em; }
+.muted { color: var(--muted); }
+.small { font-size: .88rem; }
+.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 18px 20px; margin: 1rem 0; }
+.error { color: var(--bad); font-weight: 600; white-space: pre-line; }
+.bad { color: var(--bad); }
+.step { display: flex; gap: 10px; align-items: baseline; margin: 2rem 0 .3rem; }
+.step b { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--accent); color: #fff; font-size: .95rem; flex: none; }
+.step h2 { margin: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: .8rem 0; }
+.card { display: block; position: relative; background: var(--panel); border: 2px solid var(--rule); border-radius: 12px; padding: 14px 16px 14px 44px; cursor: pointer; }
+.card:has(input:checked) { border-color: var(--accent); background: var(--pick); }
+.card > input { position: absolute; left: 16px; top: 17px; width: 18px; height: 18px; accent-color: var(--accent); }
+.card strong { display: block; font-size: 1.02rem; }
+.card .muted { font-size: .88rem; display: block; margin-top: 2px; }
+.card select { margin-top: 8px; width: 100%; }
+details.add { margin: .2rem 0 1rem; }
+details.add > summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+details.add .panel { display: grid; gap: 10px; }
+details.advanced > summary { cursor: pointer; color: var(--muted); }
+label.field { display: flex; flex-direction: column; font-size: .88rem; color: var(--muted); gap: 4px; }
+input, select, textarea { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; padding: 7px 9px; }
+textarea { font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 11rem; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row > * { flex: 1 1 160px; }
+button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 18px; cursor: pointer; background: var(--accent); color: #fff; }
+button.big { font-size: 1.1rem; padding: 12px 28px; }
+button.secondary { background: transparent; color: var(--bad); border: 1px solid var(--bad); }
+button.plain { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.summary { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+ul.checks { list-style: none; padding: 0; margin: .3rem 0; }
+ul.checks li { padding: 3px 0 3px 1.6rem; position: relative; }
+ul.checks li::before { position: absolute; left: 0; font-weight: 700; }
+ul.checks li.ok::before { content: "✓"; color: var(--ok); }
+ul.checks li.warn::before { content: "!"; color: var(--bad); left: .3rem; }
+ul.findings { padding-left: 1.2rem; font-size: 1.05rem; }
+progress { width: 100%; height: 12px; accent-color: var(--accent); margin: .4rem 0; }
+body:has(.is-running) #start { display: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: .88rem; margin: .4rem 0 0; }
+.swatch { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.bar, .swatch { fill: var(--other); background: var(--other); }
+.bar.runner-hosted, .swatch.runner-hosted { fill: var(--hosted); background: var(--hosted); }
+.bar.runner-mayfly, .swatch.runner-mayfly { fill: var(--mayfly); background: var(--mayfly); }
+.bar.runner-classic, .swatch.runner-classic { fill: var(--classic); background: var(--classic); }
+svg { display: block; width: 100%; height: auto; margin: .6rem 0; }
+svg text { fill: var(--fg); font: 12px system-ui, sans-serif; }
+svg .tick text, svg .empty { fill: var(--muted); }
+svg .grid { stroke: var(--rule); }
+svg .whisker { stroke: var(--fg); stroke-width: 1.2; opacity: .7; }
+table { width: 100%; border-collapse: collapse; margin: .6rem 0; font-size: .88rem; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+th { font-weight: 600; color: var(--muted); font-size: .78rem; }
+.hbar { height: 6px; border-radius: 3px; background: var(--mayfly); margin-top: 4px; }
+ul.runs { margin: .2rem 0 .8rem; padding-left: 1.1rem; }
+.group { margin: 1.4rem 0 .4rem; }
+.group-head { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.group-head h3 { margin: 0; }
+</style>
+<script>
+// pickGroup ticks the jobs of one group and unticks the others, then lets the estimate update.
+function pickGroup(form, id) {
+  form.querySelectorAll('input[name="job"]').forEach(function (c) { c.checked = c.dataset.group === id; });
+  form.dispatchEvent(new Event("change", { bubbles: true }));
+}
+</script>
+</head>
+<body>
+<main>
+{{end}}
+
+{{define "foot"}}</main>
+</body>
+</html>
+{{end}}
+
+{{define "legend"}}{{if .}}<div class="legend">{{range .}}<span><span class="swatch runner-{{.Name}}"></span>{{.Title}}</span>{{end}}</div>{{end}}{{end}}
+
+{{define "chart"}}{{if .Bars}}
+<svg viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-label="Median total job time per job and computer">
+{{$plot := .PlotX}}{{$axis := .AxisY}}
+{{range .Ticks}}<g class="tick"><line class="grid" x1="{{.X}}" y1="0" x2="{{.X}}" y2="{{$axis}}"></line><text x="{{.X}}" y="{{$axis}}" dy="16" text-anchor="middle">{{.Label}}</text></g>
+{{end}}
+{{range .Bars}}<g><title>{{.Title}}</title>
+<text x="{{$plot}}" y="{{.MidY}}" dx="-6" dy="4" text-anchor="end">{{.Workflow}} · {{.Runner}}</text>
+{{if .Empty}}<text class="empty" x="{{.ValueX}}" y="{{.MidY}}" dy="4">{{.Median}}</text>{{else}}<rect class="bar runner-{{.Runner}}" x="{{$plot}}" y="{{.BarY}}" width="{{.Width}}" height="{{.Height}}" rx="2"></rect>
+<line class="whisker" x1="{{.MinX}}" y1="{{.MidY}}" x2="{{.MaxX}}" y2="{{.MidY}}"></line>
+<line class="whisker" x1="{{.MinX}}" y1="{{.CapTop}}" x2="{{.MinX}}" y2="{{.CapBottom}}"></line>
+<line class="whisker" x1="{{.MaxX}}" y1="{{.CapTop}}" x2="{{.MaxX}}" y2="{{.CapBottom}}"></line>
+<text x="{{.ValueX}}" y="{{.MidY}}" dy="4">{{.Median}}</text>{{end}}</g>
+{{end}}
+</svg>
+<p class="muted small">Each bar is the typical (median) time; the thin line goes from the fastest to the slowest try.</p>
+{{else}}<p class="muted">The chart appears after the first measured job.</p>{{end}}{{end}}
+
+{{define "live"}}
+{{if .Running}}
+<div class="panel is-running">
+<h2 style="margin-top:0">Running{{if .Label}} with {{.Label}}{{end}}</h2>
+<p>{{.Done}} of {{.Total}} jobs done{{if .Failed}} · <span class="bad">{{.Failed}} failed</span>{{end}} · started {{.Started}}{{if .Stopping}} · <b>stopping…</b>{{end}}</p>
+<progress max="100" value="{{.Percent}}"></progress>
+{{if .Phase}}<p>{{.Phase}}…</p>{{else if .NowJob}}<p>Now: <b>{{.NowJob}}</b> on <b>{{.NowOn}}</b>, try {{inc .Current.Iteration}}{{if .Current.Warmup}} (warm-up, not counted){{end}}. Waiting for GitHub to finish it.</p>{{end}}
+{{if not .Stopping}}<form method="post" action="/stop"><button class="secondary">Stop</button></form>{{end}}
+</div>
+{{else if .HasRun}}
+<div class="panel">
+<h2 style="margin-top:0">{{if eq .Err ""}}Finished{{else if eq .Err "stopped"}}Stopped{{else}}Something went wrong{{end}}{{if .Label}} · {{.Label}}{{end}}</h2>
+<p>{{.Done}} of {{.Total}} jobs{{if .Failed}} · <span class="bad">{{.Failed}} failed</span>{{end}} · took {{.Took}}</p>
+{{if and .Err (ne .Err "stopped")}}<p class="error">{{.Err}}</p>{{end}}
+<p class="muted small">Saved as <a href="/past/{{.CSV}}"><code>bench/results/{{.CSV}}</code></a>, with a summary next to it.</p>
+</div>
+{{end}}
+{{if .HasRun}}
+{{if .Findings}}<h3>What we found</h3><ul class="findings">{{range .Findings}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{template "legend" .Legend}}
+{{template "chart" .Chart}}
+{{if .Recent}}<details><summary class="muted">Latest jobs, one by one</summary>
+<table>
+<thead><tr><th>job</th><th>computer</th><th>try</th><th>result</th><th>time</th><th>runner name</th></tr></thead>
+<tbody>{{range .Recent}}<tr><td>{{.Job}}</td><td>{{.Runner}}</td><td>{{.Iteration}}{{if .Warmup}} (warm-up){{end}}</td><td {{if .Bad}}class="bad"{{end}}>{{.Conclusion}}</td><td>{{.Total}}</td><td class="muted">{{.RunnerName}}</td></tr>
+{{end}}</tbody>
+</table></details>{{end}}
+{{end}}
+{{end}}
+
+{{define "checks"}}<ul class="checks">{{range .}}<li class="{{if .OK}}ok{{else}}warn{{end}}">{{.Text}}</li>{{end}}</ul>{{end}}
+
+{{define "estimate"}}{{if .Missing}}<span class="muted">{{.Missing}}</span>{{else}}<span><b>{{.Jobs}} jobs</b>, up to about {{.Minutes}} minutes.{{if .GitHubMins}} Uses about {{.GitHubMins}} GitHub Actions minutes for GitHub's computers (free on public repositories).{{end}}</span>{{end}}{{end}}
+
+{{define "job-fields"}}<div id="job-fields" style="display:grid; gap:10px">
+<label class="field">Title, as it shows on the card<input form="add-job" name="title" value="{{.Title}}" placeholder="Run my Python tests" required></label>
+<label class="field">What it does, in one sentence (optional)<input form="add-job" name="description" value="{{.Description}}"></label>
+<label class="field">Steps (the part under <code>steps:</code> of a GitHub workflow; each step starts with <code>- </code>)
+<textarea form="add-job" name="steps" spellcheck="false" placeholder="- uses: actions/checkout@v4
+- run: echo hello">{{.Steps}}</textarea></label>
+</div>{{end}}
+
+{{define "start"}}{{with .Start}}
+<section id="start">
+<form id="add-runner" method="post" action="/runners"></form>
+<form id="add-job" method="post" action="/jobs"></form>
+<form method="post" action="/runs" hx-post="/estimate" hx-trigger="change" hx-target="#estimate">
+{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+
+<div class="step" id="runners"><b>1</b><h2>Which computers do you want to compare?</h2></div>
+<p class="muted">Pick two or more. Each job runs on every computer you pick.</p>
+<div class="cards">{{$f := .Form}}{{$versions := .Versions}}{{$switch := .CanSwitch}}
+{{range .Runners}}<label class="card"><input type="checkbox" name="runner" value="{{.Name}}" {{if .Checked}}checked{{end}}>
+<strong>{{.Title}}</strong><span class="muted">{{.Description}}</span>
+{{if eq .Kind "mayfly"}}{{if $switch}}<select name="version" aria-label="Mayfly version">
+<option value="">Your usual Mayfly</option>
+{{range $versions}}<option value="{{.}}" {{if eq . $f.Version}}selected{{end}}>Mayfly {{.}}</option>{{end}}
+</select>{{end}}{{end}}
+</label>
+{{end}}</div>
+{{if .VersNote}}<p class="muted small">{{.VersNote}}</p>{{end}}
+<details class="add" {{if .AddRunner.Error}}open{{end}}><summary>+ Add a computer</summary>
+<div class="panel">
+<p class="muted small">Any self-hosted runner already connected to the demo repository. Its labels are the words it was registered with, shown in the repository's Settings → Actions → Runners.</p>
+{{if .AddRunner.Error}}<p class="error">{{.AddRunner.Error}}</p>{{end}}
+<div class="row">
+<label class="field">Name<input form="add-runner" name="title" value="{{.AddRunner.Title}}" placeholder="My Raspberry Pi" required></label>
+<label class="field">Labels<input form="add-runner" name="labels" value="{{.AddRunner.Labels}}" placeholder="self-hosted, arm64" required></label>
+</div>
+<label class="field">Description (optional)<input form="add-runner" name="description" value="{{.AddRunner.Description}}"></label>
+<div><button form="add-runner" class="plain">Add this computer</button></div>
+</div></details>
+
+<div class="step" id="jobs"><b>2</b><h2>Which jobs should they run?</h2></div>
+<p class="muted">A job is a piece of work a project's CI does, like building the code or running its tests.</p>
+{{if .JobsError}}<p class="error">{{.JobsError}}</p>{{end}}
+<div class="cards">
+{{range .Jobs}}<label class="card"><input type="checkbox" name="job" value="{{.Name}}" {{if .Checked}}checked{{end}}>
+<strong>{{.Title}}</strong><span class="muted">{{.Description}}</span></label>
+{{else}}{{if and (not .JobsError) (not .Groups)}}<p class="muted">No job yet. Add one below: start from a ready-made job, it takes a click.</p>{{end}}
+{{end}}</div>
+{{range .Groups}}<div class="group">
+<div class="group-head"><h3>{{.Name}}</h3>
+<button type="button" class="plain" onclick="pickGroup(this.form, {{.ID}})">Pick only these {{len .Jobs}}</button></div>
+<p class="muted small">Real CI jobs of well-known open-source projects, at fixed versions, from the open
+<a href="https://github.com/vitko-inc/runner-benchmark">runner-benchmark</a> (cibench.com). Each can take from minutes to two hours:
+the full set is for a final, publishable run.</p>
+<div class="cards">
+{{range .Jobs}}<label class="card"><input type="checkbox" name="job" value="{{.Name}}" data-group="{{.Group | slug}}" {{if .Checked}}checked{{end}}>
+<strong>{{.Title}}</strong><span class="muted">{{.Description}}</span></label>
+{{end}}</div></div>
+{{end}}
+<details class="add" {{if .AddJob.Error}}open{{end}}><summary>+ Add a job</summary>
+<div class="panel">
+<p class="muted small">Start from a ready-made job, or paste the steps of your own. It is saved to the demo repository, so it shows up here for good.</p>
+{{if .AddJob.Error}}<p class="error">{{.AddJob.Error}}</p>{{end}}
+<label class="field">Start from
+<select form="add-job" name="template" hx-get="/jobs/template" hx-target="#job-fields" hx-swap="outerHTML">
+<option value="">Nothing, I will paste my own steps</option>
+{{$tpl := .AddJob.Template}}{{range .Templates}}<option value="{{.ID}}" {{if eq .ID $tpl}}selected{{end}}>{{.Title}}</option>{{end}}
+</select></label>
+{{template "job-fields" .AddJob}}
+<div><button form="add-job" class="plain">Save this job</button></div>
+</div></details>
+
+<div class="step"><b>3</b><h2>How careful should the measurement be?</h2></div>
+<div class="cards">{{$preset := .Form.Preset}}
+{{range .Presets}}<label class="card"><input type="radio" name="preset" value="{{.ID}}" {{if eq .ID $preset}}checked{{end}}>
+<strong>{{.Title}}</strong><span class="muted">{{.Description}}</span></label>
+{{end}}</div>
+<details class="advanced" {{if eq .Form.Preset "custom"}}open{{end}}><summary>Advanced</summary>
+<div class="panel">
+<label class="card" style="margin-bottom:10px"><input type="radio" name="preset" value="custom" {{if eq .Form.Preset "custom"}}checked{{end}}><strong>Custom counts</strong><span class="muted">Use the numbers below instead of a choice above.</span></label>
+<div class="row">
+<label class="field">Warm-ups per job (not counted)<input name="warmup" type="number" min="0" value="{{.Form.Warmup}}"></label>
+<label class="field">Tries per job (counted)<input name="runs" type="number" min="1" value="{{.Form.Runs}}"></label>
+<label class="field">File name (optional, made from your choices otherwise)<input name="name" value="{{.Form.Name}}" placeholder="mayfly-0-4-6-vs-hosted"></label>
+</div>
+</div></details>
+
+<div class="panel summary">
+<button class="big">Start</button>
+<div id="estimate">{{template "estimate" .Estimate}}</div>
+</div>
+</form>
+</section>
+{{end}}{{end}}
+
+{{define "home"}}{{template "head" "Live"}}
+<h1>Mayfly bench</h1>
+<p class="muted">See how fast different computers run the same CI jobs. Pick what to compare, press Start, and watch the results come in.</p>
+<div class="panel"><h3 style="margin-top:0">Is everything ready?</h3>
+<div hx-get="/checks" hx-trigger="load"><p class="muted">Checking…</p></div></div>
+<div hx-ext="sse" sse-connect="/events"><div sse-swap="live">{{template "live" .Live}}</div></div>
+{{template "start" .}}
+
+{{with .History}}{{if .Rows}}
+<h2>What M5 changed, step by step</h2>
+<p class="muted">Median Mayfly time of each workflow at each step marked in runs.json.</p>
+<table>
+<thead><tr><th>workflow</th>{{range .Steps}}<th>{{.}}</th>{{end}}</tr></thead>
+<tbody>{{range .Rows}}<tr><td>{{.Workflow}}</td>{{range .Cells}}<td>{{if not .Empty}}{{.Median}}<div class="hbar" style="width: {{.Percent}}%"></div>{{end}}</td>{{end}}</tr>
+{{end}}</tbody>
+</table>
+{{end}}{{end}}
+
+<h2>Earlier results</h2>
+{{range .Past}}<h3>{{.Heading}}</h3>
+{{if .Setup}}<p class="muted">{{.Setup}}</p>{{end}}
+<ul class="runs">{{range .Runs}}<li><a href="/past/{{.CSV}}">{{.Name}}</a> <span class="muted">{{.CSV}}</span></li>{{end}}</ul>
+{{else}}<p class="muted">Nothing yet: results appear here once a benchmark finishes.</p>{{end}}
+{{template "foot"}}{{end}}
+
+{{define "past"}}{{template "head" .Name}}
+<p><a href="/">← Back</a></p>
+<h1>{{.Name}}</h1>
+<p class="muted">{{.Heading}}</p>
+{{if .Setup}}<p>{{.Setup}}</p>{{end}}
+<p class="muted">{{.Jobs}} measured jobs{{if .Failed}}, {{.Failed}} failed{{end}} · <code>bench/results/{{.CSV}}</code></p>
+{{if .Findings}}<h3>What we found</h3><ul class="findings">{{range .Findings}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{template "legend" .Legend}}
+{{template "chart" .Chart}}
+{{template "foot"}}{{end}}

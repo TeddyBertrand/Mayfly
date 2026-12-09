@@ -3,6 +3,7 @@ package bench
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"slices"
@@ -39,10 +40,17 @@ func (f *fakeAPI) DispatchWorkflow(_ context.Context, _, file, _ string, inputs 
 	if f.runner == nil {
 		f.runner, f.seen = map[int64]string{}, map[int64]int{}
 	}
-	f.runner[f.nextID] = inputs["runner"]
-	f.dispatched = append(f.dispatched, map[string]string{"file": file, "runner": inputs["runner"]})
+	runner := runnerOf[inputs[RunsOnInput]]
+	f.runner[f.nextID] = runner
+	f.dispatched = append(f.dispatched, map[string]string{"file": file, "runner": runner, "runs_on": inputs[RunsOnInput]})
 	return f.nextID, nil
 }
+
+// testLabels are the runs-on labels of the test runner types, and runnerOf maps their JSON back to the type.
+var (
+	testLabels = map[string][]string{"hosted": {"ubuntu-24.04"}, "mayfly": {"self-hosted", "mayfly"}}
+	runnerOf   = map[string]string{`["ubuntu-24.04"]`: "hosted", `["self-hosted","mayfly"]`: "mayfly"}
+)
 
 // Run fails the first pollErrs polls, then reports in_progress until polls are used up.
 func (f *fakeAPI) Run(_ context.Context, _ string, id int64) (github.WorkflowRun, error) {
@@ -88,7 +96,7 @@ func (f *fakeAPI) CancelRun(_ context.Context, _ string, id int64) error {
 func testHarness(api API) (*Harness, Config) {
 	h := &Harness{API: api, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: func() time.Time { return at(0) }, Sleep: SleepContext}
 	cfg := Config{Repo: "o/r", Ref: "main", Workflows: []string{"go-build"}, Runners: []string{"hosted", "mayfly"},
-		Warmup: 1, Runs: 1, Poll: time.Millisecond, RunTimeout: time.Second}
+		Labels: testLabels, Warmup: 1, Runs: 1, Poll: time.Millisecond, RunTimeout: time.Second}
 	return h, cfg
 }
 
@@ -109,7 +117,7 @@ func TestHarnessRun(t *testing.T) {
 	if len(recs) != 4 {
 		t.Fatalf("got %d records, want 4", len(recs))
 	}
-	if api.dispatched[1]["file"] != "go-build.yml" || api.dispatched[1]["runner"] != "mayfly" {
+	if api.dispatched[1]["file"] != "go-build.yml" || api.dispatched[1]["runs_on"] != `["self-hosted","mayfly"]` {
 		t.Errorf("second dispatch = %v", api.dispatched[1])
 	}
 	hosted, mayfly := recs[2], recs[3]
@@ -241,5 +249,43 @@ func TestHarnessEmitError(t *testing.T) {
 	err := h.Run(context.Background(), cfg, func(Record) error { return errors.New("disk full") })
 	if err == nil || !strings.Contains(err.Error(), "disk full") {
 		t.Errorf("err = %v, want the emit error", err)
+	}
+}
+
+// TestHarnessMissingLabels checks that a runner type without labels stops the benchmark before any dispatch.
+func TestHarnessMissingLabels(t *testing.T) {
+	api := &fakeAPI{conclusion: func(string) string { return "success" }}
+	h, cfg := testHarness(api)
+	cfg.Labels = map[string][]string{"mayfly": {"self-hosted", "mayfly"}}
+	err := h.Run(context.Background(), cfg, func(Record) error { return nil })
+	if err == nil || !strings.Contains(err.Error(), `no labels for runner "hosted"`) || len(api.dispatched) != 0 {
+		t.Errorf("err = %v, dispatched = %d", err, len(api.dispatched))
+	}
+}
+
+// TestHarnessStop checks that ending the context stops the benchmark, cancels the run in flight on GitHub,
+// and keeps the records emitted before, and that OnStart sees each item with the schedule's length.
+func TestHarnessStop(t *testing.T) {
+	api := &fakeAPI{stuck: func(id int64) bool { return id == 2 }, conclusion: func(string) string { return "success" }}
+	h, cfg := testHarness(api)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var started []string
+	h.OnStart = func(n, total int, it Item) {
+		started = append(started, fmt.Sprintf("%d/%d %s", n, total, it.Runner))
+		if n == 1 {
+			time.AfterFunc(20*time.Millisecond, cancel)
+		}
+	}
+	var recs []Record
+	err := h.Run(ctx, cfg, func(r Record) error { recs = append(recs, r); return nil })
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want context.Canceled", err)
+	}
+	if len(recs) != 1 || !slices.Equal(api.cancelled, []int64{2}) {
+		t.Errorf("records = %d, cancelled = %v; want the first record kept and run 2 cancelled", len(recs), api.cancelled)
+	}
+	if want := []string{"0/4 hosted", "1/4 mayfly"}; !slices.Equal(started, want) {
+		t.Errorf("started = %v, want %v", started, want)
 	}
 }

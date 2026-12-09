@@ -2,6 +2,7 @@ package bench
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -13,8 +14,8 @@ import (
 )
 
 const (
-	// runnerInput is the workflow_dispatch input of the demo workflows that picks the runner type.
-	runnerInput = "runner"
+	// RunsOnInput is the workflow_dispatch input every benchmark workflow reads its runs-on labels from, as JSON.
+	RunsOnInput = "runs_on"
 	// ConclusionTimedOut marks a run the harness gave up on; it counts as failed.
 	ConclusionTimedOut = "timed_out"
 	// maxConsecutiveTimeouts stops the benchmark: one timeout is a GitHub glitch, several in a row a broken setup.
@@ -25,6 +26,8 @@ const (
 	maxConsecutiveForeign = 2
 	// MayflyRunner is the runner type whose jobs Config.HostTag checks.
 	MayflyRunner = "mayfly"
+	// cancelTimeout bounds the cancel request sent for the run in flight when the benchmark is stopped.
+	cancelTimeout = 10 * time.Second
 )
 
 // errRunTimedOut is a run that did not complete within Config.RunTimeout.
@@ -44,8 +47,10 @@ type Config struct {
 	Ref       string
 	Workflows []string
 	Runners   []string
-	Warmup    int
-	Runs      int
+	// Labels maps each runner type to the runs-on labels its jobs ask for (bench/runners.json).
+	Labels map[string][]string
+	Warmup int
+	Runs   int
 	// Poll is how often a dispatched run is checked; RunTimeout gives up on one run.
 	Poll       time.Duration
 	RunTimeout time.Duration
@@ -61,18 +66,28 @@ type Harness struct {
 	Now    func() time.Time
 	// Sleep waits d or until ctx ends; tests replace it to run without waiting.
 	Sleep func(ctx context.Context, d time.Duration) error
+	// OnStart, when set, is called before each item is dispatched, with its index and the schedule's length.
+	OnStart func(n, total int, it Item)
 }
 
 // Run executes every item of cfg's schedule in order and passes each record to emit.
 // Runs are sequential so jobs never compete for the same host. A run that times out is cancelled and recorded
 // as timed_out; a Mayfly job another instance ran is recorded as foreign. maxConsecutiveTimeouts or
-// maxConsecutiveForeign in a row, or any other error, stops the benchmark.
+// maxConsecutiveForeign in a row, or any other error, stops the benchmark. When ctx ends, the run in flight
+// is cancelled on GitHub too, so a stopped benchmark leaves no job behind.
 func (h *Harness) Run(ctx context.Context, cfg Config, emit func(Record) error) error {
 	items := Schedule(cfg.Workflows, cfg.Runners, cfg.Warmup, cfg.Runs)
 	timeouts, foreign := 0, 0
 	for n, it := range items {
 		log := h.Logger.With(logkey.Workflow, it.Workflow, logkey.Runner, it.Runner, logkey.Iteration, it.Iteration)
+		if h.OnStart != nil {
+			h.OnStart(n, len(items), it)
+		}
 		rec, err := h.runOne(ctx, cfg, it)
+		if err != nil && ctx.Err() != nil {
+			h.cancelInFlight(ctx, cfg, rec.RunID, log)
+			return ctx.Err()
+		}
 		if err == nil && isForeign(cfg, rec) {
 			foreign++
 			rec.Conclusion = ConclusionForeign
@@ -111,6 +126,21 @@ func (h *Harness) Run(ctx context.Context, cfg Config, emit func(Record) error) 
 	return nil
 }
 
+// cancelInFlight cancels run id after ctx ended, on a context of its own since ctx can no longer carry a request.
+// An id of zero means nothing was dispatched yet.
+func (h *Harness) cancelInFlight(ctx context.Context, cfg Config, id int64, log *slog.Logger) {
+	if id == 0 {
+		return
+	}
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cancelTimeout)
+	defer cancel()
+	if err := h.API.CancelRun(cctx, cfg.Repo, id); err != nil {
+		log.Warn("cancel stopped run failed", logkey.RunID, id, logkey.Err, err)
+		return
+	}
+	log.Info("stopped run cancelled", logkey.RunID, id)
+}
+
 // isForeign reports whether rec is a Mayfly job whose runner lacks cfg.HostTag, so another instance ran it.
 func isForeign(cfg Config, rec Record) bool {
 	return cfg.HostTag != "" && rec.Runner == MayflyRunner && rec.RunnerName != "" &&
@@ -120,7 +150,15 @@ func isForeign(cfg Config, rec Record) bool {
 // runOne dispatches it, waits for the run to complete and measures its single job.
 func (h *Harness) runOne(ctx context.Context, cfg Config, it Item) (Record, error) {
 	rec := Record{DispatchedAt: h.Now(), Item: it}
-	id, err := h.API.DispatchWorkflow(ctx, cfg.Repo, it.Workflow+".yml", cfg.Ref, map[string]string{runnerInput: it.Runner})
+	labels, ok := cfg.Labels[it.Runner]
+	if !ok {
+		return rec, fmt.Errorf("no labels for runner %q", it.Runner)
+	}
+	runsOn, err := json.Marshal(labels)
+	if err != nil {
+		return rec, err
+	}
+	id, err := h.API.DispatchWorkflow(ctx, cfg.Repo, it.Workflow+".yml", cfg.Ref, map[string]string{RunsOnInput: string(runsOn)})
 	if err != nil {
 		return rec, err
 	}

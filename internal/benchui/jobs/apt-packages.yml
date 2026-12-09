@@ -1,0 +1,7 @@
+# mayfly-bench-title: Install system packages
+# mayfly-bench-description: Installs a C compiler and a few libraries with apt, then compiles a small program. Tests system package downloads.
+- run: sudo apt-get update
+- run: sudo apt-get install -y --no-install-recommends build-essential libssl-dev zlib1g-dev
+- run: |
+    printf '#include <stdio.h>\nint main(void){puts("built");return 0;}\n' > hello.c
+    gcc -O2 -o hello hello.c && ./hello
