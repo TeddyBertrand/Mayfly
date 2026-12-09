@@ -465,6 +465,11 @@ GH_TOKEN=$(gh auth token) go run ./cmd/bench serve    # then open http://127.0.0
 2. **Which jobs.** Cards for every workflow of the demo repository that starts with `# mayfly-bench-title:`. The eleven real-project jobs of the full benchmark ([demo-repo.md](demo-repo.md#the-full-benchmark-cibench-)) sit in their own section, with a button that picks only them; they are kept for the final M9 run. "+ Add a job" starts from a built-in template (say hello, Python packages, system packages, a Rust build) or pasted steps, and commits the workflow to the demo repository.
 3. **How careful.** Quick look (each job once), Normal (one warm-up, three tries), Publishable (two warm-ups, ten tries, as the published results), or custom counts under Advanced, with an optional file name.
 
+Under "Put Mayfly under pressure" sit the two tests kept for the final M9 benchmark (#220):
+
+- **Bursts.** "Send each job 5, 10 or 20 times at once" dispatches every copy together and polls them together, at most one check per job per second, so a burst of 20 stays within GitHub's API rate. Each copy waits up to the run timeout times the burst size, since a host that runs one job at a time finishes the last copy after all the others. Every burst becomes one row of `<date>-<name>.bursts.csv` and of the "Jobs sent together" table: copies finished, average and longest wait for a computer, slowest job, and for Mayfly what it did to serve them, read from its ops `/metrics` before and after the burst: warm-pool hits and misses (`mayfly_pool_requests_total`, from 0.3.9) and cold boots (`mayfly_worker_boot_seconds_count`, which only counts jobs that waited for a worker to start). Peak worker memory is sampled through Docker every 2 s while the burst runs, without the page cache, as `docker stats` counts it. A release without a metric, or a page without Docker access, leaves those cells empty.
+- **CPU sweep.** Ticking several of 1, 2, 4 and 8 CPUs per job (`MAYFLY_WORKER_CPUS`) makes each value its own computer, `mayfly-cpu2` in the CSV and "Mayfly, 2 CPUs per job" on the page, with the Mayfly runner's labels. The run is split into stages: the other computers and the first value, then one stage per further value, each starting a Mayfly copy with that setting before its jobs, so Mayfly restarts once per value instead of once per job. A sweep needs no release: without one, the copy keeps the usual image. "Jobs Mayfly runs at the same time" sets `MAYFLY_WORKERS` the same way, for bursts. A CPU limit is a Docker quota on the same machine, not a bigger or smaller machine: it shows how much the CPUs Mayfly hands out matter, not what another Azure size would do.
+
 Above Start, the page counts the jobs, the rough time and the GitHub minutes they use. Start writes `bench/results/<date>-<name>.csv` row by row and its `.md` summary at the end, as `bench run` does; the name is made from the choices (e.g. `mayfly-0-4-6-vs-hosted`) unless one is typed. While it runs, the page shows each setup step, the job in flight, how many are done, the median and range chart, and the findings as sentences ("Mayfly 0.4.6 ran "Build a Go program" in 13 s, 3 s faster than GitHub's computers (16 s)."), updated as each job finishes. Stop cancels the run in flight on GitHub and keeps what was measured. One run at a time.
 
 The home page also lists every CSV in `bench/results`, grouped by its [`runs.json`](../bench/results/runs.json) section, with the history table of [What M5 changed, step by step](#what-m5-changed-step-by-step). A run started from the UI shows under "Not in runs.json yet" until it gets an entry; a test fails while a CSV is in neither list of `runs.json`.
@@ -491,6 +496,7 @@ The token reaches the container as a Compose secret (`GH_TOKEN_FILE`), never as 
 | `-docker-socket` | `/var/run/docker.sock` | Used to switch Mayfly versions; empty or missing turns the picker off |
 | `-mayfly-container`, `-tunnel-container` | `mayfly-mayfly-1`, `mayfly-tunnel-1` | The usual containers, as Compose names them |
 | `-tunnel-metrics` | `http://127.0.0.1:20241/quicktunnel` | Where cloudflared tells its public address |
+| `-mayfly-metrics` | `http://127.0.0.1:8081/metrics` | Mayfly's ops `/metrics`, read before and after each burst; Compose uses `http://mayfly:8081/metrics` |
 | `-mayfly-repo` | `TeddyBertrand/Mayfly` | Repository whose releases the picker lists |
 | `-repo`, `-ref`, `-poll`, `-run-timeout`, `-api` | as `bench run` | Fixed for every run of the session; new jobs are committed to `-repo` on `-ref` |
 
@@ -502,4 +508,10 @@ One row per job, in the order run:
 
 `dispatched_at, workflow, runner, iteration, warmup, run_id, job_id, runner_name, conclusion, queue_s, first_step_s, total_s`
 
-`runner_name` is what GitHub reports (`GitHub Actions …`, `mayfly-<job id>-…`, `classic-runner`), so every row can be checked against the runner that really ran it, and `run_id` links it to the run on GitHub.
+`runner_name` is what GitHub reports (`GitHub Actions …`, `mayfly-<job id>-…`, `classic-runner`), so every row can be checked against the runner that really ran it, and `run_id` links it to the run on GitHub. In a CPU sweep, `runner` carries the setting (`mayfly-cpu2`), so each row says which one it ran under.
+
+A run with bursts adds `<date>-<name>.bursts.csv`, one row per burst:
+
+`workflow, runner, iteration, warmup, size, succeeded, queue_mean_s, queue_max_s, total_max_s, pool_hits, pool_misses, cold_boots, peak_memory_mb`
+
+The last four are empty for other runners and when Mayfly does not report them. The copies of a burst are also ordinary rows of the main CSV, with the same iteration.

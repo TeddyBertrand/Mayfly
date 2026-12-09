@@ -528,21 +528,21 @@ The learned image removes the `setup-python` download, but `pip install` still d
 - [ ] Proxy in Compose and Terraform, off by default; workers use it when it is on
 - [ ] Measured with the Python workload, on and off
 
-### [bench] Worker CPU sweep in the benchmark page (#208)
+### **done** [bench] Worker CPU sweep in the benchmark page (#208)
 Mayfly has only been measured on one Azure size. Let the benchmark page compare Mayfly at several `MAYFLY_WORKER_CPUS` values in one run: "Mayfly at 1, 2, 4 and 8 CPUs" show as separate computers on the same chart, and the page restarts the Mayfly under test with the next value between groups of jobs. This issue builds the tool only; the sweep itself runs in the final M9 benchmark (#220). A Docker CPU limit is not another machine, and the page says so next to the results.
-- [ ] CPU values picked on the Mayfly card; each becomes its own computer in the run, chart and CSV (e.g. `mayfly-cpu2`)
-- [ ] The schedule runs each Mayfly setting's jobs together, restarting Mayfly once per setting, and the usual Mayfly is restored afterwards
-- [ ] The setting used is recorded with each row, so runs can be compared later
-- [ ] Tests for the schedule and the restarts, with a fake Docker
-- [ ] `docs/benchmarks.md` covers the sweep and its limits
+- [x] CPU values picked on the page, under "Put Mayfly under pressure"; each becomes its own computer in the run, chart and CSV (e.g. `mayfly-cpu2`)
+- [x] The schedule runs each Mayfly setting's jobs together, restarting Mayfly once per setting, and the usual Mayfly is restored afterwards
+- [x] The setting used is recorded with each row, so runs can be compared later
+- [x] Tests for the schedule and the restarts, with a fake Docker
+- [x] `docs/benchmarks.md` covers the sweep and its limits
 
-### [bench] Burst jobs in the benchmark page (#207)
+### **done** [bench] Burst jobs in the benchmark page (#207)
 Every published number comes from one job at a time with `MAYFLY_WORKERS=1`. Add a burst mode to the harness and the page: send N jobs at once (e.g. 5, 10, 20) with a chosen `MAYFLY_WORKERS`, and record each job's queue and total time plus what Mayfly did: pool hits and misses, cold boots, and peak worker memory. This issue builds the tool only; the bursts run in the final M9 benchmark (#220).
-- [ ] "One at a time" or "N at once" chosen on the page; bursts dispatch together and are polled together
-- [ ] Pool hits and misses and cold boots read from Mayfly's `/metrics` before and after each burst; peak worker memory sampled through Docker; missing metrics (older releases) leave those columns empty
-- [ ] Burst results shown live (queue time per job, hits/misses) and written to the CSV or a side file
-- [ ] Tests for burst dispatch, polling and the metric deltas
-- [ ] `docs/benchmarks.md` covers burst mode
+- [x] "One at a time" or "N at once" chosen on the page; bursts dispatch together and are polled together
+- [x] Pool hits and misses and cold boots read from Mayfly's `/metrics` before and after each burst; peak worker memory sampled through Docker; missing metrics (older releases) leave those columns empty
+- [x] Burst results shown live (queue time per job, hits/misses) and written to the CSV or a side file
+- [x] Tests for burst dispatch, polling and the metric deltas
+- [x] `docs/benchmarks.md` covers burst mode
 
 ### [ci] Run the benchmark as a GitHub Actions workflow (#209)
 A benchmark run lasts up to 1h30 and runs as a local process, so only the person who started it can see its progress, and it stops if that session ends. Add a `workflow_dispatch` workflow in this repository that runs `cmd/bench run` on a GitHub-hosted runner, with the harness inputs (workflows, runners, iterations, host tag) as workflow inputs. The harness only dispatches and polls, so a hosted runner is enough, and minutes are free on a public repository. Progress is visible in the Actions tab, the summary is written to the job summary, and the CSV is kept as a run artifact. The token with Actions write on `mayfly-demo` is a repository secret, chosen through a design decision.
