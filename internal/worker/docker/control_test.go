@@ -33,7 +33,7 @@ func TestControlLifecycle(t *testing.T) {
 	t.Cleanup(func() { _ = c.Remove(context.Background(), name) })
 
 	spec := RunSpec{Image: smallImage, Cmd: []string{"sh", "-c", "sleep 30"}, Env: []string{"A=1"},
-		Binds: []string{t.TempDir() + ":/data:ro"}, ReadOnly: true, Labels: map[string]string{"mayfly.role": "test"}}
+		Binds: []string{t.TempDir() + ":/data:ro"}, ReadOnly: true, Labels: map[string]string{"mayfly.role": "test", LabelJobID: "0"}}
 	if _, err := c.Run(ctx, name, spec); err != nil {
 		t.Fatal(err)
 	}
@@ -43,6 +43,10 @@ func TestControlLifecycle(t *testing.T) {
 	}
 	if !ct.Running || !slices.Contains(ct.Env, "A=1") || !ct.ReadOnly || len(ct.Binds) != 1 || !strings.HasSuffix(ct.Binds[0], ":/data:ro") {
 		t.Errorf("container = %+v", ct)
+	}
+
+	if mem, err := c.WorkersMemory(ctx); err != nil || mem == 0 {
+		t.Errorf("workers memory = %d, err = %v; want the test worker counted", mem, err)
 	}
 
 	if err := c.Stop(ctx, name, time.Second); err != nil {

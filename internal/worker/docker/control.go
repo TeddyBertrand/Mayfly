@@ -2,6 +2,7 @@ package docker
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -177,6 +178,43 @@ func (c *Control) Wait(ctx context.Context, name string) (int, error) {
 		return 0, fmt.Errorf("docker wait %s: %w", name, err)
 	}
 	return out.StatusCode, nil
+}
+
+// WorkersMemory returns the memory used by every running Mayfly worker, summed, without the page cache the
+// kernel can drop, as `docker stats` counts it. Workers that stop while being read are skipped.
+func (c *Control) WorkersMemory(ctx context.Context) (uint64, error) {
+	filters, err := json.Marshal(map[string][]string{"label": {LabelJobID}})
+	if err != nil {
+		return 0, err
+	}
+	var list []struct {
+		ID string `json:"Id"`
+	}
+	if err := c.e.call(ctx, "list workers", http.MethodGet, "/containers/json?filters="+url.QueryEscape(string(filters)), nil, &list, http.StatusOK); err != nil {
+		return 0, err
+	}
+	var total uint64
+	for _, w := range list {
+		var s struct {
+			Memory struct {
+				Usage uint64            `json:"usage"`
+				Stats map[string]uint64 `json:"stats"`
+			} `json:"memory_stats"`
+		}
+		// one-shot: a single sample, instead of waiting for a second one to compute CPU usage.
+		path := "/containers/" + url.PathEscape(w.ID) + "/stats?stream=false&one-shot=true"
+		if err := c.e.call(ctx, "worker stats", http.MethodGet, path, nil, &s, http.StatusOK); err != nil {
+			var e *engineError
+			if errors.As(err, &e) && e.Status == http.StatusNotFound {
+				continue
+			}
+			return 0, err
+		}
+		// inactive_file on cgroup v2, total_inactive_file on v1.
+		inactive := max(s.Memory.Stats["inactive_file"], s.Memory.Stats["total_inactive_file"])
+		total += s.Memory.Usage - min(inactive, s.Memory.Usage)
+	}
+	return total, nil
 }
 
 // notModified reports whether err is the daemon's 304: the container was already in the asked state.
