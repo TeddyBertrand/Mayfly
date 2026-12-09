@@ -203,6 +203,13 @@ func (e *engine) removeContainer(ctx context.Context, id string) error {
 	return err
 }
 
+// containerChanges lists the paths the container added, modified or deleted on its disk since it was created.
+func (e *engine) containerChanges(ctx context.Context, id string) ([]Change, error) {
+	var out []Change
+	err := e.call(ctx, "changes", http.MethodGet, "/containers/"+id+"/changes", nil, &out, http.StatusOK)
+	return out, err
+}
+
 // networkExists reports whether a network called name exists.
 func (e *engine) networkExists(ctx context.Context, name string) (bool, error) {
 	err := e.call(ctx, "inspect network", http.MethodGet, "/networks/"+url.PathEscape(name), nil, nil, http.StatusOK)

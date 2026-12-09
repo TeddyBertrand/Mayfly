@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -60,6 +61,21 @@ func TestDockerContainerGoneAfterExit(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertGone(t, b, spec.RunnerName)
+}
+
+// TestDockerObservesChanges checks on a real daemon that the stopped container is read before removal.
+func TestDockerObservesChanges(t *testing.T) {
+	b, _ := realBackend(t, smallImage, []string{"sh", "-c", "mkdir -p /opt/learned && touch /opt/learned/x64.complete"}, time.Minute)
+	obs := &recordingObserver{}
+	b.observer = obs
+	spec := uniqueSpec(t)
+	if err := b.Run(context.Background(), spec); err != nil {
+		t.Fatal(err)
+	}
+	assertGone(t, b, spec.RunnerName)
+	if len(obs.got) != 1 || !slices.Contains(obs.got[0], Change{Path: "/opt/learned/x64.complete", Kind: ChangeAdded}) {
+		t.Errorf("observer got %v, want one call holding the added marker", obs.got)
+	}
 }
 
 // TestDockerStartFailureLoggedAndRemoved uses a missing binary so the daemon refuses to start the container.
