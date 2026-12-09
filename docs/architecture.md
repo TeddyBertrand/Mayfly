@@ -57,8 +57,9 @@ GitHub                       mayfly process                                     
   | ... the job runs ...                                                                |
   | POST /webhook (completed)   --> Update --> tracker: RUNNING -> DONE                 |
   |                                                                                     |
-  |                          the runner exits after its job; AutoRemove deletes the container
-  |                          waitRemoved returns, defer remove() is a no-op safety net  |
+  |                          the runner exits after its job; waitExit returns           |
+  |                          observe() reads the stopped container's changes (036)      |
+  |                          defer remove() deletes the container                       |
   |                       handle returns, tracker.remove(job)  --> nothing left behind  |
 ```
 
