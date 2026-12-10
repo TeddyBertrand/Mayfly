@@ -25,6 +25,12 @@ const (
 	defaultPoolMaxFactor = 2
 	// DefaultWorkerMemory caps each worker's memory, tmpfs included: three times the heaviest demo job (decision 032).
 	DefaultWorkerMemory = 2 * kib * kib * kib
+	// DefaultWorkerTmpfs is the memory budget of each worker's tmpfs mounts, the size benchmarked on 2026-11-27 (decision 043).
+	DefaultWorkerTmpfs = 1500 * kib * kib
+	// defaultTmpfsMemoryPercent caps the default budget to a share of MAYFLY_WORKER_MEMORY, so the job keeps the rest.
+	defaultTmpfsMemoryPercent = 75
+	// tmpfsOff is the MAYFLY_WORKER_TMPFS_SIZE value that keeps workers on disk.
+	tmpfsOff = "0"
 	// DefaultWorkerPids caps each worker's processes: far above a build's needs, far below a fork bomb's (decision 032).
 	DefaultWorkerPids = 4096
 	// nanosPerCPU converts MAYFLY_WORKER_CPUS into Docker's NanoCpus.
@@ -79,7 +85,7 @@ type ProvisionerConfig struct {
 	PoolIdleTimeout time.Duration
 	// CacheURL is the cache server workers send actions/cache traffic to (decision 028); empty keeps GitHub's.
 	CacheURL string
-	// TmpfsBytes is the memory budget for the workers' tmpfs mounts (decision 029); 0 keeps them on disk.
+	// TmpfsBytes is the memory budget for the workers' tmpfs mounts (decisions 029 and 043); 0 keeps them on disk.
 	TmpfsBytes int64
 	// WorkerMemoryBytes, WorkerNanoCPUs and WorkerPids cap each worker (decision 032); a zero NanoCPUs leaves CPU uncapped.
 	WorkerMemoryBytes int64
@@ -153,14 +159,14 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	if cfg.NPMRegistryURL, err = parseServiceURL(getenv("MAYFLY_NPM_REGISTRY_URL")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_NPM_REGISTRY_URL: %w", err)
 	}
-	if cfg.TmpfsBytes, err = parseByteSize(getenv("MAYFLY_WORKER_TMPFS_SIZE")); err != nil {
-		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_TMPFS_SIZE: %w", err)
-	}
 	if cfg.WorkerMemoryBytes, err = parseByteSize(getenv("MAYFLY_WORKER_MEMORY")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_MEMORY: %w", err)
 	}
 	if cfg.WorkerMemoryBytes == 0 {
 		cfg.WorkerMemoryBytes = DefaultWorkerMemory
+	}
+	if cfg.TmpfsBytes, err = parseTmpfsSize(getenv("MAYFLY_WORKER_TMPFS_SIZE"), cfg.WorkerMemoryBytes); err != nil {
+		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_TMPFS_SIZE: %w", err)
 	}
 	// tmpfs pages count against the container's memory, so a budget that reaches the limit leaves the job nothing.
 	if cfg.TmpfsBytes >= cfg.WorkerMemoryBytes {
@@ -218,6 +224,18 @@ func parseHostTag(v string) (string, error) {
 		return "", fmt.Errorf("must be 1-%d lowercase letters, digits or inner dashes, got %q", maxHostTagLen, v)
 	}
 	return v, nil
+}
+
+// parseTmpfsSize reads MAYFLY_WORKER_TMPFS_SIZE: empty gives the default budget, capped to a share of
+// the worker's memory so a lowered limit still starts; "0" keeps workers on disk (decision 043).
+func parseTmpfsSize(v string, memory int64) (int64, error) {
+	switch v {
+	case "":
+		return min(DefaultWorkerTmpfs, memory/100*defaultTmpfsMemoryPercent), nil
+	case tmpfsOff:
+		return 0, nil
+	}
+	return parseByteSize(v)
 }
 
 // parseByteSize reads a positive size such as 1500m or 2g, with binary units (k, m, g) as Docker uses.
