@@ -1,0 +1,4 @@
+# Paths left out of CODEMAP.md. "dir/" is a prefix from the repository root, a pattern with no "/" is a glob on
+# the file name at any depth, anything else is a glob on the whole path.
+# Raw benchmark output: dozens of data files an agent never needs to locate.
+bench/results/

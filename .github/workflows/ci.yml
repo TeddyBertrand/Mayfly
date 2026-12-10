@@ -29,3 +29,5 @@ jobs:
           version: v2.1.6
 
       - run: make fmt-check test build
+
+      - run: make codemap-check
