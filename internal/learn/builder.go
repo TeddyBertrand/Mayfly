@@ -66,10 +66,11 @@ func (b *Builder) Build(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(downloads) == 0 {
+	packages := b.packages()
+	if len(downloads) == 0 && len(packages) == 0 {
 		return "", nil
 	}
-	dockerfile, err := renderDockerfile(b.base, downloads)
+	dockerfile, err := renderDockerfile(b.base, downloads, packages)
 	if err != nil {
 		return "", err
 	}
@@ -83,12 +84,22 @@ func (b *Builder) Build(ctx context.Context) (string, error) {
 		log.Debug("learned image already built")
 		return tag, nil
 	}
-	log.Info("building learned image", logkey.Toolchains, toolchainList(downloads))
+	log.Info("building learned image", logkey.Toolchains, toolchainList(downloads), logkey.Packages, packages)
 	if err := b.images.BuildImage(ctx, tag, []byte(dockerfile)); err != nil {
 		return "", fmt.Errorf("build learned image %s: %w", tag, err)
 	}
 	log.Info("learned image built")
 	return tag, nil
+}
+
+// packages returns the names of the learned apt packages.
+func (b *Builder) packages() []string {
+	entries := b.store.Packages()
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		names = append(names, e.Name)
+	}
+	return names
 }
 
 // resolveAll looks up every learned toolchain of this host's architecture.

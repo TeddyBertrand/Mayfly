@@ -18,6 +18,7 @@ const (
 	// labelBase and labelToolchains record what the image was built from, readable with docker inspect.
 	labelBase       = "io.mayfly.worker.learned-base"
 	labelToolchains = "io.mayfly.worker.learned-toolchains"
+	labelPackages   = "io.mayfly.worker.learned-packages"
 )
 
 var (
@@ -36,9 +37,10 @@ var allowedBases = map[string]string{
 	toolPython: source.PythonDownloadBase,
 }
 
-// renderDockerfile returns the Dockerfile that adds downloads to the image base, one layer per toolchain.
-// It refuses any value that is not strictly shaped, because the Dockerfile is a shell script in disguise.
-func renderDockerfile(base string, downloads []Download) (string, error) {
+// renderDockerfile returns the Dockerfile that adds downloads to the image base, one layer per toolchain,
+// then one layer for the apt packages. It refuses any value that is not strictly shaped, because the
+// Dockerfile is a shell script in disguise.
+func renderDockerfile(base string, downloads []Download, packages []string) (string, error) {
 	if !imagePattern.MatchString(base) {
 		return "", fmt.Errorf("render learned image: base image %q is not a plain reference", base)
 	}
@@ -53,8 +55,34 @@ func renderDockerfile(base string, downloads []Download) (string, error) {
 		}
 		b.WriteString(run)
 	}
-	fmt.Fprintf(&b, "USER %s\nLABEL %s=%q %s=%q\n", runnerUser, labelBase, base, labelToolchains, toolchainList(sorted))
+	sortedPackages := slices.Clone(packages)
+	slices.Sort(sortedPackages)
+	sortedPackages = slices.Compact(sortedPackages)
+	if len(sortedPackages) > 0 {
+		run, err := renderPackages(sortedPackages)
+		if err != nil {
+			return "", err
+		}
+		b.WriteString(run)
+	}
+	fmt.Fprintf(&b, "USER %s\nLABEL %s=%q %s=%q %s=%q\n", runnerUser, labelBase, base,
+		labelToolchains, toolchainList(sorted), labelPackages, strings.Join(sortedPackages, ","))
 	return b.String(), nil
+}
+
+// renderPackages returns the RUN instruction that installs the packages found in the base image's apt sources.
+// A package those sources do not carry, such as one from a repository a job added, is left out, and apt
+// verifies the signatures of the ones it installs.
+func renderPackages(packages []string) (string, error) {
+	for _, p := range packages {
+		if !packagePattern.MatchString(p) {
+			return "", fmt.Errorf("render learned image: %q is not a package name", p)
+		}
+	}
+	return fmt.Sprintf("RUN set -eu; apt-get update; list=\"\"; for p in %s; do "+
+		"if apt-cache show \"$p\" >/dev/null 2>&1; then list=\"$list $p\"; else echo \"skipping $p: not in the base image's apt sources\"; fi; done; "+
+		"if [ -n \"$list\" ]; then apt-get install -y --no-install-recommends $list; fi; rm -rf /var/lib/apt/lists/*\n",
+		strings.Join(packages, " ")), nil
 }
 
 // renderInstall returns the RUN instruction that installs one download into the tool cache.

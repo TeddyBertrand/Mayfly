@@ -276,9 +276,9 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `apt.go` (81): Reads the apt packages a job installed on purpose from apt's history log (decision 036).
 - `apt_test.go` (166): Tests learning explicit apt packages from the history log a job leaves behind.
-- `builder.go` (139): Builds the learned worker image from the learned toolchains (decision 036).
-- `builder_test.go` (270): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
-- `dockerfile.go` (112): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
+- `builder.go` (150): Builds the learned worker image from the learned toolchains (decision 036).
+- `builder_test.go` (327): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
+- `dockerfile.go` (140): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
 - `learn_test.go` (189): Tests learning toolchains from the tool cache markers a job leaves behind.
 - `learner.go` (116): Records the toolchains and apt packages finished jobs install, for a later worker image.
 - `live_test.go` (115): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.

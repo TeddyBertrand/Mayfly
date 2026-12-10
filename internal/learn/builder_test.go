@@ -36,7 +36,7 @@ func pythonDownload(version string) Download {
 
 // TestRenderDockerfile checks the layout of the Dockerfile for each tool.
 func TestRenderDockerfile(t *testing.T) {
-	got, err := renderDockerfile(testBase, []Download{pythonDownload("3.12.8"), goDownload("1.27.4"), nodeDownload("24.22.3")})
+	got, err := renderDockerfile(testBase, []Download{pythonDownload("3.12.8"), goDownload("1.27.4"), nodeDownload("24.22.3")}, nil)
 	if err != nil {
 		t.Fatalf("renderDockerfile: %v", err)
 	}
@@ -69,27 +69,27 @@ func TestRenderDockerfileRefusesUnsafeValues(t *testing.T) {
 		"node url for go":     func() Download { d := goDownload("1.27.4"); d.URL = source.NodeDownloadBase + "x.tar.gz"; return d }(),
 	}
 	for name, d := range bad {
-		if _, err := renderDockerfile(testBase, []Download{d}); err == nil {
+		if _, err := renderDockerfile(testBase, []Download{d}, nil); err == nil {
 			t.Errorf("%s: renderDockerfile accepted %+v", name, d)
 		}
 	}
-	if _, err := renderDockerfile("base\nRUN evil", nil); err == nil {
+	if _, err := renderDockerfile("base\nRUN evil", nil, nil); err == nil {
 		t.Error("renderDockerfile accepted a base image with a newline")
 	}
 }
 
 // TestImageTag checks the tag is stable for one list and changes with the base, the list or a checksum.
 func TestImageTag(t *testing.T) {
-	a, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4"), nodeDownload("24.22.3")})
-	reordered, _ := renderDockerfile(testBase, []Download{nodeDownload("24.22.3"), goDownload("1.27.4")})
+	a, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4"), nodeDownload("24.22.3")}, nil)
+	reordered, _ := renderDockerfile(testBase, []Download{nodeDownload("24.22.3"), goDownload("1.27.4")}, nil)
 	if imageTag(testBase, a) != imageTag(testBase, reordered) {
 		t.Error("the order of the list changed the tag")
 	}
-	other, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4")})
-	newBase, _ := renderDockerfile("ghcr.io/teddybertrand/mayfly-worker:0.5.0", []Download{goDownload("1.27.4"), nodeDownload("24.22.3")})
+	other, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4")}, nil)
+	newBase, _ := renderDockerfile("ghcr.io/teddybertrand/mayfly-worker:0.5.0", []Download{goDownload("1.27.4"), nodeDownload("24.22.3")}, nil)
 	changedSHA := nodeDownload("24.22.3")
 	changedSHA.SHA256 = strings.Repeat("a", 64)
-	sha, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4"), changedSHA})
+	sha, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4"), changedSHA}, nil)
 	seen := map[string]string{imageTag(testBase, a): "list"}
 	for name, df := range map[string]string{"fewer toolchains": other, "new base": newBase, "new checksum": sha} {
 		tag := imageTag(testBase, df)
@@ -266,5 +266,62 @@ func TestResolverDispatch(t *testing.T) {
 	}
 	if _, err := r.Resolve(context.Background(), Toolchain{toolPython, "3.12.8", archX64}); err == nil || errors.Is(err, ErrNotListed) {
 		t.Errorf("python error = %v, want an unsupported-tool error", err)
+	}
+}
+
+// TestRenderDockerfilePackages checks the apt layer: sorted, deduplicated, filtered by the base's sources, labelled.
+func TestRenderDockerfilePackages(t *testing.T) {
+	got, err := renderDockerfile(testBase, nil, []string{"zip", "jq", "jq"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"for p in jq zip; do if apt-cache show \"$p\"",
+		"apt-get install -y --no-install-recommends $list",
+		"rm -rf /var/lib/apt/lists/*",
+		"learned-packages=\"jq,zip\"",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("Dockerfile lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Index(got, "apt-get") > strings.Index(got, "USER runner") {
+		t.Errorf("apt layer must run as root, before USER runner:\n%s", got)
+	}
+	none, err := renderDockerfile(testBase, nil, nil)
+	if err != nil || strings.Contains(none, "apt-get") {
+		t.Errorf("no packages must give no apt layer: %v\n%s", err, none)
+	}
+}
+
+// TestRenderDockerfileRefusesUnsafePackages checks that no package name can carry shell syntax into the build.
+func TestRenderDockerfileRefusesUnsafePackages(t *testing.T) {
+	for _, name := range []string{"jq; rm -rf /", "$(id)", "a b", "JQ", "", "x\nRUN evil"} {
+		if _, err := renderDockerfile(testBase, nil, []string{name}); err == nil {
+			t.Errorf("renderDockerfile accepted package %q", name)
+		}
+	}
+}
+
+// TestBuilderBuildPackagesOnly checks that learned packages alone build an image, and a new one rebuilds it.
+func TestBuilderBuildPackagesOnly(t *testing.T) {
+	imgs := &fakeImages{existing: map[string]bool{}}
+	b := newTestBuilder(t, nil, &fakeResolver{}, imgs)
+	if tag, err := b.Build(context.Background()); err != nil || tag != "" {
+		t.Fatalf("empty store: Build = %q, %v; want no tag", tag, err)
+	}
+	if _, err := b.store.AddPackages([]string{"jq"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	first, err := b.Build(context.Background())
+	if err != nil || first == "" || len(imgs.built) != 1 {
+		t.Fatalf("Build = %q, %v, builds %v; want one build", first, err, imgs.built)
+	}
+	if _, err := b.store.AddPackages([]string{"zip"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	grown, err := b.Build(context.Background())
+	if err != nil || grown == first || len(imgs.built) != 2 {
+		t.Errorf("Build with a new package = %q, %v, builds %v; want a new tag and build", grown, err, imgs.built)
 	}
 }
