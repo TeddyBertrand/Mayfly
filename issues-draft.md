@@ -549,16 +549,16 @@ Sixth part of #203. A learned image only grows. Mayfly notices when a learned en
 - [x] Open point settled in a decision update: a baked toolchain, package or action leaves no change when used, so per-entry use needs another signal than the image being started
 - [ ] The hook's `PATH` report is seen on a real job (checked in the final benchmark, #220)
 
-### [worker] One learned image per repository (#236)
+### **done** [worker] One learned image per repository (#236)
 Part of #203. Reverses scope A of decision 036 (decision 042). The learned image is built from the union of every repository's jobs and shared by all workers, so one repository's jobs can read, and influence, what another's carry. Learn, build and route per repository instead: each repository gets its own learned image, built from its own jobs' toolchains, packages and actions, and a repository without one runs on the base image.
-- [ ] Decision 042 recorded
-- [ ] The learned list is kept per repository (`owner/name`); a job only teaches its own repository's list; the old single-list file is ignored and relearned
-- [ ] Each repository's list builds into its own image (tag with a repository hash, repository in a label), and a worker starts from the image of its job's repository
-- [ ] A repository without an image, or whose image is gone, runs on the configured base image
-- [ ] Each repository has its own quiet period; builds queue and run one at a time; at most `MAYFLY_LEARNED_MAX_REPOS` (default 10) repositories keep an image, the least recently used dropped
-- [ ] Eviction (decision 036) works per repository, and a repository with nothing left has no image
-- [ ] One repository's jobs cannot change or read another repository's list or image
-- [ ] Config, local-dev and architecture docs updated
+- [x] Decision 042 recorded
+- [x] The learned list is kept per repository (`owner/name`); a job only teaches its own repository's list; the old single-list file is ignored and relearned
+- [x] Each repository's list builds into its own image (tag with a repository hash, repository in a label), and a worker starts from the image of its job's repository
+- [x] A repository without an image, or whose image is gone, runs on the configured base image
+- [x] Each repository has its own quiet period; builds queue and run one at a time; at most `MAYFLY_LEARNED_MAX_REPOS` (default 10) repositories keep an image, the least recently used dropped
+- [x] Eviction (decision 036) works per repository, and a repository with nothing left has no image
+- [x] One repository's jobs cannot change or read another repository's list or image
+- [x] Config, local-dev and architecture docs updated
 
 ### [worker] Bake private actions behind an operator switch (#237)
 Last part of #203, after the per-repository images (#236). With `MAYFLY_LEARNED_PRIVATE_ACTIONS` on (off by default), a private action a job used is fetched with the GitHub App's installation token and baked into that job's repository image only. Decision 042. The hook's names are written by the job, so with the switch on a job can ask Mayfly to bake a private action its own repository could not read; accepted because every repository on a host belongs to the operator, with an allowlist of private action repositories as the fix if that changes.

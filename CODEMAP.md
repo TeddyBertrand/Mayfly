@@ -128,11 +128,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `design-overview.md` (81): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
-- `local-dev.md` (216): Local development
+- `local-dev.md` (217): Local development
 - `makefile.md` (103): Makefile
 - `metrics.md` (135): Metrics
 - `state-machine.md` (40): Worker state machine
-- `threat-model.md` (108): Threat model
+- `threat-model.md` (109): Threat model
 
 ## docs/assets/
 
