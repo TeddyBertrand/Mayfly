@@ -139,13 +139,13 @@ variable "host_tag" {
 }
 
 variable "worker_tmpfs_size" {
-  description = "Memory budget for each worker's tmpfs mounts (MAYFLY_WORKER_TMPFS_SIZE, decision 029), e.g. 1500m; empty keeps them on disk. Needs mayfly_version 0.4.3 or later."
+  description = "Memory budget for each worker's tmpfs mounts (MAYFLY_WORKER_TMPFS_SIZE, decisions 029 and 043), e.g. 1g; empty uses Mayfly's default of 1500m, \"0\" keeps them on disk. Needs mayfly_version 0.4.3 or later; the default needs the release that ships decision 043."
   type        = string
   default     = ""
 
   validation {
-    condition     = can(regex("^([1-9][0-9]*[kmgKMG]?)?$", var.worker_tmpfs_size))
-    error_message = "worker_tmpfs_size must be empty or a size such as 1500m or 2g."
+    condition     = can(regex("^(0|[1-9][0-9]*[kmgKMG]?)?$", var.worker_tmpfs_size))
+    error_message = "worker_tmpfs_size must be empty, 0, or a size such as 1500m or 2g."
   }
 }
 

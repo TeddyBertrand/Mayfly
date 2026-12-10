@@ -124,7 +124,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `benchmarks.md` (517): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (625): Design decisions
+- `design-decisions.md` (640): Design decisions
 - `design-overview.md` (81): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
@@ -238,8 +238,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `config_test.go` (87): Tests loading the receiver settings: defaults, overrides, secrets and invalid values.
 - `cost.go` (23): Reads the host's hourly price from the environment, for the cost panel (decision 034).
 - `cost_test.go` (27): Tests the host hourly price setting: unset, valid and rejected values.
-- `provisioner.go` (325): The provisioner's settings, their defaults and how they are read from the environment.
-- `provisioner_test.go` (166): Tests loading the provisioner settings: defaults, overrides and invalid values.
+- `provisioner.go` (343): The provisioner's settings, their defaults and how they are read from the environment.
+- `provisioner_test.go` (188): Tests loading the provisioner settings: defaults, overrides and invalid values.
 - `reaper.go` (97): The reaper's settings, their defaults and how they are read from the environment.
 - `reaper_test.go` (77): Tests loading the reaper settings, including the rule that max age exceeds the worker timeout.
 - `shared.go` (103): Defaults and loaders for settings shared by several processes, such as the GitHub App.

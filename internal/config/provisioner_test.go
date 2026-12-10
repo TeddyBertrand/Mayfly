@@ -38,7 +38,7 @@ func TestLoadProvisioner(t *testing.T) {
 				Docker: Docker{Socket: DefaultDockerSocket}, WorkerImage: WorkerImageRepo + ":" + testVersion,
 				WorkerTimeout: DefaultWorkerTimeout, Workers: 2, QueueSize: 100, PoolSize: 1,
 				PoolMax: 2, PoolIdleTimeout: 30 * time.Minute,
-				WorkerMemoryBytes: 2 << 30, WorkerPids: 4096, LearnedQuiet: DefaultLearnedQuiet, LearnedEvictAfter: DefaultLearnedEvictAfter, LearnedMaxRepos: DefaultLearnedMaxRepos,
+				TmpfsBytes: DefaultWorkerTmpfs, WorkerMemoryBytes: 2 << 30, WorkerPids: 4096, LearnedQuiet: DefaultLearnedQuiet, LearnedEvictAfter: DefaultLearnedEvictAfter, LearnedMaxRepos: DefaultLearnedMaxRepos,
 			},
 		},
 		{
@@ -49,7 +49,29 @@ func TestLoadProvisioner(t *testing.T) {
 				Docker: Docker{Socket: DefaultDockerSocket}, WorkerImage: WorkerImageRepo + ":" + testVersion,
 				WorkerTimeout: DefaultWorkerTimeout, Workers: 2, QueueSize: 100, PoolSize: 3,
 				PoolMax: 6, PoolIdleTimeout: 30 * time.Minute,
+				TmpfsBytes: DefaultWorkerTmpfs, WorkerMemoryBytes: DefaultWorkerMemory, WorkerPids: DefaultWorkerPids, LearnedQuiet: DefaultLearnedQuiet, LearnedEvictAfter: DefaultLearnedEvictAfter, LearnedMaxRepos: DefaultLearnedMaxRepos,
+			},
+		},
+		{
+			name: "tmpfs zero keeps workers on disk",
+			env:  with(map[string]string{"MAYFLY_WORKER_TMPFS_SIZE": "0"}),
+			want: ProvisionerConfig{
+				App:    GitHubApp{ID: 5714458, Key: []byte("PEM-BYTES"), APIURL: DefaultGitHubAPIURL},
+				Docker: Docker{Socket: DefaultDockerSocket}, WorkerImage: WorkerImageRepo + ":" + testVersion,
+				WorkerTimeout: DefaultWorkerTimeout, Workers: 2, QueueSize: 100, PoolSize: 1,
+				PoolMax: 2, PoolIdleTimeout: 30 * time.Minute,
 				WorkerMemoryBytes: DefaultWorkerMemory, WorkerPids: DefaultWorkerPids, LearnedQuiet: DefaultLearnedQuiet, LearnedEvictAfter: DefaultLearnedEvictAfter, LearnedMaxRepos: DefaultLearnedMaxRepos,
+			},
+		},
+		{
+			name: "default tmpfs shrinks with a lowered memory limit",
+			env:  with(map[string]string{"MAYFLY_WORKER_MEMORY": "1g"}),
+			want: ProvisionerConfig{
+				App:    GitHubApp{ID: 5714458, Key: []byte("PEM-BYTES"), APIURL: DefaultGitHubAPIURL},
+				Docker: Docker{Socket: DefaultDockerSocket}, WorkerImage: WorkerImageRepo + ":" + testVersion,
+				WorkerTimeout: DefaultWorkerTimeout, Workers: 2, QueueSize: 100, PoolSize: 1,
+				PoolMax: 2, PoolIdleTimeout: 30 * time.Minute,
+				TmpfsBytes: 1 << 30 / 100 * defaultTmpfsMemoryPercent, WorkerMemoryBytes: 1 << 30, WorkerPids: DefaultWorkerPids, LearnedQuiet: DefaultLearnedQuiet, LearnedEvictAfter: DefaultLearnedEvictAfter, LearnedMaxRepos: DefaultLearnedMaxRepos,
 			},
 		},
 		{

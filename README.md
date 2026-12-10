@@ -27,7 +27,7 @@ Final M5 stack, release 0.4.6, on an Azure `Standard_B2als_v2` (2 vCPU, 4 GB), m
 - Mayfly gave the **same median in both runs** on every workflow; hosted runners moved by up to 28%.
 - It is **on par with hosted runners**, and 16-24% faster on the cached Go build. That is short of the brief's 30-50% target on these short demo workflows: each Mayfly job spends about 5s before its first step, most of what is left on a 13s job.
 - The **first step starts after 5s**, inside the brief's under-10s target.
-- From the unoptimized baseline of 85s and 31s, the gains came from the pre-baked worker image, the warm pool and the local cache. The package proxies and tmpfs added nothing measurable on the demo. Each step is in [benchmarks.md](docs/benchmarks.md), and `bench serve` runs a benchmark from a browser, showing each job as it lands ([live UI](docs/benchmarks.md#live-ui)).
+- From the unoptimized baseline of 85s and 31s, the gains came from the pre-baked worker image, the warm pool and the local cache. The package proxies added nothing measurable on the demo, and tmpfs about 1s per job; tmpfs is on by default, and `MAYFLY_WORKER_TMPFS_SIZE=0` turns it off. Each step is in [benchmarks.md](docs/benchmarks.md), and `bench serve` runs a benchmark from a browser, showing each job as it lands ([live UI](docs/benchmarks.md#live-ui)).
 
 ## Quick start
 

@@ -57,7 +57,7 @@ Speed came in steps, each benchmarked against GitHub-hosted runners on the same 
 | Warm pool | 025, 026 | First step from 9-10s to 5s; with the image, 45s and 13s, on par with hosted |
 | Local `actions/cache` server | 028 | Cached variants at 13s and 12s, under hosted |
 | Go and npm proxies | 030 | No measurable change on the demo's few dependencies |
-| tmpfs for scratch directories | 029 | About 1s, at the timestamps' resolution; off by default |
+| tmpfs for scratch directories | 029 | About 1s, at the timestamps' resolution; on by default since 043 |
 
 The cache itself is an existing server (falcondev's `github-actions-cache-server`) rather than one written for Mayfly (028). It speaks the protocol the current `actions/cache` uses, so workflows stay unchanged, and it scopes entries per repository and branch. The price is a binary patch of the runner in the worker image, needed because the runner overwrites the cache URL Mayfly sets; the image build fails if the patch stops applying. A shared cache volume on the workers would have been simpler and faster, but any job could have poisoned it for every other.
 
