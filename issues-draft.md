@@ -517,6 +517,14 @@ A job on a toolchain the image does not bake downloads it in every job, as do it
 - [ ] No file written by a job reaches the learned image
 - [ ] A Python + apt workload in the demo repo measures the gain before and after
 
+### [worker] Build the learned worker image from the learned toolchains (#228)
+Third part of #203. A builder turns the learned toolchains into a worker image `FROM` the released one through `POST /build`: official URL and checksum per tool (one source file each), a generated Dockerfile with only validated values, a tag from the base version and a hash of the Dockerfile so the same list builds once. Not wired yet; the rebake trigger, pool switch, apt packages and actions are their own issues. Decision 036.
+- [ ] A learned list builds into a tagged image with the toolchains in `/opt/hostedtoolcache`
+- [ ] The same list gives the same tag and no second build
+- [ ] A name outside the allowlist or format never reaches the Dockerfile
+- [ ] A failed build is reported as an error
+- [ ] Decision 036 updated with the download-in-build choice
+
 ### [worker] Turn worker tmpfs on by default (#204)
 The tmpfs benchmark showed every cell about 1 s faster on 12-14 s jobs, so the default of decision 029 is reversed. The default budget stays below `MAYFLY_WORKER_MEMORY`, and `0` keeps workers on disk. Open point: action learning (decision 036) reads `_work/_actions`, which is gone when `_work` is on tmpfs.
 - [ ] tmpfs is on by default in mayfly and Terraform, and can be turned off
