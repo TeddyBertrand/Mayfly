@@ -233,11 +233,11 @@ All settings come from `MAYFLY_*` environment variables (decision 003). Secrets 
 
 ### `internal/learn`
 
-**`internal/learn/`** (`toolchain.go`, `store.go`, `learner.go`)
-- Purpose: remembers which toolchains jobs install, for the learned worker image (decision 036). Nothing uses the list yet.
-- Key: `Learner.Observe` (finds tool cache markers such as `/opt/hostedtoolcache/Python/3.12.8/x64.complete`), `Toolchain` (Go, Node and Python, stable versions, x64 and arm64), `Store` (the JSON file at `MAYFLY_LEARNED_FILE`, at most 20 entries, the least recently installed dropped first).
-- Called by: `docker.Backend` through `Observer`, wired in `cmd/mayfly`.
-- Failure: the paths come from the job, so anything outside the strict format is logged and not learned. An unreadable list starts over empty, and a failed save is logged and retried at the next learned toolchain.
+**`internal/learn/`** (`toolchain.go`, `store.go`, `learner.go`, `resolver.go`, `dockerfile.go`, `builder.go`) and **`internal/learn/source/`** (`golang.go`, `node.go`, `python.go`, `source.go`)
+- Purpose: remembers which toolchains jobs install, and builds the learned worker image from them (decision 036). Nothing calls the builder yet.
+- Key: `Learner.Observe` (finds tool cache markers such as `/opt/hostedtoolcache/Python/3.12.8/x64.complete`), `Toolchain` (Go, Node and Python, stable versions, x64 and arm64), `Store` (the JSON file at `MAYFLY_LEARNED_FILE`, at most 20 entries, the least recently installed dropped first). `Builder.Build` looks each toolchain up through `Resolver` (one `source` file per tool: official URL and checksum), renders a Dockerfile `FROM` the base worker image, and has `docker.Backend.BuildImage` build it as `mayfly-worker-learned:<base tag>-<hash>`; an existing tag is not rebuilt.
+- Called by: `docker.Backend` through `Observer`, wired in `cmd/mayfly`. `Builder` is not wired yet.
+- Failure: the paths come from the job, so anything outside the strict format is logged and not learned. An unreadable list starts over empty, and a failed save is logged and retried at the next learned toolchain. A failed lookup or build returns an error and builds nothing, so the base image stays in use; a version the source does not list is skipped.
 
 ### `internal/github`
 

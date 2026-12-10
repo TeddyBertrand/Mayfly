@@ -5,6 +5,8 @@ package learn
 import (
 	"regexp"
 	"strings"
+
+	"github.com/TeddyBertrand/Mayfly/internal/learn/source"
 )
 
 const (
@@ -23,8 +25,8 @@ const (
 	toolNode   = "node"
 	toolPython = "Python"
 
-	archX64   = "x64"
-	archARM64 = "arm64"
+	archX64   = source.ArchX64
+	archARM64 = source.ArchARM64
 )
 
 var (

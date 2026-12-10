@@ -20,7 +20,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `brief.md` (107): Project Brief: Mayfly
 - `compose.yaml` (317): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
-- `issues-draft.md` (625): Mayfly: issue drafts
+- `issues-draft.md` (633): Mayfly: issue drafts
 
 ## .claude/skills/decision/
 
@@ -124,7 +124,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `benchmarks.md` (517): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (576): Design decisions
+- `design-decisions.md` (583): Design decisions
 - `design-overview.md` (81): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
@@ -274,10 +274,26 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/learn/
 
+- `builder.go` (139): Builds the learned worker image from the learned toolchains (decision 036).
+- `builder_test.go` (270): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
+- `dockerfile.go` (112): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
 - `learn_test.go` (189): Tests learning toolchains from the tool cache markers a job leaves behind.
 - `learner.go` (82): Records the toolchains finished jobs installed, so a later worker image can hold them.
+- `live_test.go` (69): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
+- `resolver.go` (47): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
 - `store.go` (128): Keeps the learned toolchains in memory and in a JSON file.
-- `toolchain.go` (70): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
+- `toolchain.go` (72): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
+
+## internal/learn/source/
+
+- `golang.go` (69): Finds Go releases in the feed the Go team publishes at go.dev, with the sha256 of each file.
+- `golang_test.go` (32): Tests the Go source against a fake go.dev feed.
+- `node.go` (50): Finds Node releases on nodejs.org, whose release folders carry a SHASUMS256.txt.
+- `node_test.go` (31): Tests the Node source against a fake nodejs.org release folder.
+- `python.go` (58): Finds Python builds in GitHub's python-versions manifest, which publishes no checksums.
+- `python_test.go` (31): Tests the Python source against a fake GitHub manifest.
+- `source.go` (88): Package source finds the official download of a toolchain version, one file per tool.
+- `source_test.go` (46): Shared test helpers for the source package: a fake download server and the lookup-failure check.
 
 ## internal/logkey/
 
@@ -349,6 +365,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `backend.go` (269): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
 - `backend_test.go` (404): Tests the Docker backend's call order, container spec, resource limits and network setup.
+- `build.go` (108): Builds an image from a generated Dockerfile through the Engine API (decision 036).
+- `build_test.go` (112): Tests building an image from a generated Dockerfile, against a fake daemon and a real one.
 - `control.go` (226): Inspects, starts, stops and removes whole containers, for tools that restart Mayfly itself.
 - `control_test.go` (81): Tests the container control lifecycle: run, inspect, stop, restart, wait and remove.
 - `docker_test.go` (119): Tests the Docker backend against a real Docker daemon.
