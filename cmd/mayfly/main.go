@@ -55,7 +55,7 @@ func newLearning(path string, logger *slog.Logger) (docker.Observer, *learn.Stor
 	if err != nil {
 		logger.Warn("learned list unreadable, starting empty", logkey.Err, err)
 	}
-	logger.Info("learning toolchains from jobs", logkey.File, path, logkey.Total, len(store.Toolchains()))
+	logger.Info("learning from jobs, per repository", logkey.File, path, logkey.Total, len(store.Repos()))
 	return learn.NewLearner(store, logger), store
 }
 

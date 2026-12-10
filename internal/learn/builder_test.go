@@ -180,7 +180,7 @@ func newTestBuilder(t *testing.T, ts []Toolchain, res Resolution, imgs ImageBuil
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Add(ts, time.Now()); err != nil {
+	if _, err := store.Add(testRepo, ts, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	b := NewBuilder(store, res, imgs, testBase, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -204,7 +204,7 @@ func TestBuilderBuild(t *testing.T) {
 	if err != nil || again != first || len(imgs.built) != 1 {
 		t.Fatalf("second Build = %q, %v, builds %v; want the same tag and no new build", again, err, imgs.built)
 	}
-	if _, err := b.store.Add([]Toolchain{nodeTC}, time.Now()); err != nil {
+	if _, err := b.store.Add(testRepo, []Toolchain{nodeTC}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	grown, err := b.Build(context.Background())
@@ -323,14 +323,14 @@ func TestBuilderBuildPackagesOnly(t *testing.T) {
 	if tag, err := b.Build(context.Background()); err != nil || tag != "" {
 		t.Fatalf("empty store: Build = %q, %v; want no tag", tag, err)
 	}
-	if _, err := b.store.AddPackages([]string{"jq"}, time.Now()); err != nil {
+	if _, err := b.store.AddPackages(testRepo, []string{"jq"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	first, err := b.Build(context.Background())
 	if err != nil || first == "" || len(imgs.built) != 1 {
 		t.Fatalf("Build = %q, %v, builds %v; want one build", first, err, imgs.built)
 	}
-	if _, err := b.store.AddPackages([]string{"zip"}, time.Now()); err != nil {
+	if _, err := b.store.AddPackages(testRepo, []string{"zip"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	grown, err := b.Build(context.Background())
@@ -389,7 +389,7 @@ func TestBuilderBuildActions(t *testing.T) {
 	res := &fakeResolver{actions: map[string]ActionDownload{"actions/checkout@v4": checkoutDownload()}}
 	b := newTestBuilder(t, nil, res, imgs)
 	added := []Action{{"actions", "checkout", "v4"}, {"octo", "private", "v1"}}
-	if _, err := b.store.AddActions(added, time.Now()); err != nil {
+	if _, err := b.store.AddActions(testRepo, added, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	tag, err := b.Build(context.Background())
@@ -397,7 +397,7 @@ func TestBuilderBuildActions(t *testing.T) {
 		t.Fatalf("Build = %q, %v, builds %v; want one build", tag, err, imgs.built)
 	}
 	res.failOn = "actions/checkout@v4"
-	if _, err := b.store.AddActions([]Action{{"octo", "new", "v1"}}, time.Now()); err != nil {
+	if _, err := b.store.AddActions(testRepo, []Action{{"octo", "new", "v1"}}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if tag, err := b.Build(context.Background()); err == nil || tag != "" || len(imgs.built) != 1 {

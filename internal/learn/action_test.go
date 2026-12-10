@@ -50,15 +50,15 @@ func TestObserveLearnsActions(t *testing.T) {
 		Started: testNow,
 	})
 	want := []ActionEntry{{Action: Action{"actions", "checkout", "v4"}, LastSeen: testNow}}
-	if got := s.Actions(); !reflect.DeepEqual(got, want) {
+	if got := s.Actions(testRepo); !reflect.DeepEqual(got, want) {
 		t.Errorf("learned %v, want %v", got, want)
 	}
 	if !strings.Contains(logs.String(), "actions learned") {
 		t.Errorf("no log of the learned action:\n%s", logs.String())
 	}
 	reopened, err := Open(s.path)
-	if err != nil || !reflect.DeepEqual(reopened.Actions(), want) {
-		t.Errorf("reopened = %v, %v; want %v", reopened.Actions(), err, want)
+	if err != nil || !reflect.DeepEqual(reopened.Actions(testRepo), want) {
+		t.Errorf("reopened = %v, %v; want %v", reopened.Actions(testRepo), err, want)
 	}
 }
 
@@ -71,8 +71,8 @@ func TestObserveActionsFileCases(t *testing.T) {
 		Files:   files,
 		Started: testNow,
 	})
-	if len(files.asked) != 0 || len(s.Actions()) != 0 {
-		t.Errorf("read %v and learned %v, want neither", files.asked, s.Actions())
+	if len(files.asked) != 0 || len(s.Actions(testRepo)) != 0 {
+		t.Errorf("read %v and learned %v, want neither", files.asked, s.Actions(testRepo))
 	}
 
 	l.Observe(context.Background(), testSpec, docker.Finished{
@@ -91,7 +91,7 @@ func TestObserveActionsFileCases(t *testing.T) {
 		Changes: []docker.Change{{Path: actionsPath, Kind: docker.ChangeAdded}},
 		Files:   &fakeFiles{files: map[string]string{actionsPath: strings.Join(lines, "\n")}},
 	})
-	if got := len(s.Actions()); got != maxActionsPerJob {
+	if got := len(s.Actions(testRepo)); got != maxActionsPerJob {
 		t.Errorf("learned %d actions, want %d", got, maxActionsPerJob)
 	}
 }
@@ -100,18 +100,18 @@ func TestObserveActionsFileCases(t *testing.T) {
 func TestStoreActionsRefreshCapAndValidate(t *testing.T) {
 	_, s, _ := newTestLearner(t)
 	for i := range maxActions {
-		if _, err := s.AddActions([]Action{{"octo", fmt.Sprintf("tool%d", i), "v1"}}, testNow.Add(time.Duration(i)*time.Minute)); err != nil {
+		if _, err := s.AddActions(testRepo, []Action{{"octo", fmt.Sprintf("tool%d", i), "v1"}}, testNow.Add(time.Duration(i)*time.Minute)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	added, err := s.AddActions([]Action{{"octo", "tool0", "v1"}}, testNow.Add(24*time.Hour))
+	added, err := s.AddActions(testRepo, []Action{{"octo", "tool0", "v1"}}, testNow.Add(24*time.Hour))
 	if err != nil || len(added) != 0 {
 		t.Errorf("refresh: added %v, err %v; want neither", added, err)
 	}
-	if _, err := s.AddActions([]Action{{"octo", "extra", "v1"}}, testNow.Add(25*time.Hour)); err != nil {
+	if _, err := s.AddActions(testRepo, []Action{{"octo", "extra", "v1"}}, testNow.Add(25*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	got := s.Actions()
+	got := s.Actions(testRepo)
 	if len(got) != maxActions || got[0].Repo != "tool2" || got[len(got)-2].Repo != "tool0" {
 		t.Errorf("want %d actions with tool1 dropped and tool0 refreshed, got first %v", maxActions, got[0])
 	}

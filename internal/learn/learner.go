@@ -34,10 +34,14 @@ func NewLearner(store *Store, logger *slog.Logger) *Learner {
 	return &Learner{store: store, logger: logger, now: time.Now}
 }
 
-// Observe learns the toolchains a job added to the tool cache, the apt packages it installed and the
-// actions it used, and logs the toolchains Mayfly cannot learn.
+// Observe learns, for the job's repository only, the toolchains a job added to the tool cache, the apt
+// packages it installed and the actions it used, and logs the toolchains Mayfly cannot learn.
 func (l *Learner) Observe(ctx context.Context, spec worker.Spec, fin docker.Finished) {
 	log := l.logger.With(logkey.JobID, spec.JobID, logkey.RunnerName, spec.RunnerName, logkey.Repo, spec.Repo)
+	if _, ok := repoKey(spec.Repo); !ok {
+		log.Warn("job has no valid repository, nothing learned")
+		return
+	}
 	var found []Toolchain
 	var skipped []string
 	for _, c := range fin.Changes {
@@ -57,21 +61,21 @@ func (l *Learner) Observe(ctx context.Context, spec worker.Spec, fin docker.Fini
 	if len(skipped) > 0 {
 		log.Info("toolchains installed but not supported, not learned", logkey.Toolchains, skipped)
 	}
-	added, err := l.store.Add(found, l.now())
+	added, err := l.store.Add(spec.Repo, found, l.now())
 	if len(added) > 0 {
 		log.Info("toolchains learned", logkey.Toolchains, names(added))
 	}
 	if err != nil {
 		log.Warn("learned list not saved, kept in memory", logkey.Err, err)
 	}
-	l.learnPackages(ctx, log, fin)
-	l.learnActions(ctx, log, fin)
-	l.recordToolchainUse(ctx, log, fin)
+	l.learnPackages(ctx, log, spec.Repo, fin)
+	l.learnActions(ctx, log, spec.Repo, fin)
+	l.recordToolchainUse(ctx, log, spec.Repo, fin)
 }
 
 // recordToolchainUse reads the file the job-completed hook wrote and refreshes the toolchains it names,
 // whether or not the job installed them.
-func (l *Learner) recordToolchainUse(ctx context.Context, log *slog.Logger, fin docker.Finished) {
+func (l *Learner) recordToolchainUse(ctx context.Context, log *slog.Logger, repo string, fin docker.Finished) {
 	if fin.Files == nil || !fileChanged(fin.Changes, toolchainsPath) {
 		return
 	}
@@ -80,13 +84,13 @@ func (l *Learner) recordToolchainUse(ctx context.Context, log *slog.Logger, fin 
 		log.Warn("toolchain report unreadable, no use recorded", logkey.Err, err)
 		return
 	}
-	if err := l.store.ReportUse(parseToolchainReport(raw), l.now()); err != nil {
+	if err := l.store.ReportUse(repo, parseToolchainReport(raw), l.now()); err != nil {
 		log.Warn("learned list not saved, kept in memory", logkey.Err, err)
 	}
 }
 
 // learnActions reads the file the job-completed hook wrote and learns the public actions it names.
-func (l *Learner) learnActions(ctx context.Context, log *slog.Logger, fin docker.Finished) {
+func (l *Learner) learnActions(ctx context.Context, log *slog.Logger, repo string, fin docker.Finished) {
 	if fin.Files == nil || !fileChanged(fin.Changes, actionsPath) {
 		return
 	}
@@ -100,7 +104,7 @@ func (l *Learner) learnActions(ctx context.Context, log *slog.Logger, fin docker
 		log.Info("job used too many actions, extra ones ignored", logkey.Actions, len(actions))
 		actions = actions[:maxActionsPerJob]
 	}
-	added, err := l.store.AddActions(actions, l.now())
+	added, err := l.store.AddActions(repo, actions, l.now())
 	if len(added) > 0 {
 		log.Info("actions learned", logkey.Actions, actionNames(added[:min(len(added), maxLoggedActions)]))
 	}
@@ -119,7 +123,7 @@ func actionNames(as []Action) []string {
 }
 
 // learnPackages reads apt's history log when the job changed it and learns the packages installed during the job.
-func (l *Learner) learnPackages(ctx context.Context, log *slog.Logger, fin docker.Finished) {
+func (l *Learner) learnPackages(ctx context.Context, log *slog.Logger, repo string, fin docker.Finished) {
 	if fin.Files == nil || !fileChanged(fin.Changes, aptHistoryPath) {
 		return
 	}
@@ -133,7 +137,7 @@ func (l *Learner) learnPackages(ctx context.Context, log *slog.Logger, fin docke
 		log.Info("job installed too many apt packages, extra ones ignored", logkey.Packages, len(names))
 		names = names[:maxPackagesPerJob]
 	}
-	added, err := l.store.AddPackages(names, l.now())
+	added, err := l.store.AddPackages(repo, names, l.now())
 	if len(added) > 0 {
 		log.Info("apt packages learned", logkey.Packages, added)
 	}

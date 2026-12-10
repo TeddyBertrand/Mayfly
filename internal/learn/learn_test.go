@@ -19,9 +19,12 @@ import (
 	"github.com/TeddyBertrand/Mayfly/internal/worker/docker"
 )
 
+// testRepo is the repository the tests' jobs run in.
+const testRepo = "octo/demo"
+
 var (
 	testNow  = time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
-	testSpec = worker.Spec{JobID: 4242, RunnerName: "mayfly-4242", Repo: "octo/demo", JITConfig: "FAKE-JIT"}
+	testSpec = worker.Spec{JobID: 4242, RunnerName: "mayfly-4242", Repo: testRepo, JITConfig: "FAKE-JIT"}
 	python   = Toolchain{Tool: "Python", Version: "3.12.8", Arch: "x64"}
 )
 
@@ -77,12 +80,12 @@ func TestObserve(t *testing.T) {
 	}})
 
 	want := []Entry{{Toolchain: python, LastSeen: testNow}}
-	if got := s.Toolchains(); !reflect.DeepEqual(got, want) {
+	if got := s.Toolchains(testRepo); !reflect.DeepEqual(got, want) {
 		t.Errorf("learned %v, want %v", got, want)
 	}
 	reopened, err := Open(s.path)
-	if err != nil || !reflect.DeepEqual(reopened.Toolchains(), want) {
-		t.Errorf("reopened = %v, %v; want %v", reopened.Toolchains(), err, want)
+	if err != nil || !reflect.DeepEqual(reopened.Toolchains(testRepo), want) {
+		t.Errorf("reopened = %v, %v; want %v", reopened.Toolchains(testRepo), err, want)
 	}
 	out := logs.String()
 	if !strings.Contains(out, `"toolchains learned"`) || !strings.Contains(out, "Ruby@3.4.1/x64") || strings.Contains(out, "FAKE-JIT") {
@@ -117,30 +120,30 @@ func TestObserveSaveFailure(t *testing.T) {
 	l, s, logs := newTestLearner(t)
 	s.path = filepath.Join(t.TempDir(), "missing", "learned.json")
 	l.Observe(context.Background(), testSpec, docker.Finished{Changes: []docker.Change{{Path: "/opt/hostedtoolcache/Python/3.12.8/x64.complete", Kind: docker.ChangeAdded}}})
-	if len(s.Toolchains()) != 1 || !strings.Contains(logs.String(), "learned list not saved") {
-		t.Errorf("entries = %v, logs:\n%s", s.Toolchains(), logs.String())
+	if len(s.Toolchains(testRepo)) != 1 || !strings.Contains(logs.String(), "learned list not saved") {
+		t.Errorf("entries = %v, logs:\n%s", s.Toolchains(testRepo), logs.String())
 	}
 }
 
 // TestStoreRefreshAndCap checks that seeing a toolchain again refreshes it and that the stalest goes first.
 func TestStoreRefreshAndCap(t *testing.T) {
 	_, s, _ := newTestLearner(t)
-	if _, err := s.Add([]Toolchain{python}, testNow); err != nil {
+	if _, err := s.Add(testRepo, []Toolchain{python}, testNow); err != nil {
 		t.Fatal(err)
 	}
 	for i := range maxEntries - 1 {
-		if _, err := s.Add([]Toolchain{{Tool: "go", Version: fmt.Sprintf("1.20.%d", i), Arch: "x64"}}, testNow.Add(time.Duration(i+1)*time.Minute)); err != nil {
+		if _, err := s.Add(testRepo, []Toolchain{{Tool: "go", Version: fmt.Sprintf("1.20.%d", i), Arch: "x64"}}, testNow.Add(time.Duration(i+1)*time.Minute)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	added, err := s.Add([]Toolchain{python}, testNow.Add(time.Hour))
+	added, err := s.Add(testRepo, []Toolchain{python}, testNow.Add(time.Hour))
 	if err != nil || len(added) != 0 {
 		t.Errorf("refresh: added %v, err %v; want neither", added, err)
 	}
-	if _, err := s.Add([]Toolchain{{Tool: "node", Version: "22.1.0", Arch: "x64"}}, testNow.Add(2*time.Hour)); err != nil {
+	if _, err := s.Add(testRepo, []Toolchain{{Tool: "node", Version: "22.1.0", Arch: "x64"}}, testNow.Add(2*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	got := s.Toolchains()
+	got := s.Toolchains(testRepo)
 	if len(got) != maxEntries || got[0].Version != "1.20.1" || got[maxEntries-2].Toolchain != python {
 		t.Errorf("want %d entries with go 1.20.0 dropped and Python refreshed, got %v", maxEntries, got)
 	}
@@ -156,16 +159,16 @@ func TestOpenBadFile(t *testing.T) {
 	if err == nil {
 		t.Error("want an error for a broken file")
 	}
-	if _, err := s.Add([]Toolchain{python}, testNow); err != nil {
+	if _, err := s.Add(testRepo, []Toolchain{python}, testNow); err != nil {
 		t.Errorf("store unusable after a broken file: %v", err)
 	}
 
-	raw := `{"toolchains":[{"tool":"Python","version":"$(id)","arch":"x64"},{"tool":"go","version":"1.26.0","arch":"x64"}]}`
+	raw := `{"repos":{"octo/demo":{"toolchains":[{"tool":"Python","version":"$(id)","arch":"x64"},{"tool":"go","version":"1.26.0","arch":"x64"}]}}}`
 	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s, err = Open(path)
-	if got := s.Toolchains(); err != nil || len(got) != 1 || got[0].Tool != "go" {
+	if got := s.Toolchains(testRepo); err != nil || len(got) != 1 || got[0].Tool != "go" {
 		t.Errorf("got %v, %v; want only the valid go entry", got, err)
 	}
 }
@@ -178,12 +181,12 @@ func TestStoreConcurrent(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _ = s.Add([]Toolchain{{Tool: "go", Version: fmt.Sprintf("1.21.%d", i), Arch: "x64"}}, testNow)
+			_, _ = s.Add(testRepo, []Toolchain{{Tool: "go", Version: fmt.Sprintf("1.21.%d", i), Arch: "x64"}}, testNow)
 		}()
 	}
 	wg.Wait()
 	reopened, err := Open(s.path)
-	if err != nil || len(reopened.Toolchains()) != 10 {
-		t.Errorf("reopened = %v, %v; want 10 entries", reopened.Toolchains(), err)
+	if err != nil || len(reopened.Toolchains(testRepo)) != 10 {
+		t.Errorf("reopened = %v, %v; want 10 entries", reopened.Toolchains(testRepo), err)
 	}
 }

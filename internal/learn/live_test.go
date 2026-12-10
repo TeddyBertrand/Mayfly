@@ -40,7 +40,7 @@ func TestLiveBuild(t *testing.T) {
 	b := NewBuilder(store, NewResolver(), backend, liveBase, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	node := Toolchain{toolNode, "24.22.3", b.arch}
 	python := Toolchain{toolPython, "3.12.8", b.arch}
-	if _, err := store.Add([]Toolchain{node, python}, time.Now()); err != nil {
+	if _, err := store.Add(testRepo, []Toolchain{node, python}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	tag, err := b.Build(ctx)
@@ -91,7 +91,7 @@ func TestLiveRebake(t *testing.T) {
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	b := NewBuilder(store, NewResolver(), backend, liveBase, logger)
-	if _, err := store.Add([]Toolchain{{toolNode, "24.22.3", b.arch}}, time.Now()); err != nil {
+	if _, err := store.Add(testRepo, []Toolchain{{toolNode, "24.22.3", b.arch}}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	r := NewRebaker(store, b, backend, time.Minute, 0, logger)
@@ -131,10 +131,10 @@ func TestLiveBuildPackagesAndActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := NewBuilder(store, NewResolver(), backend, liveBase, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if _, err := store.AddPackages([]string{"jq", "not-a-real-package"}, time.Now()); err != nil {
+	if _, err := store.AddPackages(testRepo, []string{"jq", "not-a-real-package"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.AddActions([]Action{{"actions", "checkout", "v4"}, {"mayfly-test-nobody", "no-such-repo", "v1"}}, time.Now()); err != nil {
+	if _, err := store.AddActions(testRepo, []Action{{"actions", "checkout", "v4"}, {"mayfly-test-nobody", "no-such-repo", "v1"}}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	tag, err := b.Build(ctx)

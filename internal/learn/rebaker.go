@@ -111,7 +111,11 @@ func (r *Rebaker) evict() bool {
 	if len(gone) == 0 {
 		return false
 	}
-	r.logger.Info("unused learned entries evicted", logkey.Evicted, gone[:min(len(gone), maxLoggedEvicted)],
+	shown := make([]string, 0, maxLoggedEvicted)
+	for _, e := range gone[:min(len(gone), maxLoggedEvicted)] {
+		shown = append(shown, e.String())
+	}
+	r.logger.Info("unused learned entries evicted", logkey.Evicted, shown,
 		logkey.Total, len(gone), logkey.MaxAge, r.evictAfter.String())
 	return true
 }

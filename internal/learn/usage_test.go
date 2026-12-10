@@ -39,7 +39,7 @@ func TestObserveRecordsToolchainUse(t *testing.T) {
 	l, s, _ := newTestLearner(t)
 	node := Toolchain{Tool: "node", Version: "22.1.0", Arch: "x64"}
 	for _, ts := range [][]Toolchain{{python}, {node}} {
-		if _, err := s.Add(ts, testNow.Add(-72*time.Hour)); err != nil {
+		if _, err := s.Add(testRepo, ts, testNow.Add(-72*time.Hour)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -48,7 +48,7 @@ func TestObserveRecordsToolchainUse(t *testing.T) {
 		Files:   &fakeFiles{files: map[string]string{toolchainsPath: "Python/3.12.8/x64\ngo/1.27.4/x64\n"}},
 	})
 	want := []Entry{{Toolchain: node, LastSeen: testNow}, {Toolchain: python, LastSeen: testNow}}
-	if got := s.Toolchains(); !reflect.DeepEqual(got, want) {
+	if got := s.Toolchains(testRepo); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v (first report restarts every clock, go is not learned)", got, want)
 	}
 
@@ -59,19 +59,19 @@ func TestObserveRecordsToolchainUse(t *testing.T) {
 		Files:   &fakeFiles{files: map[string]string{toolchainsPath: "Python/3.12.8/x64\n"}},
 	})
 	want = []Entry{{Toolchain: node, LastSeen: testNow}, {Toolchain: python, LastSeen: later}}
-	if got := s.Toolchains(); !reflect.DeepEqual(got, want) {
+	if got := s.Toolchains(testRepo); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want only Python refreshed to %v", got, later)
 	}
 	reopened, err := Open(s.path)
-	if err != nil || !reflect.DeepEqual(reopened.Toolchains(), want) || !reopened.useReported {
-		t.Errorf("reopened = %v, reported %v, %v; want the same list and the flag kept", reopened.Toolchains(), reopened.useReported, err)
+	if err != nil || !reflect.DeepEqual(reopened.Toolchains(testRepo), want) || !reopened.UseReported(testRepo) {
+		t.Errorf("reopened = %v, reported %v, %v; want the same list and the flag kept", reopened.Toolchains(testRepo), reopened.UseReported(testRepo), err)
 	}
 }
 
 // TestObserveToolchainReportCases checks that no file, an unread file and an unreadable one change nothing.
 func TestObserveToolchainReportCases(t *testing.T) {
 	l, s, logs := newTestLearner(t)
-	if _, err := s.Add([]Toolchain{python}, testNow.Add(-time.Hour)); err != nil {
+	if _, err := s.Add(testRepo, []Toolchain{python}, testNow.Add(-time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	files := &fakeFiles{files: map[string]string{toolchainsPath: "Python/3.12.8/x64\n"}}
@@ -79,29 +79,39 @@ func TestObserveToolchainReportCases(t *testing.T) {
 		Changes: []docker.Change{{Path: toolchainsPath, Kind: docker.ChangeDeleted}},
 		Files:   files,
 	})
-	if len(files.asked) != 0 || s.useReported {
-		t.Errorf("read %v, reported %v; want neither for a deleted file", files.asked, s.useReported)
+	if len(files.asked) != 0 || s.UseReported(testRepo) {
+		t.Errorf("read %v, reported %v; want neither for a deleted file", files.asked, s.UseReported(testRepo))
 	}
 
 	l.Observe(context.Background(), testSpec, docker.Finished{
 		Changes: []docker.Change{{Path: toolchainsPath, Kind: docker.ChangeAdded}},
 		Files:   &fakeFiles{files: map[string]string{}},
 	})
-	if s.useReported || !strings.Contains(logs.String(), "toolchain report unreadable") {
-		t.Errorf("reported %v, logs:\n%s; want a warning and no flag", s.useReported, logs.String())
+	if s.UseReported(testRepo) || !strings.Contains(logs.String(), "toolchain report unreadable") {
+		t.Errorf("reported %v, logs:\n%s; want a warning and no flag", s.UseReported(testRepo), logs.String())
 	}
-	if got := s.Toolchains(); got[0].LastSeen != testNow.Add(-time.Hour) {
+	if got := s.Toolchains(testRepo); got[0].LastSeen != testNow.Add(-time.Hour) {
 		t.Errorf("last_seen moved to %v without a report", got[0].LastSeen)
 	}
 }
 
-// TestReportUseEmptyReport checks that an empty report still starts the clock but refreshes nothing else.
+// TestReportUseEmptyReport checks that an empty report starts a learned repository's clock, and that a
+// report never creates a repository that has learned nothing.
 func TestReportUseEmptyReport(t *testing.T) {
 	_, s, _ := newTestLearner(t)
-	if err := s.ReportUse(nil, testNow); err != nil {
+	if err := s.ReportUse(testRepo, nil, testNow); err != nil {
 		t.Fatal(err)
 	}
-	if !s.useReported {
-		t.Error("an empty report must still mark reporting as working")
+	if s.UseReported(testRepo) || len(s.Repos()) != 0 {
+		t.Errorf("reported %v, repos %v; want nothing created for an unknown repository", s.UseReported(testRepo), s.Repos())
+	}
+	if _, err := s.Add(testRepo, []Toolchain{python}, testNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ReportUse(testRepo, nil, testNow); err != nil {
+		t.Fatal(err)
+	}
+	if !s.UseReported(testRepo) {
+		t.Error("an empty report must still mark reporting as working for a learned repository")
 	}
 }

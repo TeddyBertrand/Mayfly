@@ -75,15 +75,15 @@ func TestObserveLearnsPackages(t *testing.T) {
 		Started: testNow,
 	})
 	want := []PackageEntry{{Name: "jq", LastSeen: testNow}}
-	if got := s.Packages(); !reflect.DeepEqual(got, want) {
+	if got := s.Packages(testRepo); !reflect.DeepEqual(got, want) {
 		t.Errorf("learned %v, want %v", got, want)
 	}
 	if !strings.Contains(logs.String(), "apt packages learned") {
 		t.Errorf("no log of the learned package:\n%s", logs.String())
 	}
 	reopened, err := Open(s.path)
-	if err != nil || !reflect.DeepEqual(reopened.Packages(), want) {
-		t.Errorf("reopened = %v, %v; want %v", reopened.Packages(), err, want)
+	if err != nil || !reflect.DeepEqual(reopened.Packages(testRepo), want) {
+		t.Errorf("reopened = %v, %v; want %v", reopened.Packages(testRepo), err, want)
 	}
 }
 
@@ -96,8 +96,8 @@ func TestObserveSkipsUnchangedHistory(t *testing.T) {
 		Files:   files,
 		Started: testNow,
 	})
-	if len(files.asked) != 0 || len(s.Packages()) != 0 {
-		t.Errorf("read %v and learned %v, want neither", files.asked, s.Packages())
+	if len(files.asked) != 0 || len(s.Packages(testRepo)) != 0 {
+		t.Errorf("read %v and learned %v, want neither", files.asked, s.Packages(testRepo))
 	}
 }
 
@@ -112,8 +112,8 @@ func TestObserveHistoryUnreadable(t *testing.T) {
 			Started: testNow,
 		})
 	}
-	if len(s.Packages()) != 0 || strings.Count(logs.String(), "apt history unreadable") != 2 {
-		t.Errorf("learned %v, logs:\n%s", s.Packages(), logs.String())
+	if len(s.Packages(testRepo)) != 0 || strings.Count(logs.String(), "apt history unreadable") != 2 {
+		t.Errorf("learned %v, logs:\n%s", s.Packages(testRepo), logs.String())
 	}
 }
 
@@ -130,7 +130,7 @@ func TestObserveCapsPackagesPerJob(t *testing.T) {
 		Files:   &fakeFiles{files: map[string]string{aptHistoryPath: log}},
 		Started: testNow,
 	})
-	if got := len(s.Packages()); got != maxPackagesPerJob {
+	if got := len(s.Packages(testRepo)); got != maxPackagesPerJob {
 		t.Errorf("learned %d packages, want %d", got, maxPackagesPerJob)
 	}
 }
@@ -139,28 +139,28 @@ func TestObserveCapsPackagesPerJob(t *testing.T) {
 func TestStorePackagesRefreshCapAndValidate(t *testing.T) {
 	_, s, _ := newTestLearner(t)
 	for i := range maxPackages {
-		if _, err := s.AddPackages([]string{fmt.Sprintf("pkg%d", i)}, testNow.Add(time.Duration(i)*time.Minute)); err != nil {
+		if _, err := s.AddPackages(testRepo, []string{fmt.Sprintf("pkg%d", i)}, testNow.Add(time.Duration(i)*time.Minute)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	added, err := s.AddPackages([]string{"pkg0"}, testNow.Add(time.Hour*24))
+	added, err := s.AddPackages(testRepo, []string{"pkg0"}, testNow.Add(time.Hour*24))
 	if err != nil || len(added) != 0 {
 		t.Errorf("refresh: added %v, err %v; want neither", added, err)
 	}
-	if _, err := s.AddPackages([]string{"extra"}, testNow.Add(time.Hour*25)); err != nil {
+	if _, err := s.AddPackages(testRepo, []string{"extra"}, testNow.Add(time.Hour*25)); err != nil {
 		t.Fatal(err)
 	}
-	got := s.Packages()
+	got := s.Packages(testRepo)
 	if len(got) != maxPackages || got[0].Name != "pkg2" || got[len(got)-2].Name != "pkg0" {
 		t.Errorf("want %d packages with pkg1 dropped, pkg2 oldest and pkg0 refreshed, got first %v", maxPackages, got[0])
 	}
 
-	raw := `{"packages":[{"name":"$(id)","last_seen":"2026-12-10T09:00:00Z"},{"name":"jq","last_seen":"2026-12-10T09:00:00Z"}]}`
+	raw := `{"repos":{"octo/demo":{"packages":[{"name":"$(id)","last_seen":"2026-12-10T09:00:00Z"},{"name":"jq","last_seen":"2026-12-10T09:00:00Z"}]}}}`
 	if err := os.WriteFile(s.path, []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	reopened, err := Open(s.path)
-	if got := reopened.Packages(); err != nil || len(got) != 1 || got[0].Name != "jq" {
+	if got := reopened.Packages(testRepo); err != nil || len(got) != 1 || got[0].Name != "jq" {
 		t.Errorf("got %v, %v; want only jq", got, err)
 	}
 }

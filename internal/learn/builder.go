@@ -99,7 +99,7 @@ func (b *Builder) Build(ctx context.Context) (string, error) {
 
 // packages returns the names of the learned apt packages.
 func (b *Builder) packages() []string {
-	entries := b.store.Packages()
+	entries := b.store.unionPackages()
 	names := make([]string, 0, len(entries))
 	for _, e := range entries {
 		names = append(names, e.Name)
@@ -111,7 +111,7 @@ func (b *Builder) packages() []string {
 // any other failed lookup aborts, so a rate limit or an outage retries the whole build later.
 func (b *Builder) resolveActions(ctx context.Context) ([]ActionDownload, error) {
 	var out []ActionDownload
-	for _, e := range b.store.Actions() {
+	for _, e := range b.store.unionActions() {
 		d, err := b.resolver.ResolveAction(ctx, e.Action)
 		if errors.Is(err, ErrNotListed) {
 			b.logger.Warn("learned action not public or not found, left out of the image", logkey.Actions, e.String())
@@ -128,7 +128,7 @@ func (b *Builder) resolveActions(ctx context.Context) ([]ActionDownload, error) 
 // resolveAll looks up every learned toolchain of this host's architecture.
 func (b *Builder) resolveAll(ctx context.Context) ([]Download, error) {
 	var downloads []Download
-	for _, e := range b.store.Toolchains() {
+	for _, e := range b.store.unionToolchains() {
 		if e.Arch != b.arch {
 			continue
 		}

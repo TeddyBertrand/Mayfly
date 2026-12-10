@@ -157,7 +157,7 @@ func TestRebakerWaitsForQuiet(t *testing.T) {
 
 	var last time.Time
 	for i, v := range []string{"1.1.1", "1.1.2", "1.1.3"} {
-		if _, err := store.Add([]Toolchain{{toolGo, v, archX64}}, time.Now()); err != nil {
+		if _, err := store.Add(testRepo, []Toolchain{{toolGo, v, archX64}}, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 		last = time.Now()
@@ -181,11 +181,11 @@ func TestRebakerIgnoresKnownToolchains(t *testing.T) {
 	store := startRebaker(t, b, &fakeManager{})
 	eventually(t, "the startup build", func() bool { return b.count() == 1 })
 	tc := []Toolchain{{toolGo, "1.1.1", archX64}}
-	if _, err := store.Add(tc, time.Now()); err != nil {
+	if _, err := store.Add(testRepo, tc, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "the rebuild", func() bool { return b.count() == 2 })
-	if _, err := store.Add(tc, time.Now()); err != nil {
+	if _, err := store.Add(testRepo, tc, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(2 * testQuiet)
