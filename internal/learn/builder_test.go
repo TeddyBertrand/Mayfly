@@ -36,7 +36,7 @@ func pythonDownload(version string) Download {
 
 // TestRenderDockerfile checks the layout of the Dockerfile for each tool.
 func TestRenderDockerfile(t *testing.T) {
-	got, err := renderDockerfile(testBase, []Download{pythonDownload("3.12.8"), goDownload("1.27.4"), nodeDownload("24.22.3")}, nil)
+	got, err := renderDockerfile(testBase, []Download{pythonDownload("3.12.8"), goDownload("1.27.4"), nodeDownload("24.22.3")}, nil, nil)
 	if err != nil {
 		t.Fatalf("renderDockerfile: %v", err)
 	}
@@ -69,27 +69,27 @@ func TestRenderDockerfileRefusesUnsafeValues(t *testing.T) {
 		"node url for go":     func() Download { d := goDownload("1.27.4"); d.URL = source.NodeDownloadBase + "x.tar.gz"; return d }(),
 	}
 	for name, d := range bad {
-		if _, err := renderDockerfile(testBase, []Download{d}, nil); err == nil {
+		if _, err := renderDockerfile(testBase, []Download{d}, nil, nil); err == nil {
 			t.Errorf("%s: renderDockerfile accepted %+v", name, d)
 		}
 	}
-	if _, err := renderDockerfile("base\nRUN evil", nil, nil); err == nil {
+	if _, err := renderDockerfile("base\nRUN evil", nil, nil, nil); err == nil {
 		t.Error("renderDockerfile accepted a base image with a newline")
 	}
 }
 
 // TestImageTag checks the tag is stable for one list and changes with the base, the list or a checksum.
 func TestImageTag(t *testing.T) {
-	a, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4"), nodeDownload("24.22.3")}, nil)
-	reordered, _ := renderDockerfile(testBase, []Download{nodeDownload("24.22.3"), goDownload("1.27.4")}, nil)
+	a, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4"), nodeDownload("24.22.3")}, nil, nil)
+	reordered, _ := renderDockerfile(testBase, []Download{nodeDownload("24.22.3"), goDownload("1.27.4")}, nil, nil)
 	if imageTag(testBase, a) != imageTag(testBase, reordered) {
 		t.Error("the order of the list changed the tag")
 	}
-	other, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4")}, nil)
-	newBase, _ := renderDockerfile("ghcr.io/teddybertrand/mayfly-worker:0.5.0", []Download{goDownload("1.27.4"), nodeDownload("24.22.3")}, nil)
+	other, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4")}, nil, nil)
+	newBase, _ := renderDockerfile("ghcr.io/teddybertrand/mayfly-worker:0.5.0", []Download{goDownload("1.27.4"), nodeDownload("24.22.3")}, nil, nil)
 	changedSHA := nodeDownload("24.22.3")
 	changedSHA.SHA256 = strings.Repeat("a", 64)
-	sha, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4"), changedSHA}, nil)
+	sha, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4"), changedSHA}, nil, nil)
 	seen := map[string]string{imageTag(testBase, a): "list"}
 	for name, df := range map[string]string{"fewer toolchains": other, "new base": newBase, "new checksum": sha} {
 		tag := imageTag(testBase, df)
@@ -118,11 +118,24 @@ func TestBaseTag(t *testing.T) {
 	}
 }
 
-// fakeResolver answers from a map keyed by toolchain name.
+// fakeResolver answers from maps keyed by toolchain or action name.
 type fakeResolver struct {
 	downloads map[string]Download
+	actions   map[string]ActionDownload
 	failOn    string
 	calls     int
+}
+
+// ResolveAction returns the mapped action, ErrNotListed when unmapped, or a network error for failOn.
+func (f *fakeResolver) ResolveAction(_ context.Context, a Action) (ActionDownload, error) {
+	if a.String() == f.failOn {
+		return ActionDownload{}, errors.New("rate limited")
+	}
+	d, ok := f.actions[a.String()]
+	if !ok {
+		return ActionDownload{}, fmt.Errorf("action %s: %w", a, ErrNotListed)
+	}
+	return d, nil
 }
 
 // Resolve returns the mapped download, ErrNotListed when unmapped, or a network error for failOn.
@@ -271,7 +284,7 @@ func TestResolverDispatch(t *testing.T) {
 
 // TestRenderDockerfilePackages checks the apt layer: sorted, deduplicated, filtered by the base's sources, labelled.
 func TestRenderDockerfilePackages(t *testing.T) {
-	got, err := renderDockerfile(testBase, nil, []string{"zip", "jq", "jq"})
+	got, err := renderDockerfile(testBase, nil, []string{"zip", "jq", "jq"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +301,7 @@ func TestRenderDockerfilePackages(t *testing.T) {
 	if strings.Index(got, "apt-get") > strings.Index(got, "USER runner") {
 		t.Errorf("apt layer must run as root, before USER runner:\n%s", got)
 	}
-	none, err := renderDockerfile(testBase, nil, nil)
+	none, err := renderDockerfile(testBase, nil, nil, nil)
 	if err != nil || strings.Contains(none, "apt-get") {
 		t.Errorf("no packages must give no apt layer: %v\n%s", err, none)
 	}
@@ -297,7 +310,7 @@ func TestRenderDockerfilePackages(t *testing.T) {
 // TestRenderDockerfileRefusesUnsafePackages checks that no package name can carry shell syntax into the build.
 func TestRenderDockerfileRefusesUnsafePackages(t *testing.T) {
 	for _, name := range []string{"jq; rm -rf /", "$(id)", "a b", "JQ", "", "x\nRUN evil"} {
-		if _, err := renderDockerfile(testBase, nil, []string{name}); err == nil {
+		if _, err := renderDockerfile(testBase, nil, []string{name}, nil); err == nil {
 			t.Errorf("renderDockerfile accepted package %q", name)
 		}
 	}
@@ -323,5 +336,71 @@ func TestBuilderBuildPackagesOnly(t *testing.T) {
 	grown, err := b.Build(context.Background())
 	if err != nil || grown == first || len(imgs.built) != 2 {
 		t.Errorf("Build with a new package = %q, %v, builds %v; want a new tag and build", grown, err, imgs.built)
+	}
+}
+
+// checkoutDownload returns a valid pinned action for the renderer and builder tests.
+func checkoutDownload() ActionDownload {
+	a := Action{"actions", "checkout", "v4"}
+	return ActionDownload{Action: a, SHA: actionSHA, URL: source.ArchiveURL(a.Owner, a.Repo, actionSHA)}
+}
+
+// TestRenderDockerfileActions checks the archive cache layout, the labels, and that a failed download is tolerated.
+func TestRenderDockerfileActions(t *testing.T) {
+	got, err := renderDockerfile(testBase, nil, nil, []ActionDownload{checkoutDownload()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"mkdir -p /opt/actionarchivecache/actions_checkout;",
+		"curl -fsSL -o /opt/actionarchivecache/actions_checkout/" + actionSHA + ".tar.gz https://codeload.github.com/actions/checkout/tar.gz/" + actionSHA,
+		"else rm -f /opt/actionarchivecache/actions_checkout/" + actionSHA + ".tar.gz",
+		"learned-actions=\"actions/checkout@v4\"",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("Dockerfile lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Index(got, "mkdir -p /opt/actionarchivecache") > strings.Index(got, "USER runner") {
+		t.Errorf("action layers must come before USER runner:\n%s", got)
+	}
+}
+
+// TestRenderDockerfileRefusesUnsafeActions checks that no value from a job or the API can reach the shell.
+func TestRenderDockerfileRefusesUnsafeActions(t *testing.T) {
+	bad := map[string]ActionDownload{
+		"ref with shell":    func() ActionDownload { d := checkoutDownload(); d.Ref = "v1;rm -rf /"; return d }(),
+		"repo with quote":   func() ActionDownload { d := checkoutDownload(); d.Repo = `x"y`; return d }(),
+		"sha not hex":       func() ActionDownload { d := checkoutDownload(); d.SHA = "v4"; return d }(),
+		"url elsewhere":     func() ActionDownload { d := checkoutDownload(); d.URL = "https://evil.example/x.tar.gz"; return d }(),
+		"url for other sha": func() ActionDownload { d := checkoutDownload(); d.SHA = strings.Repeat("a", 40); return d }(),
+	}
+	for name, d := range bad {
+		if _, err := renderDockerfile(testBase, nil, nil, []ActionDownload{d}); err == nil {
+			t.Errorf("%s: renderDockerfile accepted %+v", name, d)
+		}
+	}
+}
+
+// TestBuilderBuildActions checks that actions alone build an image, that a private one is left out,
+// and that a failed lookup aborts the build.
+func TestBuilderBuildActions(t *testing.T) {
+	imgs := &fakeImages{existing: map[string]bool{}}
+	res := &fakeResolver{actions: map[string]ActionDownload{"actions/checkout@v4": checkoutDownload()}}
+	b := newTestBuilder(t, nil, res, imgs)
+	added := []Action{{"actions", "checkout", "v4"}, {"octo", "private", "v1"}}
+	if _, err := b.store.AddActions(added, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	tag, err := b.Build(context.Background())
+	if err != nil || tag == "" || len(imgs.built) != 1 {
+		t.Fatalf("Build = %q, %v, builds %v; want one build", tag, err, imgs.built)
+	}
+	res.failOn = "actions/checkout@v4"
+	if _, err := b.store.AddActions([]Action{{"octo", "new", "v1"}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if tag, err := b.Build(context.Background()); err == nil || tag != "" || len(imgs.built) != 1 {
+		t.Errorf("Build on a failed lookup = %q, %v, builds %v; want an error and no build", tag, err, imgs.built)
 	}
 }

@@ -113,3 +113,42 @@ func TestLiveRebake(t *testing.T) {
 		t.Errorf("current image %s is not listed in %v", r.current, tags)
 	}
 }
+
+// TestLiveBuildPackagesAndActions bakes an apt package and a public action into the runner image,
+// and checks that a package outside the base's sources and a private action are left out.
+func TestLiveBuildPackagesAndActions(t *testing.T) {
+	if os.Getenv("MAYFLY_DOCKER_TEST") != "1" {
+		t.Skip("set MAYFLY_DOCKER_TEST=1 to build a learned image on the local Docker daemon")
+	}
+	backend := docker.New(docker.Options{Socket: config.DefaultDockerSocket, Image: liveBase, Owner: "test-instance"}, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), liveBuildLimit)
+	defer cancel()
+	if _, err := backend.ImageExists(ctx, liveBase); err != nil {
+		t.Skipf("no Docker daemon at %s: %v", config.DefaultDockerSocket, err)
+	}
+	store, err := Open(filepath.Join(t.TempDir(), "learned.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := NewBuilder(store, NewResolver(), backend, liveBase, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if _, err := store.AddPackages([]string{"jq", "not-a-real-package"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.AddActions([]Action{{"actions", "checkout", "v4"}, {"mayfly-test-nobody", "no-such-repo", "v1"}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	tag, err := b.Build(ctx)
+	if err != nil || tag == "" {
+		t.Fatalf("Build = %q, %v", tag, err)
+	}
+	t.Cleanup(func() { _ = exec.Command("docker", "rmi", tag).Run() })
+
+	script := "jq --version && ls /opt/actionarchivecache && for f in /opt/actionarchivecache/actions_checkout/*.tar.gz; do tar -tzf $f | head -3; done"
+	out, err := exec.CommandContext(ctx, "docker", "run", "--rm", "--entrypoint", "sh", tag, "-c", script).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the learned image lacks the package or the action: %v\n%s", err, out)
+	}
+	if !strings.Contains(string(out), "jq-") || !strings.Contains(string(out), "actions_checkout") || strings.Contains(string(out), "no-such-repo") {
+		t.Errorf("unexpected image content:\n%s", out)
+	}
+}

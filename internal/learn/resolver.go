@@ -19,18 +19,36 @@ type Download struct {
 	SHA256 string
 }
 
-// Resolver finds the official download of a toolchain with one source per tool.
-type Resolver struct {
-	sources map[string]source.Source
+// ActionDownload is a public action pinned to the commit its ref pointed to, and where its archive is.
+type ActionDownload struct {
+	Action
+	SHA string
+	URL string
 }
 
-// NewResolver returns a Resolver that reads the official sources of Go, Node and Python.
+// Resolver finds the official download of a toolchain with one source per tool, and the commit of an action.
+type Resolver struct {
+	sources map[string]source.Source
+	actions *source.Actions
+}
+
+// NewResolver returns a Resolver that reads the official sources of Go, Node and Python and the GitHub API.
 func NewResolver() *Resolver {
 	return &Resolver{sources: map[string]source.Source{
 		toolGo:     source.NewGo(),
 		toolNode:   source.NewNode(),
 		toolPython: source.NewPython(),
-	}}
+	}, actions: source.NewActions()}
+}
+
+// ResolveAction returns the archive of a at the commit its ref points to, or an error wrapping ErrNotListed
+// when the action is not public.
+func (r *Resolver) ResolveAction(ctx context.Context, a Action) (ActionDownload, error) {
+	sha, err := r.actions.ResolveSHA(ctx, a.Owner, a.Repo, a.Ref)
+	if err != nil {
+		return ActionDownload{}, err
+	}
+	return ActionDownload{Action: a, SHA: sha, URL: source.ArchiveURL(a.Owner, a.Repo, sha)}, nil
 }
 
 // Resolve returns the download of t, or an error wrapping ErrNotListed when the source lacks that version.

@@ -19,6 +19,10 @@ const (
 	labelBase       = "io.mayfly.worker.learned-base"
 	labelToolchains = "io.mayfly.worker.learned-toolchains"
 	labelPackages   = "io.mayfly.worker.learned-packages"
+	labelActions    = "io.mayfly.worker.learned-actions"
+	// actionArchiveCache is the folder the runner reads action archives from; the worker image sets
+	// ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE to it. An archive is <owner>_<repo>/<sha>.tar.gz.
+	actionArchiveCache = "/opt/actionarchivecache"
 )
 
 var (
@@ -28,6 +32,8 @@ var (
 	urlPattern = regexp.MustCompile(`^https://[A-Za-z0-9._~/+-]{1,300}$`)
 	// shaPattern is a lowercase hex sha256.
 	shaPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	// shaCommitPattern is a lowercase hex git commit SHA.
+	shaCommitPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
 // allowedBases are the only places each tool may be downloaded from, so a bad lookup cannot point elsewhere.
@@ -38,9 +44,9 @@ var allowedBases = map[string]string{
 }
 
 // renderDockerfile returns the Dockerfile that adds downloads to the image base, one layer per toolchain,
-// then one layer for the apt packages. It refuses any value that is not strictly shaped, because the
+// then one layer for the apt packages, then one layer per action. It refuses any value that is not strictly shaped, because the
 // Dockerfile is a shell script in disguise.
-func renderDockerfile(base string, downloads []Download, packages []string) (string, error) {
+func renderDockerfile(base string, downloads []Download, packages []string, actions []ActionDownload) (string, error) {
 	if !imagePattern.MatchString(base) {
 		return "", fmt.Errorf("render learned image: base image %q is not a plain reference", base)
 	}
@@ -65,9 +71,40 @@ func renderDockerfile(base string, downloads []Download, packages []string) (str
 		}
 		b.WriteString(run)
 	}
-	fmt.Fprintf(&b, "USER %s\nLABEL %s=%q %s=%q %s=%q\n", runnerUser, labelBase, base,
-		labelToolchains, toolchainList(sorted), labelPackages, strings.Join(sortedPackages, ","))
+	sortedActions := slices.Clone(actions)
+	slices.SortFunc(sortedActions, func(a, b ActionDownload) int { return strings.Compare(a.String(), b.String()) })
+	for _, a := range sortedActions {
+		run, err := renderAction(a)
+		if err != nil {
+			return "", err
+		}
+		b.WriteString(run)
+	}
+	fmt.Fprintf(&b, "USER %s\nLABEL %s=%q %s=%q %s=%q %s=%q\n", runnerUser, labelBase, base,
+		labelToolchains, toolchainList(sorted), labelPackages, strings.Join(sortedPackages, ","),
+		labelActions, actionList(sortedActions))
 	return b.String(), nil
+}
+
+// renderAction returns the RUN instruction that puts one action's archive in the runner's archive cache.
+// A failed download, such as a repository that turned private since it was resolved, leaves that action out.
+func renderAction(a ActionDownload) (string, error) {
+	if !a.valid() || !shaCommitPattern.MatchString(a.SHA) || a.URL != source.ArchiveURL(a.Owner, a.Repo, a.SHA) {
+		return "", fmt.Errorf("render learned image: %s is not a public action pinned to a commit", a)
+	}
+	dir := actionArchiveCache + "/" + a.Owner + "_" + a.Repo
+	file := dir + "/" + a.SHA + ".tar.gz"
+	return fmt.Sprintf("RUN set -eu; mkdir -p %[1]s; if curl -fsSL -o %[2]s %[3]s; then :; else rm -f %[2]s; echo \"skipping %[4]s: download failed\"; fi\n",
+		dir, file, a.URL, a.String()), nil
+}
+
+// actionList joins the actions' names with commas, for the image label.
+func actionList(as []ActionDownload) string {
+	names := make([]string, 0, len(as))
+	for _, a := range as {
+		names = append(names, a.String())
+	}
+	return strings.Join(names, ",")
 }
 
 // renderPackages returns the RUN instruction that installs the packages found in the base image's apt sources.
