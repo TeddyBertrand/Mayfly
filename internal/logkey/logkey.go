@@ -61,6 +61,7 @@ const (
 	Changes     = "changes"
 	Toolchains  = "toolchains"
 	Packages    = "packages"
+	Actions     = "actions"
 )
 
 // Keys for the reaper.
