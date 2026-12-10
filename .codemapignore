@@ -2,3 +2,5 @@
 # the file name at any depth, anything else is a glob on the whole path.
 # Raw benchmark output: dozens of data files an agent never needs to locate.
 bench/results/
+# Vendored minified JavaScript: not our code, and one unreadable line each.
+*.min.js

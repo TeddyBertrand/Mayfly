@@ -1,3 +1,5 @@
+# The Azure host: network, firewall, public IP, VM and its access to the key vault.
+
 data "azurerm_client_config" "current" {}
 
 locals {

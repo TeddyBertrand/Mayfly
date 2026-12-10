@@ -1,3 +1,4 @@
+# CI: lint, format check, tests, build and the code map check on pushes and pull requests.
 name: ci
 
 on:

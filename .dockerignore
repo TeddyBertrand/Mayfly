@@ -1,3 +1,4 @@
+# Keeps everything except the Go sources out of the Docker build context.
 *
 !go.mod
 !go.sum

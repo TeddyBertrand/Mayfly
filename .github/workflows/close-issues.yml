@@ -1,3 +1,4 @@
+# Closes the issues named by a closing keyword in a pull request merged into dev.
 name: close-issues
 
 on:

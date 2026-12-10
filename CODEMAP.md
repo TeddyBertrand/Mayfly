@@ -6,11 +6,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## (root)
 
-- `.codemapignore` (4)
-- `.dockerignore` (6)
+- `.codemapignore` (6)
+- `.dockerignore` (7): Keeps everything except the Go sources out of the Docker build context.
 - `.env.example` (31): Copy to .env (gitignored) and fill in.
-- `.gitignore` (15)
-- `.golangci.yml` (24)
+- `.gitignore` (16): Build output, secrets and local state kept out of Git.
+- `.golangci.yml` (25): Lint settings: vet, staticcheck, errcheck and the no-magic-values checks (docs/go-conventions.md).
 - `CLAUDE.md` (87): Mayfly: working rules
 - `Dockerfile` (24): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
 - `LICENSE` (21)
@@ -40,9 +40,9 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## .github/workflows/
 
-- `ci.yml` (33)
-- `close-issues.yml` (42)
-- `release.yml` (194)
+- `ci.yml` (34): CI: lint, format check, tests, build and the code map check on pushes and pull requests.
+- `close-issues.yml` (43): Closes the issues named by a closing keyword in a pull request merged into dev.
+- `release.yml` (195): Builds and publishes a release from VERSION when it lands on main (decision 010).
 
 ## bench/
 
@@ -50,7 +50,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## bench/demo/
 
-- `.gitignore` (2)
+- `.gitignore` (3): Build output of the demo workloads.
 - `LICENSE-runner-benchmark` (202)
 - `README.md` (21): mayfly-demo
 
@@ -69,8 +69,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `cibench-vue.yml` (85): Workload "vue": vuejs/core@v3.5.43 (5be58b4c475c1d14b4abacbfeda610394a0ee4e5) Adapted from upstream .github/workflows...
 - `go-build-cached.yml` (38): mayfly-bench-title: Build a Go program, with a cache mayfly-bench-description: Same as the Go build, but reuses downl...
 - `go-build.yml` (37): mayfly-bench-title: Build a Go program mayfly-bench-description: Downloads the modules of a small Go service, builds...
-- `mayfly-long.yml` (8)
-- `mayfly-smoke.yml` (7)
+- `mayfly-long.yml` (9): Demo job that sleeps for 10 minutes on a Mayfly runner, used to crash Mayfly mid-job.
+- `mayfly-smoke.yml` (8): Short demo job that runs once on a Mayfly runner, for the smoke test.
 - `npm-test-cached.yml` (33): mayfly-bench-title: Run JavaScript tests, with a cache mayfly-bench-description: Same as the JavaScript tests, but re...
 - `npm-test.yml` (31): mayfly-bench-title: Run JavaScript tests mayfly-bench-description: Installs the packages of a small Node.js app with...
 
@@ -94,7 +94,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## bench/demo/node/test/
 
-- `cart.test.js` (42)
+- `cart.test.js` (44): Tests for the cart's subtotal, discount and cents formatting.
 
 ## cmd/bench/
 
@@ -172,12 +172,12 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `.terraform.lock.hcl` (22): This file is maintained automatically by "terraform init".
 - `backend.tf` (7): Partial config: the account and container come from backend.hcl, written by infra/bootstrap/bootstrap.sh.
 - `cloud-init.yaml` (123): cloud-config Host bootstrap: Docker, the worker egress rules (decision 016) and the Compose deploy with secrets from...
-- `main.tf` (170)
-- `outputs.tf` (19)
-- `providers.tf` (11)
+- `main.tf` (172): The Azure host: network, firewall, public IP, VM and its access to the key vault.
+- `outputs.tf` (21): Values printed after apply: the host's address, DNS name, webhook URL and SSH command.
+- `providers.tf` (13): Provider settings for Azure (azurerm).
 - `terraform.tfvars.example` (28): Copy to terraform.tfvars (gitignored).
-- `variables.tf` (213)
-- `versions.tf` (10)
+- `variables.tf` (215): Input variables of the host: region, size, access, names and the Mayfly settings it runs with.
+- `versions.tf` (12): Required Terraform and provider versions.
 
 ## internal/bench/
 
@@ -226,8 +226,6 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## internal/benchui/static/
 
 - `VENDORED.md` (10): Vendored files
-- `htmx.min.js` (1)
-- `sse.min.js` (1)
 
 ## internal/benchui/templates/
 

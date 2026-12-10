@@ -1,3 +1,4 @@
+# Lint settings: vet, staticcheck, errcheck and the no-magic-values checks (docs/go-conventions.md).
 version: "2"
 
 linters:
