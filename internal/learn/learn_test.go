@@ -74,7 +74,7 @@ func TestObserve(t *testing.T) {
 		{Path: "/opt/hostedtoolcache/go/1.26.0/x64.complete", Kind: docker.ChangeDeleted},
 		{Path: "/opt/hostedtoolcache/Ruby/3.4.1/x64.complete", Kind: docker.ChangeAdded},
 		{Path: "/tmp/x", Kind: docker.ChangeAdded},
-	})
+	}, nil)
 
 	want := []Entry{{Toolchain: python, LastSeen: testNow}}
 	if got := s.Toolchains(); !reflect.DeepEqual(got, want) {
@@ -93,7 +93,7 @@ func TestObserve(t *testing.T) {
 // TestObserveNothing checks that a job without new toolchains writes and logs nothing.
 func TestObserveNothing(t *testing.T) {
 	l, s, logs := newTestLearner(t)
-	l.Observe(context.Background(), testSpec, nil)
+	l.Observe(context.Background(), testSpec, nil, nil)
 	if _, err := os.Stat(s.path); !os.IsNotExist(err) || logs.Len() != 0 {
 		t.Errorf("stat err = %v, logs = %q; want no file and no logs", err, logs.String())
 	}
@@ -106,7 +106,7 @@ func TestObserveCapsSkippedLogs(t *testing.T) {
 	for i := range 500 {
 		changes = append(changes, docker.Change{Path: fmt.Sprintf("/opt/hostedtoolcache/%s%d/1/x64.complete", strings.Repeat("a", 300), i), Kind: docker.ChangeAdded})
 	}
-	l.Observe(context.Background(), testSpec, changes)
+	l.Observe(context.Background(), testSpec, changes, nil)
 	if n := logs.Len(); n > 2000 || strings.Count(logs.String(), "\n") != 1 {
 		t.Errorf("logged %d bytes, want one short line", n)
 	}
@@ -116,7 +116,7 @@ func TestObserveCapsSkippedLogs(t *testing.T) {
 func TestObserveSaveFailure(t *testing.T) {
 	l, s, logs := newTestLearner(t)
 	s.path = filepath.Join(t.TempDir(), "missing", "learned.json")
-	l.Observe(context.Background(), testSpec, []docker.Change{{Path: "/opt/hostedtoolcache/Python/3.12.8/x64.complete", Kind: docker.ChangeAdded}})
+	l.Observe(context.Background(), testSpec, []docker.Change{{Path: "/opt/hostedtoolcache/Python/3.12.8/x64.complete", Kind: docker.ChangeAdded}}, nil)
 	if len(s.Toolchains()) != 1 || !strings.Contains(logs.String(), "learned list not saved") {
 		t.Errorf("entries = %v, logs:\n%s", s.Toolchains(), logs.String())
 	}

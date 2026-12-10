@@ -22,7 +22,7 @@ type recordingObserver struct {
 }
 
 // Observe records spec and changes.
-func (o *recordingObserver) Observe(_ context.Context, spec worker.Spec, changes []Change) {
+func (o *recordingObserver) Observe(_ context.Context, spec worker.Spec, changes []Change, _ FileReader) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.specs = append(o.specs, spec)

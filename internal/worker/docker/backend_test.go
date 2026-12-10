@@ -3,6 +3,7 @@
 package docker
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -43,6 +44,8 @@ type fakeEngine struct {
 	waitCondition string
 	changesCode   int
 	changesBody   string
+	// files are the container files GET archive serves, by path.
+	files map[string]string
 }
 
 // injectFailure reports whether this call should answer 503, counting down *left under the lock.
@@ -157,6 +160,18 @@ func (f *fakeEngine) handler() http.Handler {
 		f.record("changes")
 		w.WriteHeader(f.changesCode)
 		_, _ = w.Write([]byte(f.changesBody))
+	})
+	mux.HandleFunc("GET "+p+"/containers/{id}/archive", func(w http.ResponseWriter, r *http.Request) {
+		f.record("archive")
+		content, ok := f.files[r.URL.Query().Get("path")]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		tw := tar.NewWriter(w)
+		_ = tw.WriteHeader(&tar.Header{Name: "file", Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(content))})
+		_, _ = tw.Write([]byte(content))
+		_ = tw.Close()
 	})
 	mux.HandleFunc("DELETE "+p+"/containers/{id}", func(w http.ResponseWriter, _ *http.Request) {
 		f.record("remove")

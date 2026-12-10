@@ -31,12 +31,13 @@ type Change struct {
 }
 
 // Observer receives what a worker's job changed on disk, after the job ran to its end and before
-// the container is removed. Changes are written by the job, so an Observer treats them as untrusted.
+// the container is removed. Changes and files are written by the job, so an Observer treats them as untrusted.
+// files is only valid during the call.
 type Observer interface {
-	Observe(ctx context.Context, spec worker.Spec, changes []Change)
+	Observe(ctx context.Context, spec worker.Spec, changes []Change, files FileReader)
 }
 
-// observe hands the stopped container's changes to the Observer; a failure is logged, never returned,
+// observe hands the stopped container's changes and a file reader to the Observer; a failure is logged, never returned,
 // since learning must not fail a job.
 func (b *Backend) observe(ctx context.Context, id string, spec worker.Spec, log *slog.Logger) {
 	if b.observer == nil {
@@ -50,5 +51,5 @@ func (b *Backend) observe(ctx context.Context, id string, spec worker.Spec, log 
 		return
 	}
 	log.Debug("worker changes read", logkey.Changes, len(changes))
-	b.observer.Observe(ctx, spec, changes)
+	b.observer.Observe(ctx, spec, changes, containerFiles{eng: b.eng, id: id})
 }

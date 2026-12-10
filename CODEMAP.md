@@ -366,19 +366,21 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## internal/worker/docker/
 
 - `backend.go` (277): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
-- `backend_test.go` (404): Tests the Docker backend's call order, container spec, resource limits and network setup.
+- `backend_test.go` (419): Tests the Docker backend's call order, container spec, resource limits and network setup.
 - `build.go` (108): Builds an image from a generated Dockerfile through the Engine API (decision 036).
 - `build_test.go` (112): Tests building an image from a generated Dockerfile, against a fake daemon and a real one.
 - `control.go` (226): Inspects, starts, stops and removes whole containers, for tools that restart Mayfly itself.
 - `control_test.go` (81): Tests the container control lifecycle: run, inspect, stop, restart, wait and remove.
 - `docker_test.go` (119): Tests the Docker backend against a real Docker daemon.
 - `engine.go` (294): Package docker runs Mayfly workers as containers through the Docker Engine API.
+- `files.go` (65): Reads single files out of a stopped worker through the Engine API's archive endpoint.
+- `files_test.go` (31): Tests reading single files from a stopped worker through the archive endpoint.
 - `images.go` (86): Switches the image new workers run, and lists and removes images (decision 036).
 - `images_test.go` (116): Tests switching the worker image and listing and removing images, against a fake daemon.
 - `inventory.go` (65): Lists and removes worker containers by their mayfly labels, independently of the Backend.
 - `inventory_test.go` (49): Tests the worker inventory: the label filter and parsing labels back into worker info.
 - `limits.go` (33): Resource limits and the reduced capability set of one worker container (decision 032).
-- `observe.go` (54): Types for reading what a worker's job changed on its disk before its container is removed.
+- `observe.go` (55): Types for reading what a worker's job changed on its disk before its container is removed.
 - `observe_test.go` (113): Tests when the Backend reads a worker's disk changes and what it does when it cannot.
 - `retry_test.go` (79): Tests that the Backend retries container setup after Docker daemon server errors.
 - `tmpfs.go` (58): In-memory (tmpfs) worker directories: how a memory budget is split between them (decision 029).
