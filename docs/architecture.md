@@ -12,7 +12,7 @@ Read from the data that flows through the system toward the programs that assemb
 | 2 | `config` | Every setting and where it comes from (environment variables, secret files) |
 | 3 | `receiver` | The front door: signature, filtering, dedupe, handoff |
 | 4 | `provisioner` | The job loop and the per-job state machine ([state-machine.md](state-machine.md)) |
-| 5 | `worker`, then `worker/docker` | The `Backend` and `Inventory` interfaces, then their only implementation |
+| 5 | `worker`, then `worker/docker`, then `learn` | The `Backend` and `Inventory` interfaces, their only implementation, then what it learns from finished jobs |
 | 6 | `github`, `retry` | How Mayfly authenticates as an App and survives GitHub or Docker hiccups |
 | 7 | `reaper` | The safety net, which reads the same Docker labels the backend wrote |
 | 8 | `metrics`, `ops`, `httpserve`, `logkey` | Cross-cutting: metrics, health, servers, log keys |
@@ -211,8 +211,14 @@ All settings come from `MAYFLY_*` environment variables (decision 003). Secrets 
 
 **`internal/worker/docker/engine.go`**
 - Purpose: a minimal Docker Engine API client over the Unix socket (decision 008).
-- Key: `engine`, `containerSpec`, `createContainer`, `startContainer`, `waitRemoved`, `removeContainer`, `imageExists`/`pullImage`, `networkExists`/`createNetwork`, `call`/`send`.
+- Key: `engine`, `containerSpec`, `createContainer`, `startContainer`, `waitExit`, `containerChanges`, `removeContainer`, `imageExists`/`pullImage`, `networkExists`/`createNetwork`, `call`/`send`.
 - Failure: `engineError` (a non-2xx answer; 5xx counts as temporary) and `connError` (no answer, always temporary). Both feed `retry.Temporary`. A missing container on removal is not an error.
+
+**`internal/worker/docker/observe.go`**
+- Purpose: reads a stopped worker before it is removed (decision 036).
+- Key: `Observer`, `Change`, `observe`.
+- Called by: `Run`, only when the job ran to its end.
+- Failure: changes that cannot be read within 30s are logged and skipped; the job's result never changes.
 
 **`internal/worker/docker/limits.go`**
 - Purpose: confines each worker (decision 032), since the workflow's code runs as root inside it.
@@ -224,6 +230,14 @@ All settings come from `MAYFLY_*` environment variables (decision 003). Secrets 
 - Purpose: lets the reaper see workers without knowing how they were started.
 - Key: `Inventory`, `NewInventory`, `List` (every container with the `mayfly.job_id` label, running or not, rebuilt from its labels), `Remove`, `parseLabelInt`.
 - Failure: a missing or malformed numeric label becomes zero, which the reaper treats as "cannot look this up on GitHub".
+
+### `internal/learn`
+
+**`internal/learn/`** (`toolchain.go`, `store.go`, `learner.go`)
+- Purpose: remembers which toolchains jobs install, for the learned worker image (decision 036). Nothing uses the list yet.
+- Key: `Learner.Observe` (finds tool cache markers such as `/opt/hostedtoolcache/Python/3.12.8/x64.complete`), `Toolchain` (Go, Node and Python, stable versions, x64 and arm64), `Store` (the JSON file at `MAYFLY_LEARNED_FILE`, at most 20 entries, the least recently installed dropped first).
+- Called by: `docker.Backend` through `Observer`, wired in `cmd/mayfly`.
+- Failure: the paths come from the job, so anything outside the strict format is logged and not learned. An unreadable list starts over empty, and a failed save is logged and retried at the next learned toolchain.
 
 ### `internal/github`
 

@@ -483,6 +483,11 @@ Each entry records one decision, the options considered and the consequences. En
   - Jobs still run `apt-get update`, which downloads the package indexes every time, so a learned package saves the install, not the update; the gain is to be measured.
   - Only names with a verifiable source are learned. Project packages stay with `actions/cache` and the proxies (decisions 028, 030), and downloads in scripts (`curl | sh`, installers into the home directory) are not covered, since only their bytes could be copied. Docker images are out of reach while workers have no daemon.
   - Revisit with persistence B if redeploys keep losing learned entries, and with detection C if first-job latency matters more than accuracy.
+- **Update (2026-12-10), the toolchain list:** choices made with the owner while building it:
+  - **Go, Node and Python, stable versions only.** GitHub publishes one `versions-manifest.json` format for all three, so one lookup covers them. Other tools in the tool cache are logged, which shows what to add next. Copying any tool's files behind an opt-in "trust all" setting was the other option: no code per tool, but one compromised dependency in one job could tamper with every later job. Left for later, with its own decision.
+  - **The manifest is checked at bake time, not when learning.** Learning checks the tool and a strict version format without any network call; the bake needs the manifest anyway to find the download, and skips a version it does not list.
+  - **A JSON file on a named volume, at most 20 toolchains,** since each takes a few hundred MB on a 32 GB disk.
+  - **Open:** a toolchain already in the image leaves no change behind when a job uses it, so `last_seen` is the last install, not the last use. Dropping unused entries needs another signal, to settle with the bake.
 
 ## 037. Draw the benchmark page's charts as SVG from Go templates
 - **Date:** 2026-12-07

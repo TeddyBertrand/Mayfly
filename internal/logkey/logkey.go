@@ -59,6 +59,7 @@ const (
 	Network     = "network"
 	ExitCode    = "exit_code"
 	Changes     = "changes"
+	Toolchains  = "toolchains"
 )
 
 // Keys for the reaper.

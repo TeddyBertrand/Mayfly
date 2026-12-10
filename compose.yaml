@@ -61,6 +61,12 @@ services:
       MAYFLY_TRUSTED_PUBLIC_REPOS: ${MAYFLY_TRUSTED_PUBLIC_REPOS:-}
       # Marks this host in runner names, e.g. mayfly-azure-warm-a3f9c1, for bench -host-tag (decision 031).
       MAYFLY_HOST_TAG: ${MAYFLY_HOST_TAG:-}
+      # Toolchains seen in jobs, for the learned worker image (decision 036); set it empty in .env to turn learning off.
+      MAYFLY_LEARNED_FILE: ${MAYFLY_LEARNED_FILE-/var/lib/mayfly/learned.json}
+    # Replaces the common list, so the socket is repeated.
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - mayfly_data:/var/lib/mayfly
     ports:
       - "${MAYFLY_PUBLISH:-127.0.0.1:8080}:8080"
     healthcheck:
@@ -286,6 +292,7 @@ services:
         condition: service_healthy
 
 volumes:
+  mayfly_data:
   caddy_data:
   prometheus_data:
   grafana_data:
