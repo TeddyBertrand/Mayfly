@@ -237,8 +237,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `config_test.go` (87): Tests loading the receiver settings: defaults, overrides, secrets and invalid values.
 - `cost.go` (23): Reads the host's hourly price from the environment, for the cost panel (decision 034).
 - `cost_test.go` (27): Tests the host hourly price setting: unset, valid and rejected values.
-- `provisioner.go` (286): The provisioner's settings, their defaults and how they are read from the environment.
-- `provisioner_test.go` (140): Tests loading the provisioner settings: defaults, overrides and invalid values.
+- `provisioner.go` (301): The provisioner's settings, their defaults and how they are read from the environment.
+- `provisioner_test.go` (152): Tests loading the provisioner settings: defaults, overrides and invalid values.
 - `reaper.go` (97): The reaper's settings, their defaults and how they are read from the environment.
 - `reaper_test.go` (77): Tests loading the reaper settings, including the rule that max age exceeds the worker timeout.
 - `shared.go` (103): Defaults and loaders for settings shared by several processes, such as the GitHub App.
