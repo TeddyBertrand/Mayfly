@@ -17,6 +17,11 @@ const (
 	// markerSep splits a marker into tool, version and architecture; markerParts is how many there are.
 	markerSep   = "/"
 	markerParts = 3
+
+	// toolchainsPath is the file the worker image's job-completed hook writes, one tool/version/arch per line.
+	toolchainsPath = "/var/lib/mayfly/toolchains"
+	// maxToolchainsFileBytes bounds the file read from a worker; a larger one reports nothing.
+	maxToolchainsFileBytes = 64 << 10
 )
 
 // Tool cache folder names of the supported tools, and the architectures workers run on.
@@ -69,4 +74,24 @@ func parseMarker(path string) (Toolchain, bool) {
 		return Toolchain{}, false
 	}
 	return Toolchain{Tool: parts[0], Version: parts[1], Arch: parts[2]}, true
+}
+
+// parseToolchainReport returns the supported, distinct toolchains in the hook's file, in file order.
+// The job can rewrite the file, so each line is checked and anything odd is dropped.
+func parseToolchainReport(raw []byte) []Toolchain {
+	var out []Toolchain
+	seen := map[Toolchain]bool{}
+	for _, line := range strings.Split(string(raw), "\n") {
+		parts := strings.Split(strings.TrimSpace(line), markerSep)
+		if len(parts) != markerParts {
+			continue
+		}
+		t := Toolchain{Tool: parts[0], Version: parts[1], Arch: parts[2]}
+		if !t.supported() || seen[t] {
+			continue
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	return out
 }

@@ -12,12 +12,63 @@ import (
 
 const hookScript = "../../images/worker/job-completed.sh"
 
-// runHook runs the hook against actionsDir and out and returns its exit error.
+// runHook runs the hook against actionsDir and out and returns its exit error. Its toolchain report goes
+// to a throwaway file.
 func runHook(t *testing.T, actionsDir, out string) error {
 	t.Helper()
+	return runHookEnv(t, "MAYFLY_ACTIONS_DIR="+actionsDir, "MAYFLY_ACTIONS_OUT="+out, "MAYFLY_TOOLCHAINS_OUT="+filepath.Join(t.TempDir(), "toolchains"))
+}
+
+// runHookEnv runs the hook with exactly the given environment and returns its exit error.
+func runHookEnv(t *testing.T, env ...string) error {
+	t.Helper()
 	cmd := exec.Command("sh", hookScript)
-	cmd.Env = []string{"MAYFLY_ACTIONS_DIR=" + actionsDir, "MAYFLY_ACTIONS_OUT=" + out}
+	cmd.Env = env
 	return cmd.Run()
+}
+
+// TestHookListsToolchains checks that only tool cache directories on PATH are reported, cut to three parts.
+func TestHookListsToolchains(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "toolchains")
+	path := strings.Join([]string{
+		"/opt/hostedtoolcache/node/24.22.3/x64/bin",
+		"/usr/local/bin",
+		"/opt/hostedtoolcache/Python/3.12.1/x64",
+		"/opt/hostedtoolcache/Python/3.12.1/x64/bin",
+		"/opt/hostedtoolcache/go/1.27.4",
+		"/opt/hostedtoolcache",
+		"/other/opt/hostedtoolcache/go/1.20.0/x64/bin",
+		"/opt/hostedtoolcache/*/*/*",
+	}, ":")
+	err := runHookEnv(t, "PATH="+path, "RUNNER_TOOL_CACHE=/opt/hostedtoolcache", "MAYFLY_TOOLCHAINS_OUT="+out,
+		"MAYFLY_ACTIONS_DIR="+t.TempDir(), "MAYFLY_ACTIONS_OUT="+filepath.Join(t.TempDir(), "actions"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "node/24.22.3/x64\nPython/3.12.1/x64\nPython/3.12.1/x64\n*/*/*\n"
+	if string(raw) != want {
+		t.Errorf("hook wrote %q, want %q", raw, want)
+	}
+	if got := parseToolchainReport(raw); len(got) != 2 || got[0].Tool != "node" || got[1].Tool != "Python" {
+		t.Errorf("the Go parser must keep node and Python once and drop the glob line, got %v", got)
+	}
+}
+
+// TestHookWritesEmptyToolchainReport checks that a job without tool cache entries still leaves the file.
+func TestHookWritesEmptyToolchainReport(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "toolchains")
+	err := runHookEnv(t, "PATH=/usr/bin:/bin", "MAYFLY_TOOLCHAINS_OUT="+out,
+		"MAYFLY_ACTIONS_DIR="+t.TempDir(), "MAYFLY_ACTIONS_OUT="+filepath.Join(t.TempDir(), "actions"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(out); err != nil || len(raw) != 0 {
+		t.Errorf("want an empty file, got %q, %v", raw, err)
+	}
 }
 
 // TestHookListsActions checks that completed action folders become owner/repo@ref lines and others are ignored.
