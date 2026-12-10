@@ -18,7 +18,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
-- `compose.yaml` (321): Mayfly deploy unit (issue #80, decisions 014 and 015).
+- `compose.yaml` (323): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
 - `issues-draft.md` (677): Mayfly: issue drafts
 
@@ -238,8 +238,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `config_test.go` (87): Tests loading the receiver settings: defaults, overrides, secrets and invalid values.
 - `cost.go` (23): Reads the host's hourly price from the environment, for the cost panel (decision 034).
 - `cost_test.go` (27): Tests the host hourly price setting: unset, valid and rejected values.
-- `provisioner.go` (318): The provisioner's settings, their defaults and how they are read from the environment.
-- `provisioner_test.go` (164): Tests loading the provisioner settings: defaults, overrides and invalid values.
+- `provisioner.go` (325): The provisioner's settings, their defaults and how they are read from the environment.
+- `provisioner_test.go` (166): Tests loading the provisioner settings: defaults, overrides and invalid values.
 - `reaper.go` (97): The reaper's settings, their defaults and how they are read from the environment.
 - `reaper_test.go` (77): Tests loading the reaper settings, including the rule that max age exceeds the worker timeout.
 - `shared.go` (103): Defaults and loaders for settings shared by several processes, such as the GitHub App.
@@ -287,11 +287,12 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `learn_test.go` (192): Tests learning toolchains from the tool cache markers a job leaves behind.
 - `learner.go` (171): Records the toolchains, apt packages and actions finished jobs use, for a later worker image.
 - `live_test.go` (155): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
-- `rebaker.go` (188): Rebuilds each repository's learned worker image after its list changes (decisions 036, 042).
+- `queue_test.go` (257): Tests per-repository quiet periods, the one-at-a-time build queue and the repository cap.
+- `rebaker.go` (257): Rebuilds each repository's learned worker image after its list changes (decisions 036, 042).
 - `rebaker_test.go` (224): Tests the Rebaker's startup build, debounce, retry and removal of superseded images.
-- `repos_test.go` (270): Tests that learned lists are kept per repository and never leak from one repository to another.
+- `repos_test.go` (290): Tests that learned lists are kept per repository and never leak from one repository to another.
 - `resolver.go` (65): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
-- `store.go` (433): Keeps each repository's learned toolchains, apt packages and actions in memory and in one JSON file.
+- `store.go` (501): Keeps each repository's learned toolchains, apt packages and actions in memory and in one JSON file.
 - `toolchain.go` (97): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
 - `usage_test.go` (117): Tests recording which learned toolchains a job used, from the report its hook wrote.
 

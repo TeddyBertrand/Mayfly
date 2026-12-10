@@ -68,9 +68,9 @@ func startRebaker(ctx context.Context, store *learn.Store, backend *docker.Backe
 		return done
 	}
 	builder := learn.NewBuilder(store, learn.NewResolver(), backend, pcfg.WorkerImage, logger)
-	rebaker := learn.NewRebaker(store, builder, backend, pcfg.LearnedQuiet, pcfg.LearnedEvictAfter, logger)
-	logger.Info("learned image rebuilds after learning goes quiet", logkey.Wait, pcfg.LearnedQuiet.String(),
-		logkey.MaxAge, pcfg.LearnedEvictAfter.String())
+	rebaker := learn.NewRebaker(store, builder, backend, pcfg.LearnedQuiet, pcfg.LearnedEvictAfter, pcfg.LearnedMaxRepos, logger)
+	logger.Info("each repository's learned image rebuilds after its learning goes quiet", logkey.Wait, pcfg.LearnedQuiet.String(),
+		logkey.MaxAge, pcfg.LearnedEvictAfter.String(), logkey.Total, pcfg.LearnedMaxRepos)
 	go func() {
 		rebaker.Run(ctx)
 		close(done)

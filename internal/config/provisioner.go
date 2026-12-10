@@ -35,6 +35,8 @@ const (
 	DefaultLearnedQuiet = 5 * time.Minute
 	// DefaultLearnedEvictAfter is how long a learned toolchain or action may go unused before it is dropped (decision 036).
 	DefaultLearnedEvictAfter = 72 * time.Hour
+	// DefaultLearnedMaxRepos is how many repositories keep a learned image before the least recently used is dropped (decision 042).
+	DefaultLearnedMaxRepos = 10
 	// repoSeparator splits MAYFLY_POOL_REPOS; ownerSeparator splits "owner/name".
 	repoSeparator  = ","
 	ownerSeparator = "/"
@@ -97,6 +99,8 @@ type ProvisionerConfig struct {
 	LearnedQuiet time.Duration
 	// LearnedEvictAfter is how long a learned toolchain or action may go unused before the next build drops it; zero keeps them.
 	LearnedEvictAfter time.Duration
+	// LearnedMaxRepos is how many repositories keep a learned image; beyond it the least recently used is dropped.
+	LearnedMaxRepos int
 }
 
 // LoadProvisioner reads the provisioner settings through getenv and readFile, applying defaults
@@ -182,6 +186,9 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 		return ProvisionerConfig{}, err
 	}
 	if cfg.LearnedEvictAfter, err = loadLearnedEvictAfter(getenv); err != nil {
+		return ProvisionerConfig{}, err
+	}
+	if cfg.LearnedMaxRepos, err = parsePositiveInt(getenv, "MAYFLY_LEARNED_MAX_REPOS", DefaultLearnedMaxRepos); err != nil {
 		return ProvisionerConfig{}, err
 	}
 	return cfg, nil

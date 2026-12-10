@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -193,15 +194,23 @@ func TestBuilderBuildsEachRepositoryApart(t *testing.T) {
 }
 
 // repoBaker tags each repository's image after the repository, so a test can tell the images apart.
-type repoBaker struct{}
+type repoBaker struct {
+	store  *Store
+	builds map[string]int
+}
 
-// Build returns a tag that names repo.
-func (repoBaker) Build(_ context.Context, repo string) (string, error) {
+// Build counts the call and returns a tag that names repo, or none when the store has forgotten it.
+func (b *repoBaker) Build(_ context.Context, repo string) (string, error) {
+	b.builds[repo]++
+	if !slices.Contains(b.store.Repos(), repo) {
+		return "", nil
+	}
 	return learnedRepository + ":" + strings.ReplaceAll(repo, "/", "-"), nil
 }
 
-// TestRebakerBakesEachRepository checks every repository's workers get their own image, and that a repository
-// the store forgets goes back to the base image and loses its image.
+// TestRebakerBakesEachRepository checks every repository's workers get their own image after its own quiet
+// period, that only a repository that changed is built again, and that one the store forgets goes back to
+// the base image and loses its image. A fake clock keeps the timing exact.
 func TestRebakerBakesEachRepository(t *testing.T) {
 	_, s, _ := newTestLearner(t)
 	if _, err := s.AddPackages(testRepo, []string{"jq"}, testNow); err != nil {
@@ -211,30 +220,41 @@ func TestRebakerBakesEachRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	demoTag, otherTag := learnedRepository+":octo-demo", learnedRepository+":octo-other"
-	m := &fakeManager{local: []string{demoTag, otherTag, learnedRepository + ":stale"}}
-	r := NewRebaker(s, repoBaker{}, m, testQuiet, 0, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	stale := learnedRepository + ":stale"
+	m := &fakeManager{local: []string{demoTag, otherTag, stale}}
+	baker := &repoBaker{store: s, builds: map[string]int{}}
+	r := NewRebaker(s, baker, m, testQuiet, 0, 0, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	now := testNow
+	r.now = func() time.Time { return now }
+	ctx := context.Background()
 
-	if !r.bake(context.Background()) {
-		t.Fatal("bake failed")
-	}
+	r.schedule(testRepo, otherRepo)
+	now = now.Add(2 * testQuiet)
+	r.bakeDue(ctx)
 	if got := m.current; got[testRepo] != demoTag || got[otherRepo] != otherTag {
 		t.Errorf("images = %v, want each repository on its own", got)
 	}
-	if _, removed := m.state(); !reflect.DeepEqual(removed, []string{learnedRepository + ":stale"}) {
+	if _, removed := m.state(); !reflect.DeepEqual(removed, []string{stale}) {
 		t.Errorf("removed %v, want only the image no repository uses", removed)
 	}
 
-	if gone, err := s.Evict(testNow.Add(time.Hour)); err != nil || len(gone) != 1 {
-		t.Fatalf("Evict = %v, %v; want the other repository's action", gone, err)
+	now = now.Add(3 * time.Hour)
+	r.evictAfter = time.Hour
+	r.evict()
+	r.bakeDue(ctx)
+	if baker.builds[testRepo] != 1 || baker.builds[otherRepo] != 1 {
+		t.Errorf("builds = %v: the eviction's quiet period has not passed, nothing may be built yet", baker.builds)
 	}
 	m.removed = nil
-	if !r.bake(context.Background()) {
-		t.Fatal("second bake failed")
+	now = now.Add(2 * testQuiet)
+	r.bakeDue(ctx)
+	if baker.builds[testRepo] != 1 || baker.builds[otherRepo] != 2 {
+		t.Errorf("builds = %v, want only the repository that lost an entry built again", baker.builds)
 	}
 	if got := m.current; got[otherRepo] != "" || got[testRepo] != demoTag {
-		t.Errorf("images = %v, want the forgotten repository back on the base image and the other untouched", got)
+		t.Errorf("images = %v, want the emptied repository back on the base image and the other untouched", got)
 	}
-	if _, removed := m.state(); !reflect.DeepEqual(removed, []string{otherTag, learnedRepository + ":stale"}) {
+	if _, removed := m.state(); !reflect.DeepEqual(removed, []string{otherTag, stale}) {
 		t.Errorf("removed %v, want the forgotten repository's image gone", removed)
 	}
 }

@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	// retryDelay is how long to wait before building again after a failed build or lookup.
+	// retryDelay is how long to wait before building a repository again after a failed build or lookup.
 	retryDelay = 10 * time.Minute
 	// cleanupInterval is how often superseded images that a container still used are tried again.
 	cleanupInterval = time.Hour
@@ -37,9 +37,9 @@ type ImageManager interface {
 	RemoveImage(ctx context.Context, tag string) error
 }
 
-// Rebaker keeps every repository's learned image up to date: it builds them at startup, then again once no
-// new toolchain was learned for the quiet period. One build runs at a time, since the loop is its only caller.
-// It also drops learned entries that jobs stopped using, and rebuilds without them.
+// Rebaker keeps every repository's learned image up to date. Each repository waits its own quiet period after
+// something new was learned for it, then joins a queue that builds one image at a time, since the loop is the
+// only caller. It also drops learned entries that jobs stopped using, and the repositories beyond the cap.
 type Rebaker struct {
 	store      *Store
 	baker      Baker
@@ -47,71 +47,111 @@ type Rebaker struct {
 	quiet      time.Duration
 	evictAfter time.Duration
 	evictEvery time.Duration
+	maxRepos   int
 	retry      time.Duration
 	logger     *slog.Logger
 	now        func() time.Time
 
 	// current maps a repository to the learned image its workers use.
 	current map[string]string
-	baked   bool
+	// due maps a repository to the time its image is next built.
+	due   map[string]time.Time
+	baked bool
 }
 
-// NewRebaker returns a Rebaker that waits quiet after the last newly learned toolchain before building,
-// and drops entries unused for evictAfter; zero never drops any.
-func NewRebaker(store *Store, baker Baker, images ImageManager, quiet, evictAfter time.Duration, logger *slog.Logger) *Rebaker {
-	return &Rebaker{store: store, baker: baker, images: images, quiet: quiet, evictAfter: evictAfter,
-		evictEvery: evictInterval, retry: retryDelay, logger: logger, now: time.Now, current: map[string]string{}}
+// NewRebaker returns a Rebaker that builds a repository's image quiet after it last learned something new,
+// drops entries unused for evictAfter (zero never drops any), and keeps at most maxRepos repositories (below 1
+// keeps all).
+func NewRebaker(store *Store, baker Baker, images ImageManager, quiet, evictAfter time.Duration, maxRepos int, logger *slog.Logger) *Rebaker {
+	return &Rebaker{store: store, baker: baker, images: images, quiet: quiet, evictAfter: evictAfter, maxRepos: maxRepos,
+		evictEvery: evictInterval, retry: retryDelay, logger: logger, now: time.Now,
+		current: map[string]string{}, due: map[string]time.Time{}}
 }
 
-// Run builds at once, then after every quiet period that follows a newly learned toolchain or an eviction,
-// until ctx ends. A failed build is logged and tried again after retryDelay; it never stops the loop or a job.
+// Run builds every repository's image at once, then each repository again after its quiet period whenever it
+// learned something new or lost entries, until ctx ends. A failed build is logged and tried again after
+// retryDelay; it never stops the loop or a job.
 func (r *Rebaker) Run(ctx context.Context) {
-	timer := time.NewTimer(0)
-	defer timer.Stop()
 	cleanup := time.NewTicker(cleanupInterval)
 	defer cleanup.Stop()
-	// Entries stale at startup go before the first build, which is already due.
+	// Stale entries and surplus repositories go before the first builds, which are already due.
 	r.evict()
+	r.trim()
+	r.store.TakeDirty()
+	for _, repo := range r.store.Repos() {
+		r.due[repo] = r.now()
+	}
 	var evictTick <-chan time.Time
 	if r.evictAfter > 0 {
 		ticker := time.NewTicker(r.evictEvery)
 		defer ticker.Stop()
 		evictTick = ticker.C
 	}
+	r.bakeDue(ctx)
 	for {
+		timer, fire := r.nextTimer()
 		select {
 		case <-ctx.Done():
+			stop(timer)
 			return
 		case <-r.store.Updated():
-			timer.Reset(r.quiet)
+			r.schedule(r.store.TakeDirty()...)
+			r.trim()
 		case <-evictTick:
-			if r.evict() {
-				timer.Reset(r.quiet)
-			}
-		case <-timer.C:
-			if !r.bake(ctx) && ctx.Err() == nil {
-				timer.Reset(r.retry)
-			}
+			r.evict()
+		case <-fire:
+			r.bakeDue(ctx)
 		case <-cleanup.C:
 			if r.baked {
 				r.removeSuperseded(ctx)
 			}
 		}
+		stop(timer)
 	}
 }
 
-// evict drops the learned entries unused for evictAfter and reports whether any went, so the caller can
-// rebuild without them.
-func (r *Rebaker) evict() bool {
+// nextTimer returns a timer that fires when the earliest due repository is ready, and its channel; both are
+// nil when nothing is due.
+func (r *Rebaker) nextTimer() (*time.Timer, <-chan time.Time) {
+	var next time.Time
+	for _, at := range r.due {
+		if next.IsZero() || at.Before(next) {
+			next = at
+		}
+	}
+	if next.IsZero() {
+		return nil, nil
+	}
+	t := time.NewTimer(max(0, next.Sub(r.now())))
+	return t, t.C
+}
+
+// stop stops t unless it is nil.
+func stop(t *time.Timer) {
+	if t != nil {
+		t.Stop()
+	}
+}
+
+// schedule makes each repo's image due one quiet period from now, which moves back one that was already waiting.
+func (r *Rebaker) schedule(repos ...string) {
+	for _, repo := range repos {
+		r.due[repo] = r.now().Add(r.quiet)
+	}
+}
+
+// evict drops the learned entries unused for evictAfter, and schedules the repositories that lost some so their
+// image is rebuilt without them.
+func (r *Rebaker) evict() {
 	if r.evictAfter <= 0 {
-		return false
+		return
 	}
 	gone, err := r.store.Evict(r.now().Add(-r.evictAfter))
 	if err != nil {
 		r.logger.Warn("learned list not saved, kept in memory", logkey.Err, err)
 	}
 	if len(gone) == 0 {
-		return false
+		return
 	}
 	shown := make([]string, 0, maxLoggedEvicted)
 	for _, e := range gone[:min(len(gone), maxLoggedEvicted)] {
@@ -119,44 +159,73 @@ func (r *Rebaker) evict() bool {
 	}
 	r.logger.Info("unused learned entries evicted", logkey.Evicted, shown,
 		logkey.Total, len(gone), logkey.MaxAge, r.evictAfter.String())
-	return true
+	for _, e := range gone {
+		r.schedule(e.Repo)
+	}
 }
 
-// bake builds the image of every repository that learned something, points that repository's new workers at
-// it, sends repositories the store forgot back to the base image, and removes the images nobody uses.
-// It reports whether every build worked; a repository whose build failed keeps its previous image.
-func (r *Rebaker) bake(ctx context.Context) bool {
-	repos := r.store.Repos()
-	ok := true
-	for _, repo := range repos {
-		tag, err := r.baker.Build(ctx, repo)
-		if err != nil {
-			if ctx.Err() != nil {
-				return false
-			}
-			r.logger.Warn("learned image not built, will retry", logkey.Repo, repo, logkey.Err, err, logkey.Wait, r.retry.String())
-			ok = false
-			continue
-		}
-		r.images.SetImage(repo, tag)
-		if tag == "" {
-			delete(r.current, repo)
-			continue
-		}
-		if r.current[repo] != tag {
-			r.logger.Info("new workers of the repository use the learned image", logkey.Repo, repo, logkey.Image, tag)
-		}
-		r.current[repo] = tag
+// trim forgets the repositories with the oldest activity beyond maxRepos, and schedules each so its image
+// is removed.
+func (r *Rebaker) trim() {
+	dropped, err := r.store.TrimRepos(r.maxRepos)
+	if err != nil {
+		r.logger.Warn("learned list not saved, kept in memory", logkey.Err, err)
 	}
-	for repo := range r.current {
-		if !slices.Contains(repos, repo) {
-			r.images.SetImage(repo, "")
-			delete(r.current, repo)
+	if len(dropped) == 0 {
+		return
+	}
+	r.logger.Info("repositories beyond the limit forgotten, their learned images will be removed",
+		logkey.Repos, dropped, logkey.Total, r.maxRepos)
+	r.schedule(dropped...)
+}
+
+// bakeDue builds the image of every repository whose time has come, one after another and in name order,
+// then removes the images no repository uses. A failed build is scheduled again after retryDelay.
+func (r *Rebaker) bakeDue(ctx context.Context) {
+	now := r.now()
+	var ready []string
+	for repo, at := range r.due {
+		if !at.After(now) {
+			ready = append(ready, repo)
+		}
+	}
+	slices.Sort(ready)
+	for _, repo := range ready {
+		if ctx.Err() != nil {
+			return
+		}
+		delete(r.due, repo)
+		if !r.bake(ctx, repo) && ctx.Err() == nil {
+			r.due[repo] = r.now().Add(r.retry)
 		}
 	}
 	r.baked = true
 	r.removeSuperseded(ctx)
-	return ok
+}
+
+// bake builds repo's image and points its new workers at it, or back at the base image when nothing is left
+// to install. It reports whether the build worked; on failure the previous image stays in use.
+func (r *Rebaker) bake(ctx context.Context, repo string) bool {
+	tag, err := r.baker.Build(ctx, repo)
+	if err != nil {
+		if ctx.Err() == nil {
+			r.logger.Warn("learned image not built, will retry", logkey.Repo, repo, logkey.Err, err, logkey.Wait, r.retry.String())
+		}
+		return false
+	}
+	r.images.SetImage(repo, tag)
+	if tag == "" {
+		if _, had := r.current[repo]; had {
+			r.logger.Info("workers of the repository are back on the configured image", logkey.Repo, repo)
+		}
+		delete(r.current, repo)
+		return true
+	}
+	if r.current[repo] != tag {
+		r.logger.Info("new workers of the repository use the learned image", logkey.Repo, repo, logkey.Image, tag)
+	}
+	r.current[repo] = tag
+	return true
 }
 
 // removeSuperseded removes every learned image that no repository's workers use. An image a container still

@@ -67,6 +67,8 @@ services:
       MAYFLY_LEARNED_QUIET: ${MAYFLY_LEARNED_QUIET:-}
       # How long a learned toolchain or action may go unused before it is dropped from the image; 0 keeps them.
       MAYFLY_LEARNED_EVICT_AFTER: ${MAYFLY_LEARNED_EVICT_AFTER:-}
+      # How many repositories keep their own learned image; the least recently used one is dropped beyond it.
+      MAYFLY_LEARNED_MAX_REPOS: ${MAYFLY_LEARNED_MAX_REPOS:-}
     # Replaces the common list, so the socket is repeated.
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

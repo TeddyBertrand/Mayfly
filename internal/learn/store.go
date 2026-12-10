@@ -88,13 +88,15 @@ type Store struct {
 
 	mu    sync.Mutex
 	repos map[string]*repoLists
+	// dirty holds the repositories that learned something new since TakeDirty last ran.
+	dirty map[string]struct{}
 }
 
 // Open reads the learned lists at path; a missing file is an empty store. On any other error it returns
 // the error with an empty, usable Store, since everything in it can be learned again. A file in the
 // one-list format of decision 036 is such an error: it is ignored and the next save replaces it.
 func Open(path string) (*Store, error) {
-	s := &Store{path: path, updated: make(chan struct{}, 1), repos: map[string]*repoLists{}}
+	s := &Store{path: path, updated: make(chan struct{}, 1), repos: map[string]*repoLists{}, dirty: map[string]struct{}{}}
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return s, nil
@@ -206,9 +208,75 @@ func (s *Store) UseReported(repo string) bool {
 }
 
 // Updated returns a channel that receives when an Add method learned something a list did not have.
-// Signals that arrive while one is pending are merged into it.
+// Signals that arrive while one is pending are merged into it; TakeDirty says which repositories.
 func (s *Store) Updated() <-chan struct{} {
 	return s.updated
+}
+
+// TakeDirty returns the repositories that learned something new since the last call, sorted, and forgets them.
+func (s *Store) TakeDirty() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := slices.Sorted(maps.Keys(s.dirty))
+	clear(s.dirty)
+	return out
+}
+
+// TrimRepos forgets the repositories with the oldest activity until at most max remain, saves, and returns
+// the ones it dropped. A repository's activity is the latest time any of its entries was seen, so one that
+// still has jobs using it stays. A max below 1 drops nothing.
+func (s *Store) TrimRepos(max int) ([]string, error) {
+	if max < 1 {
+		return nil, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var dropped []string
+	for len(s.repos) > max {
+		oldest, oldestAt := "", time.Time{}
+		for _, key := range slices.Sorted(maps.Keys(s.repos)) {
+			if at := s.repos[key].activity(); oldest == "" || at.Before(oldestAt) {
+				oldest, oldestAt = key, at
+			}
+		}
+		delete(s.repos, oldest)
+		delete(s.dirty, oldest)
+		dropped = append(dropped, oldest)
+	}
+	if len(dropped) == 0 {
+		return nil, nil
+	}
+	return dropped, s.save()
+}
+
+// activity returns the latest time any of r's entries was seen, or the zero time for an empty repository.
+func (r *repoLists) activity() time.Time {
+	var latest time.Time
+	for _, e := range r.Toolchains {
+		latest = laterOf(latest, e.LastSeen)
+	}
+	for _, p := range r.Packages {
+		latest = laterOf(latest, p.LastSeen)
+	}
+	for _, a := range r.Actions {
+		latest = laterOf(latest, a.LastSeen)
+	}
+	return latest
+}
+
+// laterOf returns the later of two times.
+func laterOf(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
+
+// markDirty records that the repository under key learned something new and wakes whoever waits on Updated.
+// The caller holds the lock.
+func (s *Store) markDirty(key string) {
+	s.dirty[key] = struct{}{}
+	s.signal()
 }
 
 // Add records that a job of repo installed ts at now, saves the lists, and returns the toolchains that are new
@@ -231,7 +299,7 @@ func (s *Store) Add(repo string, ts []Toolchain, now time.Time) ([]Toolchain, er
 		}
 	}
 	if len(added) > 0 {
-		s.signal()
+		s.markDirty(key)
 	}
 	return added, s.save()
 }
@@ -256,7 +324,7 @@ func (s *Store) AddPackages(repo string, names []string, now time.Time) ([]strin
 		}
 	}
 	if len(added) > 0 {
-		s.signal()
+		s.markDirty(key)
 	}
 	return added, s.save()
 }
@@ -281,7 +349,7 @@ func (s *Store) AddActions(repo string, as []Action, now time.Time) ([]Action, e
 		}
 	}
 	if len(added) > 0 {
-		s.signal()
+		s.markDirty(key)
 	}
 	return added, s.save()
 }

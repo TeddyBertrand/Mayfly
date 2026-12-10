@@ -112,7 +112,7 @@ func runRebaker(t *testing.T, r *Rebaker) {
 
 // newEvictingRebaker returns a Rebaker on store that evicts after evictAfter and checks often.
 func newEvictingRebaker(store *Store, m *fakeManager, evictAfter time.Duration) *Rebaker {
-	r := NewRebaker(store, listBaker{store}, m, testQuiet, evictAfter, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	r := NewRebaker(store, listBaker{store}, m, testQuiet, evictAfter, 0, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	r.evictEvery = testEvictEvery
 	return r
 }
