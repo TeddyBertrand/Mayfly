@@ -110,6 +110,12 @@ variable "package_proxy_enabled" {
   default     = false
 }
 
+variable "pypi_proxy_enabled" {
+  description = "Run the PyPI proxy and point pip and uv in workers at it (decision 044); needs the mayfly_version that ships decision 044."
+  type        = bool
+  default     = false
+}
+
 variable "host_hourly_price" {
   description = "What the VM costs per hour in US dollars (MAYFLY_HOST_HOURLY_PRICE, decision 034), for the dashboard's cost per job; 0 leaves it blank. The default is Standard_B2als_v2 on Linux, pay as you go, about 0.039-0.043 in nearby European regions on 2026-11-29. Needs mayfly_version 1.0.0 or later."
   type        = number

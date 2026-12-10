@@ -18,7 +18,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
-- `compose.yaml` (323): Mayfly deploy unit (issue #80, decisions 014 and 015).
+- `compose.yaml` (347): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
 - `issues-draft.md` (668): Mayfly: issue drafts
 
@@ -121,11 +121,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## docs/
 
 - `architecture.md` (401): Architecture, file by file
-- `benchmarks.md` (517): Benchmarks
+- `benchmarks.md` (533): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (640): Design decisions
-- `design-overview.md` (81): Design overview
+- `design-decisions.md` (661): Design decisions
+- `design-overview.md` (82): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
 - `local-dev.md` (217): Local development
@@ -173,11 +173,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `.terraform.lock.hcl` (22): This file is maintained automatically by "terraform init".
 - `backend.tf` (7): Partial config: the account and container come from backend.hcl, written by infra/bootstrap/bootstrap.sh.
 - `cloud-init.yaml` (123): cloud-config Host bootstrap: Docker, the worker egress rules (decision 016) and the Compose deploy with secrets from...
-- `main.tf` (172): The Azure host: network, firewall, public IP, VM and its access to the key vault.
+- `main.tf` (173): The Azure host: network, firewall, public IP, VM and its access to the key vault.
 - `outputs.tf` (21): Values printed after apply: the host's address, DNS name, webhook URL and SSH command.
 - `providers.tf` (13): Provider settings for Azure (azurerm).
-- `terraform.tfvars.example` (28): Copy to terraform.tfvars (gitignored).
-- `variables.tf` (215): Input variables of the host: region, size, access, names and the Mayfly settings it runs with.
+- `terraform.tfvars.example` (31): Copy to terraform.tfvars (gitignored).
+- `variables.tf` (221): Input variables of the host: region, size, access, names and the Mayfly settings it runs with.
 - `versions.tf` (12): Required Terraform and provider versions.
 
 ## internal/bench/
@@ -238,8 +238,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `config_test.go` (87): Tests loading the receiver settings: defaults, overrides, secrets and invalid values.
 - `cost.go` (23): Reads the host's hourly price from the environment, for the cost panel (decision 034).
 - `cost_test.go` (27): Tests the host hourly price setting: unset, valid and rejected values.
-- `provisioner.go` (343): The provisioner's settings, their defaults and how they are read from the environment.
-- `provisioner_test.go` (188): Tests loading the provisioner settings: defaults, overrides and invalid values.
+- `provisioner.go` (348): The provisioner's settings, their defaults and how they are read from the environment.
+- `provisioner_test.go` (189): Tests loading the provisioner settings: defaults, overrides and invalid values.
 - `reaper.go` (97): The reaper's settings, their defaults and how they are read from the environment.
 - `reaper_test.go` (77): Tests loading the reaper settings, including the rule that max age exceeds the worker timeout.
 - `shared.go` (103): Defaults and loaders for settings shared by several processes, such as the GitHub App.
@@ -377,8 +377,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/worker/docker/
 
-- `backend.go` (280): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
-- `backend_test.go` (419): Tests the Docker backend's call order, container spec, resource limits and network setup.
+- `backend.go` (291): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
+- `backend_test.go` (420): Tests the Docker backend's call order, container spec, resource limits and network setup.
 - `build.go` (108): Builds an image from a generated Dockerfile through the Engine API (decision 036).
 - `build_test.go` (112): Tests building an image from a generated Dockerfile, against a fake daemon and a real one.
 - `control.go` (226): Inspects, starts, stops and removes whole containers, for tools that restart Mayfly itself.

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strconv"
 	"sync"
 	"time"
@@ -29,6 +30,11 @@ const (
 	// envGoProxy and envNPMRegistry point Go and npm at the package proxies (decision 030).
 	envGoProxy     = "GOPROXY"
 	envNPMRegistry = "npm_config_registry"
+	// envPipIndex, envPipTrustedHost and envUVIndex point pip and uv at the PyPI proxy (decision 044); pip ignores
+	// a plain-HTTP index unless its host is trusted.
+	envPipIndex       = "PIP_INDEX_URL"
+	envPipTrustedHost = "PIP_TRUSTED_HOST"
+	envUVIndex        = "UV_DEFAULT_INDEX"
 )
 
 const (
@@ -85,6 +91,8 @@ type Options struct {
 	// GoProxyURL and NPMRegistryURL are the package proxies workers use; empty keeps the public ones.
 	GoProxyURL     string
 	NPMRegistryURL string
+	// PyPIIndexURL is the PyPI proxy pip and uv use (decision 044); empty keeps the public index.
+	PyPIIndexURL string
 	// Timeout is how long a worker may run before it is killed.
 	Timeout time.Duration
 	// Owner is the instance ID of this process, set on every container so the reaper can spot orphans.
@@ -108,9 +116,12 @@ func New(opts Options, logger *slog.Logger) *Backend {
 	}
 }
 
-// proxyEnv returns the variables that point Go and npm at the configured package proxies.
+// proxyEnv returns the variables that point Go, npm, pip and uv at the configured package proxies.
 func proxyEnv(opts Options) []string {
 	var env []string
+	if u, err := url.Parse(opts.PyPIIndexURL); err == nil && u.Host != "" {
+		env = append(env, envPipIndex+"="+opts.PyPIIndexURL, envPipTrustedHost+"="+u.Hostname(), envUVIndex+"="+opts.PyPIIndexURL)
+	}
 	if opts.GoProxyURL != "" {
 		env = append(env, envGoProxy+"="+opts.GoProxyURL)
 	}

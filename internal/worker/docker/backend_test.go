@@ -340,8 +340,9 @@ func TestContainerSpec(t *testing.T) {
 		t.Errorf("env = %v, want %v", got, wantEnv)
 	}
 
-	b.proxyEnv = proxyEnv(Options{GoProxyURL: "http://goproxy:3000/", NPMRegistryURL: "http://npm-proxy:4873/"})
-	wantEnv = append(wantEnv, "GOPROXY=http://goproxy:3000/", "npm_config_registry=http://npm-proxy:4873/")
+	b.proxyEnv = proxyEnv(Options{GoProxyURL: "http://goproxy:3000/", NPMRegistryURL: "http://npm-proxy:4873/", PyPIIndexURL: "http://pypi-proxy:5000/index/"})
+	wantEnv = append(wantEnv, "PIP_INDEX_URL=http://pypi-proxy:5000/index/", "PIP_TRUSTED_HOST=pypi-proxy", "UV_DEFAULT_INDEX=http://pypi-proxy:5000/index/",
+		"GOPROXY=http://goproxy:3000/", "npm_config_registry=http://npm-proxy:4873/")
 	if got := b.containerSpec(testSpec).Env; !reflect.DeepEqual(got, wantEnv) {
 		t.Errorf("env = %v, want %v", got, wantEnv)
 	}
