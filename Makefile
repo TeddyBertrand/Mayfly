@@ -1,4 +1,4 @@
-.PHONY: build test fmt-check lint dev compose-dev compose-down reaper smoke long workers runners check-clean crash classic-up classic-down
+.PHONY: build test fmt-check lint dev compose-dev compose-down reaper smoke long workers runners check-clean crash classic-up classic-down codemap codemap-check hooks
 
 # Same defaults as scripts/dev.sh; set the variables in the environment to override them.
 MAYFLY_APP_ID ?= 5714458
@@ -68,3 +68,19 @@ classic-down:
 # crash kills the mayfly started by make dev with SIGKILL, so it cannot clean up: its workers become orphans.
 crash:
 	pkill -9 -f 'mayfly-dev\.[A-Za-z0-9]+/mayfly$$'
+
+# codemap is a separate tool (github.com/TeddyBertrand/codemap), pinned here; bump the version to upgrade it.
+CODEMAP_VERSION ?= v0.1.0
+CODEMAP ?= go run github.com/TeddyBertrand/codemap/cmd/codemap@$(CODEMAP_VERSION)
+
+# codemap writes CODEMAP.md from the staged files, so git add first; the pre-commit hook does both.
+codemap:
+	$(CODEMAP) -cmd "make codemap"
+
+# codemap-check fails, and changes nothing, when the committed CODEMAP.md is stale. CI runs it.
+codemap-check:
+	$(CODEMAP) -check -cmd "make codemap"
+
+# hooks makes git run the scripts in .githooks, once per clone.
+hooks:
+	git config core.hooksPath .githooks
