@@ -57,6 +57,8 @@ Commit only when the owner asks.
 - Create the branch from its issue with `gh issue develop <number> --base dev --name <branch> --checkout`, so the issue lists the branch under "Development" from the start (see section 7). This creates the branch on GitHub right away.
 - The branch prefix follows the same types as commits. If none fits, ask the owner.
 - When the work is done, open a PR from the branch into `dev`. Merging `dev` into `main` is the owner's call.
+- **Squash-merge every PR into `dev`**, once the owner says to merge it: `gh pr merge <N> --squash --subject "type(scope): small description (#<N>)" --body ""`. The empty body keeps the one-line rule of section 4, since GitHub otherwise pastes every commit message there. Keep a PR to one topic, because its title becomes the only message on `dev`. Merge `dev` into `main` with a merge commit, never a squash, or the two histories diverge.
+- A squashed branch is finished: start the next piece from a new branch off `dev`, even for the same issue.
 - When an issue is finished, mark it in `issues-draft.md` on the same branch: prefix its heading with `**done**`, append the GitHub issue number (e.g. `### **done** [ci] Add linting and formatting (#2)`), and tick its acceptance boxes (`- [x]`) that are met.
 - Creating or pushing branches and opening PRs are outward-facing: propose the branch name first and wait for the owner's go-ahead.
 
