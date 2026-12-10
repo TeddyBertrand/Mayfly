@@ -11,7 +11,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `.env.example` (31): Copy to .env (gitignored) and fill in.
 - `.gitignore` (15)
 - `.golangci.yml` (24)
-- `CLAUDE.md` (86): Mayfly: working rules
+- `CLAUDE.md` (87): Mayfly: working rules
 - `Dockerfile` (24): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
 - `LICENSE` (21)
 - `Makefile` (89): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
