@@ -18,7 +18,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
-- `compose.yaml` (323): Mayfly deploy unit (issue #80, decisions 014 and 015).
+- `compose.yaml` (347): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
 - `issues-draft.md` (668): Mayfly: issue drafts
 
@@ -173,11 +173,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `.terraform.lock.hcl` (22): This file is maintained automatically by "terraform init".
 - `backend.tf` (7): Partial config: the account and container come from backend.hcl, written by infra/bootstrap/bootstrap.sh.
 - `cloud-init.yaml` (123): cloud-config Host bootstrap: Docker, the worker egress rules (decision 016) and the Compose deploy with secrets from...
-- `main.tf` (172): The Azure host: network, firewall, public IP, VM and its access to the key vault.
+- `main.tf` (173): The Azure host: network, firewall, public IP, VM and its access to the key vault.
 - `outputs.tf` (21): Values printed after apply: the host's address, DNS name, webhook URL and SSH command.
 - `providers.tf` (13): Provider settings for Azure (azurerm).
-- `terraform.tfvars.example` (28): Copy to terraform.tfvars (gitignored).
-- `variables.tf` (215): Input variables of the host: region, size, access, names and the Mayfly settings it runs with.
+- `terraform.tfvars.example` (31): Copy to terraform.tfvars (gitignored).
+- `variables.tf` (221): Input variables of the host: region, size, access, names and the Mayfly settings it runs with.
 - `versions.tf` (12): Required Terraform and provider versions.
 
 ## internal/bench/

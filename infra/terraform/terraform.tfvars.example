@@ -13,7 +13,10 @@ app_id           = "123456"
 # Go and npm package proxies for workers (off by default, decision 030).
 # package_proxy_enabled = true
 
-# Worker scratch directories in memory (off by default, decision 029); keep it well under the VM's RAM.
+# PyPI proxy for pip and uv in workers (off by default, decision 044).
+# pypi_proxy_enabled = true
+
+# Worker scratch directories in memory (on by default at 1500m, decision 043); "0" keeps them on disk.
 # worker_tmpfs_size = "1500m"
 
 # Tag in this host's runner names, checked by bench -host-tag (decision 031); "azure" by default, "" to turn off.

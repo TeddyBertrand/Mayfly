@@ -55,6 +55,8 @@ services:
       # Set to http://goproxy:3000/ and http://npm-proxy:4873/ with the proxy profile on; empty keeps the public ones.
       MAYFLY_GO_PROXY_URL: ${MAYFLY_GO_PROXY_URL:-}
       MAYFLY_NPM_REGISTRY_URL: ${MAYFLY_NPM_REGISTRY_URL:-}
+      # Set to http://pypi-proxy:5000/index/ with the pypi profile on (decision 044); empty keeps the public index.
+      MAYFLY_PYPI_INDEX_URL: ${MAYFLY_PYPI_INDEX_URL:-}
       # What the host costs per hour in US dollars, for the dashboard's cost per job (decision 034); empty leaves it blank.
       MAYFLY_HOST_HOURLY_PRICE: ${MAYFLY_HOST_HOURLY_PRICE:-}
       # Public repositories served while they require approval for every outside contributor's workflow (decision 035).
@@ -182,6 +184,27 @@ services:
     # 256m got it OOM-killed fetching large tarballs such as vite (#176).
     mem_limit: 512m
 
+  # PyPI proxy for workers (decision 044), reached as http://pypi-proxy:5000/index/; its own profile, off by default.
+  pypi-proxy:
+    profiles: [pypi]
+    image: epicwink/proxpi:1.3.1
+    restart: unless-stopped
+    environment:
+      PROXPI_CACHE_DIR: /var/cache/proxpi
+      # Oldest files are evicted past this size (2 GiB), so the cache cannot fill the host's disk.
+      PROXPI_CACHE_SIZE: "2147483648"
+    volumes:
+      - pypi_proxy_data:/var/cache/proxpi
+    networks: [workers]
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    # Measured 55 MB of process memory with a 590 MB wheel cached; the rest was page cache (decision 044).
+    mem_limit: 256m
+
   # Dashboards from the repo; loopback only, reached on the VM through an SSH tunnel (decision 021).
   grafana:
     image: grafana/grafana:13.3.0
@@ -306,6 +329,7 @@ volumes:
   cache_data:
   goproxy_data:
   npm_proxy_data:
+  pypi_proxy_data:
 
 networks:
   # Created by mayfly on first use, or by scripts/classic-runner.sh; external so Compose never deletes it.

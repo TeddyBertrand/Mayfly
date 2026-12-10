@@ -116,10 +116,11 @@ resource "azurerm_linux_virtual_machine" "host" {
     key_vault_uri = data.azurerm_key_vault.secrets.vault_uri
     domain        = azurerm_public_ip.host.fqdn
     env = {
-      COMPOSE_PROFILES            = join(",", compact(["cloud", var.cache_enabled ? "cache" : "", var.package_proxy_enabled ? "proxy" : ""]))
+      COMPOSE_PROFILES            = join(",", compact(["cloud", var.cache_enabled ? "cache" : "", var.package_proxy_enabled ? "proxy" : "", var.pypi_proxy_enabled ? "pypi" : ""]))
       MAYFLY_CACHE_URL            = var.cache_enabled ? "http://cache:3000/" : ""
       MAYFLY_GO_PROXY_URL         = var.package_proxy_enabled ? "http://goproxy:3000/" : ""
       MAYFLY_NPM_REGISTRY_URL     = var.package_proxy_enabled ? "http://npm-proxy:4873/" : ""
+      MAYFLY_PYPI_INDEX_URL       = var.pypi_proxy_enabled ? "http://pypi-proxy:5000/index/" : ""
       MAYFLY_WORKER_TMPFS_SIZE    = var.worker_tmpfs_size
       MAYFLY_HOST_TAG             = var.host_tag
       MAYFLY_TRUSTED_PUBLIC_REPOS = var.trusted_public_repos
