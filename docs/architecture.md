@@ -233,11 +233,12 @@ All settings come from `MAYFLY_*` environment variables (decision 003). Secrets 
 
 ### `internal/learn`
 
-**`internal/learn/`** (`toolchain.go`, `store.go`, `learner.go`, `resolver.go`, `dockerfile.go`, `builder.go`) and **`internal/learn/source/`** (`golang.go`, `node.go`, `python.go`, `source.go`)
-- Purpose: remembers which toolchains jobs install, and builds the learned worker image from them (decision 036). Nothing calls the builder yet.
+**`internal/learn/`** (`toolchain.go`, `store.go`, `learner.go`, `resolver.go`, `dockerfile.go`, `builder.go`, `rebaker.go`) and **`internal/learn/source/`** (`golang.go`, `node.go`, `python.go`, `source.go`)
+- Purpose: remembers which toolchains jobs install, builds the learned worker image from them, and keeps it up to date (decision 036).
 - Key: `Learner.Observe` (finds tool cache markers such as `/opt/hostedtoolcache/Python/3.12.8/x64.complete`), `Toolchain` (Go, Node and Python, stable versions, x64 and arm64), `Store` (the JSON file at `MAYFLY_LEARNED_FILE`, at most 20 entries, the least recently installed dropped first). `Builder.Build` looks each toolchain up through `Resolver` (one `source` file per tool: official URL and checksum), renders a Dockerfile `FROM` the base worker image, and has `docker.Backend.BuildImage` build it as `mayfly-worker-learned:<base tag>-<hash>`; an existing tag is not rebuilt.
-- Called by: `docker.Backend` through `Observer`, wired in `cmd/mayfly`. `Builder` is not wired yet.
-- Failure: the paths come from the job, so anything outside the strict format is logged and not learned. An unreadable list starts over empty, and a failed save is logged and retried at the next learned toolchain. A failed lookup or build returns an error and builds nothing, so the base image stays in use; a version the source does not list is skipped.
+- `Rebaker.Run` (`rebaker.go`) calls `Builder.Build` at startup and after `MAYFLY_LEARNED_QUIET` without a newly learned toolchain (`Store.Updated`), then has `docker.Backend.SetImage` point new workers at the tag and removes the other `mayfly-worker-learned` images that no container uses.
+- Called by: `docker.Backend` through `Observer`; `cmd/mayfly` starts the `Rebaker` when learning is on and the quiet period is not `0`.
+- Failure: the paths come from the job, so anything outside the strict format is logged and not learned. An unreadable list starts over empty, and a failed save is logged and retried at the next learned toolchain. A failed lookup or build returns an error and builds nothing, so the previous image stays in use and the build is retried later; a version the source does not list is skipped. A learned image that disappears from the host makes new workers use the configured image.
 
 ### `internal/github`
 
