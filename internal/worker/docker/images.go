@@ -1,4 +1,4 @@
-// Switches the image new workers run, and lists and removes images (decision 036).
+// Picks the image new workers run, per repository, and lists and removes images (decisions 036, 042).
 
 package docker
 
@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/TeddyBertrand/Mayfly/internal/logkey"
 )
@@ -16,14 +17,20 @@ import (
 // ErrImageInUse means a container still uses the image, so it was not removed.
 var ErrImageInUse = errors.New("image is used by a container")
 
-// SetImage makes workers started from now on run tag, a locally built image. An empty tag goes back to the
-// configured image. Workers already running keep theirs.
-func (b *Backend) SetImage(tag string) {
+// SetImage makes workers of repo started from now on run tag, a locally built image. An empty tag goes back
+// to the configured image. Workers already running keep theirs, and other repositories are not affected.
+func (b *Backend) SetImage(repo, tag string) {
+	key := strings.ToLower(repo)
+	b.learnedMu.Lock()
+	defer b.learnedMu.Unlock()
 	if tag == "" {
-		b.learned.Store(nil)
+		delete(b.learned, key)
 		return
 	}
-	b.learned.Store(&tag)
+	if b.learned == nil {
+		b.learned = map[string]string{}
+	}
+	b.learned[key] = tag
 }
 
 // ListImages returns the tags of the local images in repository, as repository:tag.
@@ -37,20 +44,28 @@ func (b *Backend) RemoveImage(ctx context.Context, tag string) error {
 	return b.eng.removeImage(ctx, tag)
 }
 
-// workerImage returns the image for a new worker: the learned one when it is set and still on the host,
-// else the configured one. A learned image that was removed by hand is forgotten, because pulling it fails.
-func (b *Backend) workerImage(ctx context.Context, log *slog.Logger) string {
-	learned := b.learned.Load()
-	if learned == nil {
+// workerImage returns the image for a new worker of repo: the repository's learned image when it is set and
+// still on the host, else the configured one. A learned image that was removed by hand is forgotten, because
+// pulling it fails.
+func (b *Backend) workerImage(ctx context.Context, repo string, log *slog.Logger) string {
+	key := strings.ToLower(repo)
+	b.learnedMu.RLock()
+	learned, ok := b.learned[key]
+	b.learnedMu.RUnlock()
+	if !ok {
 		return b.image
 	}
-	ok, err := b.eng.imageExists(ctx, *learned)
-	if err == nil && !ok {
-		log.Warn("learned image is missing, using the configured image", logkey.Image, *learned)
-		b.learned.CompareAndSwap(learned, nil)
+	exists, err := b.eng.imageExists(ctx, learned)
+	if err == nil && !exists {
+		log.Warn("learned image is missing, using the configured image", logkey.Image, learned)
+		b.learnedMu.Lock()
+		if b.learned[key] == learned {
+			delete(b.learned, key)
+		}
+		b.learnedMu.Unlock()
 		return b.image
 	}
-	return *learned
+	return learned
 }
 
 // listImages returns the repository:tag names of the local images whose repository is repository.

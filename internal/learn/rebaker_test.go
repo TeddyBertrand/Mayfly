@@ -30,7 +30,7 @@ type fakeBaker struct {
 }
 
 // Build counts the call and returns the scripted answer.
-func (f *fakeBaker) Build(context.Context) (string, error) {
+func (f *fakeBaker) Build(context.Context, string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.builds++
@@ -51,21 +51,24 @@ func (f *fakeBaker) count() int {
 	return f.builds
 }
 
-// fakeManager records the current image and the removals, and holds a scripted list of local images.
+// fakeManager records each repository's current image and the removals, and holds a scripted list of local images.
 type fakeManager struct {
 	mu      sync.Mutex
-	current string
+	current map[string]string
 	sets    int
 	local   []string
 	inUse   map[string]bool
 	removed []string
 }
 
-// SetImage records the image new workers use.
-func (f *fakeManager) SetImage(tag string) {
+// SetImage records the image new workers of repo use; an empty tag clears it.
+func (f *fakeManager) SetImage(repo, tag string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.current = tag
+	if f.current == nil {
+		f.current = map[string]string{}
+	}
+	f.current[repo] = tag
 	f.sets++
 }
 
@@ -87,18 +90,22 @@ func (f *fakeManager) RemoveImage(_ context.Context, tag string) error {
 	return nil
 }
 
-// state returns the current image and the removed tags.
+// state returns testRepo's current image and the removed tags.
 func (f *fakeManager) state() (string, []string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.current, append([]string(nil), f.removed...)
+	return f.current[testRepo], append([]string(nil), f.removed...)
 }
 
-// startRebaker runs a Rebaker over a fresh store until the test ends.
+// startRebaker runs a Rebaker over a fresh store holding one toolchain for testRepo until the test ends,
+// since a repository that learned nothing gets no image.
 func startRebaker(t *testing.T, b *fakeBaker, m *fakeManager) *Store {
 	t.Helper()
 	store, err := Open(filepath.Join(t.TempDir(), "learned.json"))
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Add(testRepo, []Toolchain{{toolGo, "1.0.0", archX64}}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	r := NewRebaker(store, b, m, testQuiet, 0, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -197,7 +204,7 @@ func TestRebakerIgnoresKnownToolchains(t *testing.T) {
 // TestRebakerRetriesFailures checks a failed build keeps the previous image and is tried again.
 func TestRebakerRetriesFailures(t *testing.T) {
 	b := &fakeBaker{failures: 2}
-	m := &fakeManager{current: "previous"}
+	m := &fakeManager{current: map[string]string{testRepo: "previous"}}
 	startRebaker(t, b, m)
 	eventually(t, "the third build", func() bool { return b.count() == 3 })
 	eventually(t, "the image switch", func() bool { cur, _ := m.state(); return cur != "previous" })
@@ -211,7 +218,7 @@ func TestRebakerRetriesFailures(t *testing.T) {
 // TestRebakerNothingToInstall checks an empty tag sends workers back to the configured image.
 func TestRebakerNothingToInstall(t *testing.T) {
 	b := &fakeBaker{empty: true}
-	m := &fakeManager{current: "stale"}
+	m := &fakeManager{current: map[string]string{testRepo: "stale"}}
 	startRebaker(t, b, m)
 	eventually(t, "the startup build", func() bool { cur, _ := m.state(); return cur == "" })
 }

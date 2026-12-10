@@ -43,7 +43,7 @@ func TestLiveBuild(t *testing.T) {
 	if _, err := store.Add(testRepo, []Toolchain{node, python}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	tag, err := b.Build(ctx)
+	tag, err := b.Build(ctx, testRepo)
 	if err != nil || tag == "" {
 		t.Fatalf("Build = %q, %v", tag, err)
 	}
@@ -62,7 +62,7 @@ func TestLiveBuild(t *testing.T) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
 	}
-	again, err := b.Build(ctx)
+	again, err := b.Build(ctx, testRepo)
 	if err != nil || again != tag {
 		t.Errorf("second Build = %q, %v; want the same tag %q", again, err, tag)
 	}
@@ -95,10 +95,11 @@ func TestLiveRebake(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := NewRebaker(store, b, backend, time.Minute, 0, logger)
-	if !r.bake(ctx) || r.current == "" {
-		t.Fatalf("bake failed, current = %q", r.current)
+	if !r.bake(ctx) || r.current[testRepo] == "" {
+		t.Fatalf("bake failed, current = %q", r.current[testRepo])
 	}
-	t.Cleanup(func() { _ = exec.Command("docker", "rmi", r.current).Run() })
+	current := r.current[testRepo]
+	t.Cleanup(func() { _ = exec.Command("docker", "rmi", current).Run() })
 
 	tags, err := backend.ListImages(ctx, learnedRepository)
 	if err != nil {
@@ -109,8 +110,8 @@ func TestLiveRebake(t *testing.T) {
 			t.Errorf("superseded image %s was not removed", old)
 		}
 	}
-	if !strings.Contains(strings.Join(tags, " "), r.current) {
-		t.Errorf("current image %s is not listed in %v", r.current, tags)
+	if !strings.Contains(strings.Join(tags, " "), current) {
+		t.Errorf("current image %s is not listed in %v", current, tags)
 	}
 }
 
@@ -137,7 +138,7 @@ func TestLiveBuildPackagesAndActions(t *testing.T) {
 	if _, err := store.AddActions(testRepo, []Action{{"actions", "checkout", "v4"}, {"mayfly-test-nobody", "no-such-repo", "v1"}}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	tag, err := b.Build(ctx)
+	tag, err := b.Build(ctx, testRepo)
 	if err != nil || tag == "" {
 		t.Fatalf("Build = %q, %v", tag, err)
 	}

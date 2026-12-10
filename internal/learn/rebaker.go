@@ -1,4 +1,4 @@
-// Rebuilds the learned worker image after the learned list changes (decision 036).
+// Rebuilds each repository's learned worker image after its list changes (decisions 036, 042).
 
 package learn
 
@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,20 +25,20 @@ const (
 	maxLoggedEvicted = 20
 )
 
-// Baker builds the learned image and returns its tag, empty when there is nothing to install.
+// Baker builds the learned image of one repository and returns its tag, empty when there is nothing to install.
 type Baker interface {
-	Build(ctx context.Context) (string, error)
+	Build(ctx context.Context, repo string) (string, error)
 }
 
-// ImageManager is the part of the Docker backend the Rebaker needs to switch workers to a new image.
+// ImageManager is the part of the Docker backend the Rebaker needs to switch a repository's workers to a new image.
 type ImageManager interface {
-	SetImage(tag string)
+	SetImage(repo, tag string)
 	ListImages(ctx context.Context, repository string) ([]string, error)
 	RemoveImage(ctx context.Context, tag string) error
 }
 
-// Rebaker keeps the learned image up to date: it builds at startup, then again once no new toolchain
-// was learned for the quiet period. One build runs at a time, since the loop is its only caller.
+// Rebaker keeps every repository's learned image up to date: it builds them at startup, then again once no
+// new toolchain was learned for the quiet period. One build runs at a time, since the loop is its only caller.
 // It also drops learned entries that jobs stopped using, and rebuilds without them.
 type Rebaker struct {
 	store      *Store
@@ -50,7 +51,8 @@ type Rebaker struct {
 	logger     *slog.Logger
 	now        func() time.Time
 
-	current string
+	// current maps a repository to the learned image its workers use.
+	current map[string]string
 	baked   bool
 }
 
@@ -58,7 +60,7 @@ type Rebaker struct {
 // and drops entries unused for evictAfter; zero never drops any.
 func NewRebaker(store *Store, baker Baker, images ImageManager, quiet, evictAfter time.Duration, logger *slog.Logger) *Rebaker {
 	return &Rebaker{store: store, baker: baker, images: images, quiet: quiet, evictAfter: evictAfter,
-		evictEvery: evictInterval, retry: retryDelay, logger: logger, now: time.Now}
+		evictEvery: evictInterval, retry: retryDelay, logger: logger, now: time.Now, current: map[string]string{}}
 }
 
 // Run builds at once, then after every quiet period that follows a newly learned toolchain or an eviction,
@@ -92,7 +94,7 @@ func (r *Rebaker) Run(ctx context.Context) {
 			}
 		case <-cleanup.C:
 			if r.baked {
-				r.removeSuperseded(ctx, r.current)
+				r.removeSuperseded(ctx)
 			}
 		}
 	}
@@ -120,35 +122,57 @@ func (r *Rebaker) evict() bool {
 	return true
 }
 
-// bake builds the image, points new workers at it and removes the images it replaces. It reports
-// whether the build worked; on failure the previous image stays in use.
+// bake builds the image of every repository that learned something, points that repository's new workers at
+// it, sends repositories the store forgot back to the base image, and removes the images nobody uses.
+// It reports whether every build worked; a repository whose build failed keeps its previous image.
 func (r *Rebaker) bake(ctx context.Context) bool {
-	tag, err := r.baker.Build(ctx)
-	if err != nil {
-		if ctx.Err() == nil {
-			r.logger.Warn("learned image not built, will retry", logkey.Err, err, logkey.Wait, r.retry.String())
+	repos := r.store.Repos()
+	ok := true
+	for _, repo := range repos {
+		tag, err := r.baker.Build(ctx, repo)
+		if err != nil {
+			if ctx.Err() != nil {
+				return false
+			}
+			r.logger.Warn("learned image not built, will retry", logkey.Repo, repo, logkey.Err, err, logkey.Wait, r.retry.String())
+			ok = false
+			continue
 		}
-		return false
+		r.images.SetImage(repo, tag)
+		if tag == "" {
+			delete(r.current, repo)
+			continue
+		}
+		if r.current[repo] != tag {
+			r.logger.Info("new workers of the repository use the learned image", logkey.Repo, repo, logkey.Image, tag)
+		}
+		r.current[repo] = tag
 	}
-	r.images.SetImage(tag)
-	r.current, r.baked = tag, true
-	if tag != "" {
-		r.logger.Info("new workers use the learned image", logkey.Image, tag)
+	for repo := range r.current {
+		if !slices.Contains(repos, repo) {
+			r.images.SetImage(repo, "")
+			delete(r.current, repo)
+		}
 	}
-	r.removeSuperseded(ctx, tag)
-	return true
+	r.baked = true
+	r.removeSuperseded(ctx)
+	return ok
 }
 
-// removeSuperseded removes every learned image except keep. An image a container still uses stays until
-// the next pass.
-func (r *Rebaker) removeSuperseded(ctx context.Context, keep string) {
+// removeSuperseded removes every learned image that no repository's workers use. An image a container still
+// uses stays until the next pass.
+func (r *Rebaker) removeSuperseded(ctx context.Context) {
 	tags, err := r.images.ListImages(ctx, learnedRepository)
 	if err != nil {
 		r.logger.Warn("learned images not listed", logkey.Err, err)
 		return
 	}
+	inUse := map[string]bool{}
+	for _, tag := range r.current {
+		inUse[tag] = true
+	}
 	for _, tag := range tags {
-		if tag == keep || !strings.HasPrefix(tag, learnedRepository+":") {
+		if inUse[tag] || !strings.HasPrefix(tag, learnedRepository+":") {
 			continue
 		}
 		err := r.images.RemoveImage(ctx, tag)

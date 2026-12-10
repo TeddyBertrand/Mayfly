@@ -407,42 +407,6 @@ func packageSeen(p PackageEntry) time.Time { return p.LastSeen }
 func sameAction(a, b ActionEntry) bool     { return a.Action == b.Action }
 func actionSeen(a ActionEntry) time.Time   { return a.LastSeen }
 
-// unionToolchains merges every repository's toolchains, each once at its latest sighting, oldest first.
-// The union helpers keep one image per host building until per-repository builds land (#236).
-func (s *Store) unionToolchains() []Entry {
-	return union(s, func(r *repoLists) []Entry { return r.Toolchains }, func(a, b Entry) bool { return a.Toolchain == b.Toolchain }, func(e Entry) time.Time { return e.LastSeen })
-}
-
-// unionPackages merges every repository's apt packages, each once at its latest sighting, oldest first.
-func (s *Store) unionPackages() []PackageEntry {
-	return union(s, func(r *repoLists) []PackageEntry { return r.Packages }, samePackage, packageSeen)
-}
-
-// unionActions merges every repository's actions, each once at its latest sighting, oldest first.
-func (s *Store) unionActions() []ActionEntry {
-	return union(s, func(r *repoLists) []ActionEntry { return r.Actions }, sameAction, actionSeen)
-}
-
-// union merges one kind of list across repositories, visited in sorted order so equal times give a stable result.
-func union[E any](s *Store, pick func(*repoLists) []E, same func(a, b E) bool, seen func(E) time.Time) []E {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var out []E
-	for _, key := range slices.Sorted(maps.Keys(s.repos)) {
-		for _, e := range pick(s.repos[key]) {
-			i := slices.IndexFunc(out, func(o E) bool { return same(o, e) })
-			switch {
-			case i < 0:
-				out = append(out, e)
-			case seen(e).After(seen(out[i])):
-				out[i] = e
-			}
-		}
-	}
-	slices.SortStableFunc(out, func(a, b E) int { return seen(a).Compare(seen(b)) })
-	return out
-}
-
 // save writes the lists through a temporary file and a rename, so a crash never leaves half a file.
 // The caller holds the lock.
 func (s *Store) save() error {

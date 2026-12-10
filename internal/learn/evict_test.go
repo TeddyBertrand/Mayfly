@@ -21,9 +21,9 @@ const (
 // listBaker tags each build with the number of toolchains in the store, so a test can tell what a build held.
 type listBaker struct{ store *Store }
 
-// Build returns a tag that names how many toolchains the store holds.
-func (b listBaker) Build(context.Context) (string, error) {
-	return fmt.Sprintf("mayfly-worker-learned:n%d", len(b.store.Toolchains(testRepo))), nil
+// Build returns a tag that names how many toolchains repo holds in the store.
+func (b listBaker) Build(_ context.Context, repo string) (string, error) {
+	return fmt.Sprintf("mayfly-worker-learned:n%d", len(b.store.Toolchains(repo))), nil
 }
 
 // newEvictStore returns a store on a fresh file.
@@ -129,9 +129,19 @@ func seedReported(t *testing.T, s *Store, seen time.Time) {
 	}
 }
 
+// seedPackage teaches the store an apt package for testRepo. Packages are never evicted, so the repository
+// keeps an image after its toolchains go.
+func seedPackage(t *testing.T, s *Store) {
+	t.Helper()
+	if _, err := s.AddPackages(testRepo, []string{"jq"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestRebakerEvictsAtStartup checks a stale toolchain is gone before the first build.
 func TestRebakerEvictsAtStartup(t *testing.T) {
 	store := newEvictStore(t)
+	seedPackage(t, store)
 	seedReported(t, store, time.Now().Add(-testEvictAfter-time.Hour))
 	m := &fakeManager{}
 	runRebaker(t, newEvictingRebaker(store, m, testEvictAfter))
@@ -145,6 +155,7 @@ func TestRebakerEvictsAtStartup(t *testing.T) {
 // the image is rebuilt without it.
 func TestRebakerEvictsWhileRunning(t *testing.T) {
 	store := newEvictStore(t)
+	seedPackage(t, store)
 	m := &fakeManager{}
 	runRebaker(t, newEvictingRebaker(store, m, 5*testQuiet))
 	eventually(t, "the startup build", func() bool { cur, _ := m.state(); return cur == "mayfly-worker-learned:n0" })

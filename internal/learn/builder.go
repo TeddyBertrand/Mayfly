@@ -23,6 +23,8 @@ const (
 	untaggedBase = "latest"
 	// hashLen is how many hex characters of the content hash go into the tag.
 	hashLen = 12
+	// repoHashLen is how many hex characters of a repository's hash start its tags.
+	repoHashLen = 8
 	// maxBaseTagLen keeps the whole tag under the 128 characters Docker accepts.
 	maxBaseTagLen = 100
 )
@@ -56,31 +58,36 @@ func NewBuilder(store *Store, resolver Resolution, images ImageBuilder, base str
 	return &Builder{store: store, resolver: resolver, images: images, base: base, arch: cacheArch(runtime.GOARCH), logger: logger}
 }
 
-// Build makes sure an image holding the learned toolchains exists and returns its tag.
+// Build makes sure an image holding what repo's jobs learned exists and returns its tag. Nothing another
+// repository learned goes into it (decision 042).
 // It returns an empty tag when nothing learned can be installed, so the caller keeps using the base image.
 // A version the official source does not list is skipped; any other failed lookup aborts, so an image
 // is never built from a partial list by accident. Calls run one at a time.
-func (b *Builder) Build(ctx context.Context) (string, error) {
+func (b *Builder) Build(ctx context.Context, repo string) (string, error) {
+	key, ok := repoKey(repo)
+	if !ok {
+		return "", fmt.Errorf("build learned image for %q: %w", repo, errBadRepo)
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	downloads, err := b.resolveAll(ctx)
+	downloads, err := b.resolveAll(ctx, key)
 	if err != nil {
 		return "", err
 	}
-	packages := b.packages()
-	actions, err := b.resolveActions(ctx)
+	packages := b.packages(key)
+	actions, err := b.resolveActions(ctx, key)
 	if err != nil {
 		return "", err
 	}
 	if len(downloads) == 0 && len(packages) == 0 && len(actions) == 0 {
 		return "", nil
 	}
-	dockerfile, err := renderDockerfile(b.base, downloads, packages, actions)
+	dockerfile, err := renderDockerfile(b.base, key, downloads, packages, actions)
 	if err != nil {
 		return "", err
 	}
-	tag := imageTag(b.base, dockerfile)
-	log := b.logger.With(logkey.Image, tag)
+	tag := imageTag(key, b.base, dockerfile)
+	log := b.logger.With(logkey.Repo, key, logkey.Image, tag)
 	exists, err := b.images.ImageExists(ctx, tag)
 	if err != nil {
 		return "", fmt.Errorf("look for learned image %s: %w", tag, err)
@@ -97,9 +104,9 @@ func (b *Builder) Build(ctx context.Context) (string, error) {
 	return tag, nil
 }
 
-// packages returns the names of the learned apt packages.
-func (b *Builder) packages() []string {
-	entries := b.store.unionPackages()
+// packages returns the names of the apt packages repo learned.
+func (b *Builder) packages(repo string) []string {
+	entries := b.store.Packages(repo)
 	names := make([]string, 0, len(entries))
 	for _, e := range entries {
 		names = append(names, e.Name)
@@ -107,11 +114,11 @@ func (b *Builder) packages() []string {
 	return names
 }
 
-// resolveActions pins every learned action to its current commit. An action that is not public is left out;
+// resolveActions pins every action repo learned to its current commit. An action that is not public is left out;
 // any other failed lookup aborts, so a rate limit or an outage retries the whole build later.
-func (b *Builder) resolveActions(ctx context.Context) ([]ActionDownload, error) {
+func (b *Builder) resolveActions(ctx context.Context, repo string) ([]ActionDownload, error) {
 	var out []ActionDownload
-	for _, e := range b.store.unionActions() {
+	for _, e := range b.store.Actions(repo) {
 		d, err := b.resolver.ResolveAction(ctx, e.Action)
 		if errors.Is(err, ErrNotListed) {
 			b.logger.Warn("learned action not public or not found, left out of the image", logkey.Actions, e.String())
@@ -125,10 +132,10 @@ func (b *Builder) resolveActions(ctx context.Context) ([]ActionDownload, error) 
 	return out, nil
 }
 
-// resolveAll looks up every learned toolchain of this host's architecture.
-func (b *Builder) resolveAll(ctx context.Context) ([]Download, error) {
+// resolveAll looks up every toolchain repo learned that matches this host's architecture.
+func (b *Builder) resolveAll(ctx context.Context, repo string) ([]Download, error) {
 	var downloads []Download
-	for _, e := range b.store.unionToolchains() {
+	for _, e := range b.store.Toolchains(repo) {
 		if e.Arch != b.arch {
 			continue
 		}
@@ -145,11 +152,19 @@ func (b *Builder) resolveAll(ctx context.Context) ([]Download, error) {
 	return downloads, nil
 }
 
-// imageTag names the image after the base's tag and a hash of the whole Dockerfile.
+// imageTag names the image after a hash of repo, the base's tag and a hash of the whole Dockerfile.
 // The Dockerfile holds every URL and checksum, so the tag changes with the base, the list or a source.
-func imageTag(base, dockerfile string) string {
+// Docker names are lowercase only and a repository name can hold characters a tag cannot, so the
+// repository is hashed; the image's label holds its real name.
+func imageTag(repo, base, dockerfile string) string {
 	sum := sha256.Sum256([]byte(dockerfile))
-	return learnedRepository + ":" + cut(baseTag(base), maxBaseTagLen) + "-" + hex.EncodeToString(sum[:])[:hashLen]
+	return learnedRepository + ":" + repoHash(repo) + "-" + cut(baseTag(base), maxBaseTagLen) + "-" + hex.EncodeToString(sum[:])[:hashLen]
+}
+
+// repoHash returns the short hash of a repository that starts every one of its images' tags.
+func repoHash(repo string) string {
+	sum := sha256.Sum256([]byte(repo))
+	return hex.EncodeToString(sum[:])[:repoHashLen]
 }
 
 // baseTag returns the tag part of an image reference, or untaggedBase when it has none or pins a digest.
