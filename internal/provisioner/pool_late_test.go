@@ -1,3 +1,5 @@
+// Tests how the pool handles late, missing or out-of-order job events.
+
 package provisioner
 
 import (

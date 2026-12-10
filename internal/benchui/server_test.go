@@ -1,3 +1,5 @@
+// Tests the benchmark UI server: its host and origin guard, pages and forms.
+
 package benchui
 
 import (

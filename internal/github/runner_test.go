@@ -1,3 +1,5 @@
+// Tests the runner lookup: found, not found and error answers.
+
 package github
 
 import (

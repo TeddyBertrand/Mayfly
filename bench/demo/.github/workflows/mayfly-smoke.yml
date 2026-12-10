@@ -1,3 +1,4 @@
+# Short demo job that runs once on a Mayfly runner, for the smoke test.
 name: mayfly-smoke
 on: workflow_dispatch
 jobs:

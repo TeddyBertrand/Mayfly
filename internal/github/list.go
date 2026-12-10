@@ -1,3 +1,5 @@
+// Lists the App's repositories, a repository's runner registrations and its queued jobs.
+
 package github
 
 import (

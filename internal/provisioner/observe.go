@@ -1,3 +1,5 @@
+// Records queue time, duration and conclusion metrics from GitHub's job timestamps.
+
 package provisioner
 
 import (

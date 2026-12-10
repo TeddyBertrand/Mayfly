@@ -1,3 +1,5 @@
+// The warm pool: idle runners kept registered per repository, reserved by queued jobs.
+
 package provisioner
 
 import (

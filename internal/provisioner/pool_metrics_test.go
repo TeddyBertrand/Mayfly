@@ -1,3 +1,5 @@
+// Tests the pool's request, claim time and size metrics.
+
 package provisioner
 
 import (

@@ -1,3 +1,5 @@
+// Registers one-shot (JIT) runners on a repository and names them, keeping the config secret.
+
 package github
 
 import (

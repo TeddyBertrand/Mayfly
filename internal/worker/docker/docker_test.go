@@ -1,3 +1,5 @@
+// Tests the Docker backend against a real Docker daemon.
+
 package docker
 
 import (

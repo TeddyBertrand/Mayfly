@@ -1,3 +1,5 @@
+// The worker lifecycle states and the transitions allowed between them.
+
 package provisioner
 
 import (

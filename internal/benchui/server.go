@@ -1,3 +1,5 @@
+// The benchmark UI's HTTP server: pages, live updates and the host and origin checks.
+
 package benchui
 
 import (

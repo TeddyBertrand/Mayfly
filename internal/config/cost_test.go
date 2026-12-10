@@ -1,3 +1,5 @@
+// Tests the host hourly price setting: unset, valid and rejected values.
+
 package config
 
 import "testing"

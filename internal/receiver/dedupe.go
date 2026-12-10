@@ -1,3 +1,5 @@
+// Remembers webhook delivery IDs so a repeated delivery is processed only once.
+
 package receiver
 
 import (

@@ -1,3 +1,5 @@
+// The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
+
 package docker
 
 import (

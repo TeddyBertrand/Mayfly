@@ -1,3 +1,5 @@
+// The catalog of runner types a benchmark can run on, read from and saved to JSON.
+
 package bench
 
 import (

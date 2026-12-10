@@ -1,3 +1,5 @@
+// The receiver's HTTP handler: verifies webhook deliveries and hands queued jobs off.
+
 package receiver
 
 import (

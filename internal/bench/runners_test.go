@@ -1,3 +1,5 @@
+// Tests the runner catalog: the committed one, bad entries and adding a runner.
+
 package bench
 
 import (

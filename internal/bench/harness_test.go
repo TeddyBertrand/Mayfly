@@ -1,3 +1,5 @@
+// Tests the harness against a fake GitHub API: dispatching, polling and failures.
+
 package bench
 
 import (

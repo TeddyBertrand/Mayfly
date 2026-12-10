@@ -6,11 +6,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## (root)
 
-- `.codemapignore` (4)
-- `.dockerignore` (6)
+- `.codemapignore` (6)
+- `.dockerignore` (7): Keeps everything except the Go sources out of the Docker build context.
 - `.env.example` (31): Copy to .env (gitignored) and fill in.
-- `.gitignore` (15)
-- `.golangci.yml` (24)
+- `.gitignore` (16): Build output, secrets and local state kept out of Git.
+- `.golangci.yml` (25): Lint settings: vet, staticcheck, errcheck and the no-magic-values checks (docs/go-conventions.md).
 - `CLAUDE.md` (87): Mayfly: working rules
 - `Dockerfile` (24): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
 - `LICENSE` (21)
@@ -40,9 +40,9 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## .github/workflows/
 
-- `ci.yml` (33)
-- `close-issues.yml` (42)
-- `release.yml` (194)
+- `ci.yml` (34): CI: lint, format check, tests, build and the code map check on pushes and pull requests.
+- `close-issues.yml` (43): Closes the issues named by a closing keyword in a pull request merged into dev.
+- `release.yml` (195): Builds and publishes a release from VERSION when it lands on main (decision 010).
 
 ## bench/
 
@@ -50,7 +50,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## bench/demo/
 
-- `.gitignore` (2)
+- `.gitignore` (3): Build output of the demo workloads.
 - `LICENSE-runner-benchmark` (202)
 - `README.md` (21): mayfly-demo
 
@@ -69,8 +69,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `cibench-vue.yml` (85): Workload "vue": vuejs/core@v3.5.43 (5be58b4c475c1d14b4abacbfeda610394a0ee4e5) Adapted from upstream .github/workflows...
 - `go-build-cached.yml` (38): mayfly-bench-title: Build a Go program, with a cache mayfly-bench-description: Same as the Go build, but reuses downl...
 - `go-build.yml` (37): mayfly-bench-title: Build a Go program mayfly-bench-description: Downloads the modules of a small Go service, builds...
-- `mayfly-long.yml` (8)
-- `mayfly-smoke.yml` (7)
+- `mayfly-long.yml` (9): Demo job that sleeps for 10 minutes on a Mayfly runner, used to crash Mayfly mid-job.
+- `mayfly-smoke.yml` (8): Short demo job that runs once on a Mayfly runner, for the smoke test.
 - `npm-test-cached.yml` (33): mayfly-bench-title: Run JavaScript tests, with a cache mayfly-bench-description: Same as the JavaScript tests, but re...
 - `npm-test.yml` (31): mayfly-bench-title: Run JavaScript tests mayfly-bench-description: Installs the packages of a small Node.js app with...
 
@@ -78,7 +78,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `go.mod` (11)
 - `notes.go` (100): Package notes is a small in-memory notes API, the Go workload of the Mayfly demo repo.
-- `notes_test.go` (100): tests TestCreate, TestCreateThenGet, TestGetUnknown, TestConcurrentAdd
+- `notes_test.go` (102): Tests the notes API: creating, reading back and the status codes for bad input.
 
 ## bench/demo/go/cmd/notes/
 
@@ -94,21 +94,21 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## bench/demo/node/test/
 
-- `cart.test.js` (42)
+- `cart.test.js` (44): Tests for the cart's subtotal, discount and cents formatting.
 
 ## cmd/bench/
 
 - `main.go` (397): Command bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
-- `main_test.go` (157): tests TestCompare, TestSummary, TestRunErrors, TestRunRefusesOverwrite, TestServeHosts +2
+- `main_test.go` (159): Tests the bench command: compare verdicts, summary rows and argument validation.
 
 ## cmd/mayfly/
 
-- `healthcheck.go` (61): defines healthcheckTimeout, runHealthcheck, healthURL, healthcheck
-- `healthcheck_test.go` (49): tests TestHealthURL, TestHealthcheck
-- `instance.go` (19): defines instanceIDBytes, newInstanceID
+- `healthcheck.go` (63): The --healthcheck flag: asks the running server's /healthz, for the container healthcheck.
+- `healthcheck_test.go` (51): Tests the health URL built from the listen address and that only a 200 answer is healthy.
+- `instance.go` (21): Generates the random instance ID that lets the reaper tell a process's workers from orphans.
 - `main.go` (131): Command mayfly runs the receiver and the provisioner in one process, joined by an in-memory job queue, with the ops e...
-- `main_test.go` (29): tests TestPrintVersion
-- `version.go` (20): defines version, printVersion
+- `main_test.go` (31): Tests the version flags of the mayfly command.
+- `version.go` (22): The release version, set at build time, and the --version flag that prints it.
 
 ## cmd/reaper/
 
@@ -172,49 +172,49 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `.terraform.lock.hcl` (22): This file is maintained automatically by "terraform init".
 - `backend.tf` (7): Partial config: the account and container come from backend.hcl, written by infra/bootstrap/bootstrap.sh.
 - `cloud-init.yaml` (123): cloud-config Host bootstrap: Docker, the worker egress rules (decision 016) and the Compose deploy with secrets from...
-- `main.tf` (170)
-- `outputs.tf` (19)
-- `providers.tf` (11)
+- `main.tf` (172): The Azure host: network, firewall, public IP, VM and its access to the key vault.
+- `outputs.tf` (21): Values printed after apply: the host's address, DNS name, webhook URL and SSH command.
+- `providers.tf` (13): Provider settings for Azure (azurerm).
 - `terraform.tfvars.example` (28): Copy to terraform.tfvars (gitignored).
-- `variables.tf` (213)
-- `versions.tf` (10)
+- `variables.tf` (215): Input variables of the host: region, size, access, names and the Mayfly settings it runs with.
+- `versions.tf` (12): Required Terraform and provider versions.
 
 ## internal/bench/
 
-- `chart.go` (127): defines Chart, Tick, Bar, NewChart, chartWidth +13
-- `chart_test.go` (65): tests TestTickStep, TestNewChart, TestNewChartEmptyCell
-- `harness.go` (343): defines RunsOnInput, ConclusionTimedOut, ConclusionForeign, MayflyRunner, API +22
-- `harness_test.go` (346): tests TestHarnessRun, TestHarnessOneTimeout, TestHarnessTimeoutsInARow, TestHarnessJobNeverCompletes, TestHarnessOneForeign +6
-- `history.go` (65): defines History, HistoryRow, HistoryCell, BuildHistory, percentScale
-- `history_test.go` (61): tests TestBuildHistory, TestRealHistory
-- `manifest.go` (137): defines ManifestFile, Manifest, Section, Run, Excluded +7
-- `manifest_test.go` (102): tests TestRealManifest, TestReadManifestUnknownField, TestManifestCheck, TestAnchor, TestRealHeadings
-- `record.go` (128): defines ConclusionSuccess, Record, Record.Counts, Writer, NewWriter +6
-- `record_test.go` (76): tests TestRecordRoundTrip, TestReadRecordsErrors, TestCounts
-- `report.go` (133): defines Cell, CellSummary, Summaries, WriteSummary, Comparison +4
-- `report_test.go` (97): tests TestSummaries, TestWriteSummary, TestCompare, TestWriteComparison
-- `runners.go` (166): defines RunnersFile, KindHosted, KindMayfly, KindSelfHosted, RunnerDef +12
-- `runners_test.go` (67): tests TestRealCatalog, TestReadCatalogErrors, TestCatalogAddSaveLabels
-- `schedule.go` (24): defines Item, Schedule
-- `schedule_test.go` (37): tests TestSchedule, TestScheduleEmpty
+- `chart.go` (129): The geometry of a run's bar chart: axis ticks and a bar per cell, for the SVG templates.
+- `chart_test.go` (67): Tests the chart axis step and the bar, whisker and row layout.
+- `harness.go` (345): The benchmark harness: dispatches workflow runs one at a time and records each job's timing.
+- `harness_test.go` (348): Tests the harness against a fake GitHub API: dispatching, polling and failures.
+- `history.go` (67): Builds the history table: the Mayfly median of each workflow at each marked step.
+- `history_test.go` (63): Tests the history table's columns, workflow order, empty steps and relative widths.
+- `manifest.go` (139): The manifest of published benchmark runs, grouped as in docs/benchmarks.md.
+- `manifest_test.go` (104): Tests the manifest against the committed CSVs and the problems its check reports.
+- `record.go` (130): One measured job as a CSV row, with the writer and reader for those files.
+- `record_test.go` (78): Tests that records round-trip through CSV and which of them count in summaries.
+- `report.go` (135): Groups records into cells, summarizes them, writes the summary and compares two runs.
+- `report_test.go` (99): Tests grouping, summary rows and the comparison tolerance.
+- `runners.go` (168): The catalog of runner types a benchmark can run on, read from and saved to JSON.
+- `runners_test.go` (69): Tests the runner catalog: the committed one, bad entries and adding a runner.
+- `schedule.go` (26): Builds the order of benchmark runs: every workflow on every runner, cycling through the runners.
+- `schedule_test.go` (39): Tests the round-robin schedule and which iterations are warm-up.
 - `stats.go` (60): Package bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
-- `stats_test.go` (68): tests TestSummarize, TestSummarizeKeepsInput, TestRelDiff
-- `timing.go` (54): defines Timing, Measure, setupJobStep, firstWorkflowStep
-- `timing_test.go` (51): tests TestMeasure
+- `stats_test.go` (70): Tests the median, p90, min, max and relative difference statistics.
+- `timing.go` (56): Measures the three durations of a completed job from GitHub's timestamps.
+- `timing_test.go` (53): Tests the job duration measurements and their error cases.
 
 ## internal/benchui/
 
-- `burst.go` (262): defines Burst, Burst.PeakMB, Probe, Probe.Watch, BurstsFile +18
-- `jobs.go` (274): defines Job, Template, RepoAPI, JobStore, NewJobStore +19
-- `jobs_test.go` (184): tests TestJobStoreList, TestJobStoreSaveRefusesExisting, TestJobStoreSaveWithoutWorkflowScope, TestRenderWorkflow, TestRenderWorkflowErrors +2
+- `burst.go` (264): Bursts of identical jobs: their times and what Mayfly did to serve them.
+- `jobs.go` (276): The demo repository's benchmark workflows: listing them, job templates and saving new ones.
+- `jobs_test.go` (186): Tests listing and saving benchmark workflows against a fake repository.
 - `manager.go` (359): Package benchui serves bench serve: a local web UI that starts a benchmark and shows each job as it lands.
-- `manager_test.go` (337): tests TestManagerRun, TestManagerBusyAndStop, TestManagerRunError, TestManagerStages, TestManagerBursts +3
-- `mayfly.go` (361): defines ImageRepo, Docker, Mayfly, NewMayfly, Mayfly.Prepare +38
-- `mayfly_test.go` (226): tests TestMayflyPrepareAndRestore, TestMayflyPrepareOldVersion, TestMayflyPrepareSettings, TestMayflyPrepareErrors, TestLess
-- `server.go` (597): defines Options, Server, NewServer, LoopbackHosts, Server.ServeHTTP +30
-- `server_test.go` (460): tests TestGuard, TestLoopbackHosts, TestHome, TestHomeGroups, TestHomeVersions +11
-- `view.go` (630): defines Form, recentJobs, percentScale, unlistedHeading, startedLayout +51
-- `view_test.go` (92): tests TestSweepNames, TestFindings, TestRunName, TestEstimateCounts
+- `manager_test.go` (339): Tests the manager's runs: state, results, refusing a second start and stopping.
+- `mayfly.go` (363): Swaps the Mayfly instance that receives the webhooks for a chosen release, and back.
+- `mayfly_test.go` (228): Tests switching the Mayfly instance against a fake Docker.
+- `server.go` (599): The benchmark UI's HTTP server: pages, live updates and the host and origin checks.
+- `server_test.go` (462): Tests the benchmark UI server: its host and origin guard, pages and forms.
+- `view.go` (632): Builds what the benchmark pages show: the start form, estimates, findings and past runs.
+- `view_test.go` (94): Tests the page wording: sweep names, findings against GitHub's computers and run names.
 
 ## internal/benchui/jobs/
 
@@ -226,8 +226,6 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## internal/benchui/static/
 
 - `VENDORED.md` (10): Vendored files
-- `htmx.min.js` (1)
-- `sse.min.js` (1)
 
 ## internal/benchui/templates/
 
@@ -236,49 +234,49 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## internal/config/
 
 - `config.go` (105): Package config loads Mayfly settings from MAYFLY_-prefixed environment variables.
-- `config_test.go` (85): tests TestLoadReceiver
-- `cost.go` (21): defines LoadHostHourlyPrice
-- `cost_test.go` (25): tests TestLoadHostHourlyPrice
-- `provisioner.go` (284): defines DefaultWorkers, DefaultQueueSize, DefaultPoolSize, DefaultWorkerMemory, DefaultWorkerPids +23
-- `provisioner_test.go` (138): tests TestLoadProvisioner, TestParseHostTagLength
-- `reaper.go` (95): defines DefaultReaperInterval, DefaultReaperGrace, DefaultMissedProbes, DefaultStaleAfter, DefaultStuckAfter +3
-- `reaper_test.go` (75): tests TestLoadReaper, TestLoadReaperIgnoresProvisionerSettings
-- `shared.go` (101): defines DefaultGitHubAPIURL, DefaultDockerSocket, StockWorkerImage, WorkerImageRepo, DevVersion +12
-- `shared_test.go` (42): tests TestDefaultWorkerImage, TestLoadOpsAddr
+- `config_test.go` (87): Tests loading the receiver settings: defaults, overrides, secrets and invalid values.
+- `cost.go` (23): Reads the host's hourly price from the environment, for the cost panel (decision 034).
+- `cost_test.go` (27): Tests the host hourly price setting: unset, valid and rejected values.
+- `provisioner.go` (286): The provisioner's settings, their defaults and how they are read from the environment.
+- `provisioner_test.go` (140): Tests loading the provisioner settings: defaults, overrides and invalid values.
+- `reaper.go` (97): The reaper's settings, their defaults and how they are read from the environment.
+- `reaper_test.go` (77): Tests loading the reaper settings, including the rule that max age exceeds the worker timeout.
+- `shared.go` (103): Defaults and loaders for settings shared by several processes, such as the GitHub App.
+- `shared_test.go` (44): Tests the default worker image per version and the ops listener address.
 
 ## internal/github/
 
-- `actions.go` (150): defines RunStatusCompleted, TokenClient, NewTokenClient, WorkflowRun, Job +6
-- `actions_test.go` (173): tests TestDispatchWorkflow, TestDispatchWorkflowErrors, TestDispatchWorkflowAPIError, TestRun, TestCancelRun +1
-- `client.go` (230): defines Client, APIError, APIError.Error, APIError.Temporary, APIError.RetryAfter +24
-- `client_test.go` (113): tests TestInstallationTokenCaching, TestInstallationTokenAPIError
-- `hook.go` (40): defines Client.AppWebhookURL, Client.SetAppWebhookURL
-- `hook_test.go` (91): tests TestSetAppWebhookURL, TestSetAppWebhookURLErrors
-- `jit.go` (128): defines RunnerNamePrefix, JITConfig, JITConfig.String, JITConfig.LogValue, RunnerName +12
-- `jit_test.go` (162): tests TestGenerateJITConfig, TestGenerateJITConfigErrors, TestJITConfigRedacted, TestRunnerName, TestWarmRunnerName +1
+- `actions.go` (152): A token-based GitHub client that dispatches workflows and reads their runs.
+- `actions_test.go` (175): Tests dispatching workflows and reading runs through the token client.
+- `client.go` (232): The GitHub REST client for the App: requests, error handling and cached installation tokens.
+- `client_test.go` (115): Tests installation token caching and how GitHub API errors are reported.
+- `hook.go` (42): Reads and changes the GitHub App's webhook URL.
+- `hook_test.go` (93): Tests reading and changing the App's webhook URL, including invalid URLs and API errors.
+- `jit.go` (130): Registers one-shot (JIT) runners on a repository and names them, keeping the config secret.
+- `jit_test.go` (164): Tests JIT runner registration, secret redaction in logs and unique runner names.
 - `jwt.go` (74): Package github is a small REST client that authenticates as the Mayfly GitHub App.
-- `jwt_test.go` (115): tests TestAppJWT, TestParsePrivateKey
-- `list.go` (187): defines Repo, RunnerRegistration, QueuedJob, Client.Repos, Client.Runners +5
-- `list_test.go` (111): tests TestRepos, TestRunnersPaginates, TestQueuedJobs
-- `live_test.go` (110): tests TestLiveGenerateJITConfig
-- `policy.go` (57): defines RepoPolicy, Client.RepoPolicy, approvalAllExternal
-- `policy_test.go` (79): tests TestRepoPolicy
-- `repo.go` (155): defines WorkflowsDir, RepoFile, RunnerStatus, TokenClient.Releases, TokenClient.WorkflowFiles +5
-- `repo_test.go` (112): tests TestReleases, TestWorkflowFiles, TestWorkflowFile, TestPutWorkflowFile, TestRepoRunners
-- `retry_test.go` (70): tests TestAPIErrorRetryable, TestNetworkErrorRetryable
-- `runner.go` (48): defines RunnerStatusOnline, RunnerStatusOffline, Runner, Client.Runner
-- `runner_test.go` (37): tests TestRunner
+- `jwt_test.go` (117): Tests signing the App's JWT and parsing its private key.
+- `list.go` (189): Lists the App's repositories, a repository's runner registrations and its queued jobs.
+- `list_test.go` (113): Tests listing repositories, runner registrations and queued jobs, including pagination.
+- `live_test.go` (112): Live test against the real GitHub API; it runs only when MAYFLY_LIVE_TEST=1 is set.
+- `policy.go` (59): Reads a repository's visibility and fork pull request setting (decision 033).
+- `policy_test.go` (81): Tests reading a repository's visibility and fork pull request setting.
+- `repo.go` (157): Reads a repository's releases, workflow files and runners, and writes workflow files.
+- `repo_test.go` (114): Tests reading releases, workflow files and runners, and writing workflow files.
+- `retry_test.go` (72): Tests which GitHub API errors are retried and how long each asks us to wait.
+- `runner.go` (50): Looks up one self-hosted runner registration and its status.
+- `runner_test.go` (39): Tests the runner lookup: found, not found and error answers.
 
 ## internal/httpserve/
 
 - `httpserve.go` (63): Package httpserve runs Mayfly's HTTP servers with timeouts against slow clients and a graceful shutdown.
-- `httpserve_test.go` (47): tests TestServeShutsDownOnCancel
+- `httpserve_test.go` (49): Tests that the server starts, answers a request and shuts down cleanly when cancelled.
 
 ## internal/learn/
 
-- `learn_test.go` (187): tests TestParseMarker, TestObserve, TestObserveNothing, TestObserveCapsSkippedLogs, TestObserveSaveFailure +3
-- `learner.go` (80): defines Learner, NewLearner, Learner.Observe, maxLoggedSkips, maxLoggedName +2
-- `store.go` (126): defines Entry, Store, Open, Store.Toolchains, Store.Add +5
+- `learn_test.go` (189): Tests learning toolchains from the tool cache markers a job leaves behind.
+- `learner.go` (82): Records the toolchains finished jobs installed, so a later worker image can hold them.
+- `store.go` (128): Keeps the learned toolchains in memory and in a JSON file.
 - `toolchain.go` (70): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
 
 ## internal/logkey/
@@ -287,61 +285,61 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/metrics/
 
-- `cost.go` (17): defines Mayfly.RegisterHostPrice
-- `cost_test.go` (26): tests TestRegisterHostPrice
+- `cost.go` (19): Exports the host's hourly price as a metric, for the cost panel (decision 034).
+- `cost_test.go` (28): Tests exporting the host price metric, including a zero price and a nil registry.
 - `metrics.go` (176): Package metrics defines every Prometheus metric Mayfly exposes, so names, units and buckets live in one place (decisi...
-- `metrics_test.go` (54): tests TestHandlerServesEveryMetric, TestNilRegistererIsReusable
-- `pool.go` (88): defines PoolHit, PoolMissEmpty, PoolMissMax, PoolMissUnresolved, PoolRepo +14
+- `metrics_test.go` (56): Tests that one registry serves every metric and that unregistered metrics can be built twice.
+- `pool.go` (90): Metrics for the warm pool: how requests were served and how many runners it holds.
 
 ## internal/ops/
 
 - `ops.go` (47): Package ops serves Mayfly's operational endpoints on a listener that is never exposed to the internet (decision 018).
-- `ops_test.go` (61): tests TestHealthzReportsInstance, TestHealthzOmitsEmptyInstance, TestRoutes
+- `ops_test.go` (63): Tests the ops listener's /healthz and /metrics routes.
 
 ## internal/provisioner/
 
-- `handoff_test.go` (59): tests TestWebhookDoesNotWaitOnProvisioning
-- `metrics_test.go` (109): tests TestJobMetricsFromGitHubTimestamps, TestBootTimeAndGauges, TestJITFailureMetrics
-- `observe.go` (32): defines Provisioner.observe, observeSpan
-- `policy.go` (87): defines ErrRepoRefused, RepoPolicyReader, policyTTL, policyCache, policyEntry +2
-- `policy_test.go` (164): tests TestPolicyCache, TestRefusedJobGetsNoRunner, TestRefusedPoolRetiresIdle
-- `pool.go` (603): defines RepoLister, RunnerRemover, PoolOptions, reserveTimeout, sweepInterval +30
-- `pool_late_test.go` (150): tests TestLateJobEvents, TestExitWithoutEventsWarnsLate, TestAwaitedClaimExpires, TestWarmCompletedDropsColdWorker
-- `pool_metrics_test.go` (121): tests TestPoolRequestResults, TestUnpooledRepoNotCounted, TestPoolClaimTime, TestPoolSizeGauges
-- `pool_test.go` (596): tests TestPoolFillsAtStart, TestQueuedJobReservesAndRefills, TestClaimedRunnerNotReused, TestUnexpectedClaimRefills, TestIdleExitRefills +15
+- `handoff_test.go` (61): Tests that the receiver hands a job off without waiting for its provisioning to finish.
+- `metrics_test.go` (111): Tests the job, boot time and JIT failure metrics the provisioner records.
+- `observe.go` (34): Records queue time, duration and conclusion metrics from GitHub's job timestamps.
+- `policy.go` (89): Decides which repositories Mayfly serves, caching each GitHub verdict for a short time.
+- `policy_test.go` (166): Tests the repository policy cache and what happens to jobs from a refused repository.
+- `pool.go` (605): The warm pool: idle runners kept registered per repository, reserved by queued jobs.
+- `pool_late_test.go` (152): Tests how the pool handles late, missing or out-of-order job events.
+- `pool_metrics_test.go` (123): Tests the pool's request, claim time and size metrics.
+- `pool_test.go` (598): Tests the warm pool: filling it, reserving, retiring and refilling runners.
 - `provisioner.go` (309): Package provisioner creates ephemeral workers and registers them as just-in-time runners.
-- `provisioner_test.go` (317): tests TestJobRunsOnWorker, TestJITFailureSkipsWorker, TestEnqueueFullDoesNotBlock, TestCapUnderBurst, TestShutdownStopsWorkersAndDropsQueue +1
-- `retry_test.go` (79): tests TestJITRetriedThenSucceeds, TestJITGivesUp
-- `state.go` (212): defines State, Waiting, Provisioning, Ready, Running +21
-- `state_test.go` (211): tests TestTransitions, TestTarget, TestStateString, TestCancelWhileWaiting, TestCancelWhileReady +5
+- `provisioner_test.go` (319): Tests the job lifecycle: runner registration, worker start and failure handling.
+- `retry_test.go` (81): Tests that JIT config requests are retried on temporary errors and given up after the limit.
+- `state.go` (214): The worker lifecycle states and the transitions allowed between them.
+- `state_test.go` (213): Tests every state transition and the cancel cases of the worker state machine.
 
 ## internal/reaper/
 
-- `github_test.go` (171): tests TestStaleRegistrationWindow, TestRegistrationsNeverDeleted, TestRemovedContainerFreesRegistration, TestStaleWindowRestarts, TestGitHubFailuresAreSafe +1
-- `metrics_test.go` (75): tests TestEveryReasonHasALabel, TestReasonsPreset, TestSweepMetrics
-- `owner.go` (37): defines HealthOwner
+- `github_test.go` (173): Tests how the reaper treats stale runner registrations, including the stale window.
+- `metrics_test.go` (77): Tests that the reaper counts removed workers, deleted registrations and stuck jobs by reason.
+- `owner.go` (39): Reads which Mayfly instance owns the workers, from its /healthz endpoint.
 - `reaper.go` (160): Package reaper destroys leaked or stuck workers as a safety net.
-- `reaper_test.go` (297): tests TestSweepRules, TestProvisionerKilledMidJob, TestOwnerUnreachable, TestSweepErrors, TestHealthOwner +1
-- `reason.go` (71): defines ReasonMaxAge, ReasonOwnerGone, ReasonOwnerUnreachable, ReasonRunnerGone, ReasonRunnerOffline +5
-- `registrations.go` (59): defines Reaper.sweepRegistrations
-- `stuck.go` (51): defines Reaper.sweepStuck
+- `reaper_test.go` (299): Tests the reaper sweep: which containers and registrations it removes and which it keeps.
+- `reason.go` (73): The reasons a worker is removed or a job is reported stuck, with their metric labels.
+- `registrations.go` (61): Deletes mayfly runner registrations that stayed offline with no container claiming them.
+- `stuck.go` (53): Reports mayfly jobs stuck in queued, with a reason based on whether Mayfly answered.
 
 ## internal/receiver/
 
-- `dedupe.go` (68): defines Deduper, MemoryDeduper, NewMemoryDeduper, MemoryDeduper.Seen, MemoryDeduper.Forget +2
-- `dedupe_test.go` (59): tests TestMemoryDeduperRepeatAndExpiry, TestMemoryDeduperConcurrent
-- `event.go` (57): defines workflowJobEvent, parseWorkflowJob
-- `event_test.go` (72): tests TestParseWorkflowJob
+- `dedupe.go` (70): Remembers webhook delivery IDs so a repeated delivery is processed only once.
+- `dedupe_test.go` (61): Tests the delivery deduper: repeats, expiry and concurrent calls.
+- `event.go` (59): Decodes workflow_job webhook payloads into the fields Mayfly reads.
+- `event_test.go` (74): Tests decoding of valid, partial and malformed workflow_job payloads.
 - `receiver.go` (40): Package receiver receives GitHub webhooks and decides when a worker is needed.
-- `receiver_test.go` (231): tests TestWebhookHandoffFailure, TestWebhookDispatch, TestWebhookSameDeliveryTwice, TestHandlerRoutes, TestWebhookSignatureAndLimit +1
-- `server.go` (128): defines Webhook, NewHandler, maxWebhookBody, headerDelivery, headerEvent +5
-- `signature.go` (26): defines VerifySignature, signaturePrefix
-- `signature_test.go` (47): tests TestVerifySignature
+- `receiver_test.go` (233): Tests the webhook handler: status codes, job handoffs and redelivery.
+- `server.go` (130): The receiver's HTTP handler: verifies webhook deliveries and hands queued jobs off.
+- `signature.go` (28): Verifies GitHub's X-Hub-Signature-256 webhook signature.
+- `signature_test.go` (49): Tests signature verification: valid, invalid, missing and tampered cases.
 
 ## internal/retry/
 
 - `retry.go` (109): Package retry runs an operation again after temporary failures, with exponential backoff and jitter.
-- `retry_test.go` (111): tests TestDo, TestDoStopsOnContextCancel, TestBackoffLimits, TestBackoffJitterInRange
+- `retry_test.go` (113): Tests retrying with backoff: success, recovery, giving up, permanent errors and Retry-After.
 
 ## internal/worker/
 
@@ -349,25 +347,25 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/worker/docker/
 
-- `backend.go` (267): defines LabelJobID, LabelRunnerName, LabelOwner, LabelRepo, LabelInstallationID +17
-- `backend_test.go` (402): tests TestRunSequences, TestRunCancelledLogsNoError, TestContainerSpec, TestContainerSpecLimits, TestWorkerNetwork +1
-- `control.go` (224): defines Control, Container, RunSpec, NewControl, Control.Inspect +8
-- `control_test.go` (79): tests TestControlLifecycle
-- `docker_test.go` (117): tests TestDockerContainerGoneAfterExit, TestDockerObservesChanges, TestDockerStartFailureLoggedAndRemoved, TestDockerTimeoutRemovesContainer, TestDockerRunnerImage
+- `backend.go` (269): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
+- `backend_test.go` (404): Tests the Docker backend's call order, container spec, resource limits and network setup.
+- `control.go` (226): Inspects, starts, stops and removes whole containers, for tools that restart Mayfly itself.
+- `control_test.go` (81): Tests the container control lifecycle: run, inspect, stop, restart, wait and remove.
+- `docker_test.go` (119): Tests the Docker backend against a real Docker daemon.
 - `engine.go` (294): Package docker runs Mayfly workers as containers through the Docker Engine API.
-- `inventory.go` (63): defines Inventory, NewInventory, Inventory.List, Inventory.Remove, parseLabelInt
-- `inventory_test.go` (47): tests TestInventoryList
-- `limits.go` (31): defines Limits, capDropAll, workerCaps, applyLimits
-- `observe.go` (52): defines ChangeKind, ChangeModified, ChangeAdded, ChangeDeleted, Change +3
-- `observe_test.go` (111): tests TestRunObservesChanges, TestRunWithoutObserverSkipsChanges, TestRunChangesFailureKeepsJob, TestRunTimeoutSkipsChanges
-- `retry_test.go` (77): tests TestRunRetriesStart
-- `tmpfs.go` (56): defines runnerUID, runnerGID, workShares, scratchShares, tmpfsMount +2
-- `tmpfs_test.go` (49): tests TestTmpfsSpecSplitsBudget, TestTmpfsSpecOff, TestTmpfsNeverHidesToolCache
+- `inventory.go` (65): Lists and removes worker containers by their mayfly labels, independently of the Backend.
+- `inventory_test.go` (49): Tests the worker inventory: the label filter and parsing labels back into worker info.
+- `limits.go` (33): Resource limits and the reduced capability set of one worker container (decision 032).
+- `observe.go` (54): Types for reading what a worker's job changed on its disk before its container is removed.
+- `observe_test.go` (113): Tests when the Backend reads a worker's disk changes and what it does when it cannot.
+- `retry_test.go` (79): Tests that the Backend retries container setup after Docker daemon server errors.
+- `tmpfs.go` (58): In-memory (tmpfs) worker directories: how a memory budget is split between them (decision 029).
+- `tmpfs_test.go` (51): Tests the tmpfs budget split, the off switch and that the baked toolchain cache is never hidden.
 
 ## internal/workflow/
 
 - `job.go` (55): Package workflow holds the GitHub workflow job as Mayfly sees it, shared by the receiver, provisioner and reaper.
-- `job_test.go` (28): tests TestMatchesLabels
+- `job_test.go` (30): Tests the label matching that decides whether a job is meant for Mayfly.
 
 ## scripts/
 

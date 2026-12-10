@@ -1,3 +1,5 @@
+// Builds the history table: the Mayfly median of each workflow at each marked step.
+
 package bench
 
 import (

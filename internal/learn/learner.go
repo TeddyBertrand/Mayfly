@@ -1,3 +1,5 @@
+// Records the toolchains finished jobs installed, so a later worker image can hold them.
+
 package learn
 
 import (

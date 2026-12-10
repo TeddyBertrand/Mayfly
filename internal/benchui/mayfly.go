@@ -1,3 +1,5 @@
+// Swaps the Mayfly instance that receives the webhooks for a chosen release, and back.
+
 package benchui
 
 import (

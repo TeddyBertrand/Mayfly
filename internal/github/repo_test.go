@@ -1,3 +1,5 @@
+// Tests reading releases, workflow files and runners, and writing workflow files.
+
 package github
 
 import (

@@ -1,3 +1,5 @@
+// Tests the ops listener's /healthz and /metrics routes.
+
 package ops
 
 import (

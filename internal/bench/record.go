@@ -1,3 +1,5 @@
+// One measured job as a CSV row, with the writer and reader for those files.
+
 package bench
 
 import (

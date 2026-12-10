@@ -1,3 +1,5 @@
+// The reasons a worker is removed or a job is reported stuck, with their metric labels.
+
 package reaper
 
 import (

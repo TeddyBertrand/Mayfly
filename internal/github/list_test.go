@@ -1,3 +1,5 @@
+// Tests listing repositories, runner registrations and queued jobs, including pagination.
+
 package github
 
 import (

@@ -1,3 +1,5 @@
+// Tests the round-robin schedule and which iterations are warm-up.
+
 package bench
 
 import (

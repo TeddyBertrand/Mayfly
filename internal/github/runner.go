@@ -1,3 +1,5 @@
+// Looks up one self-hosted runner registration and its status.
+
 package github
 
 import (

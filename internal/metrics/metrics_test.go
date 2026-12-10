@@ -1,3 +1,5 @@
+// Tests that one registry serves every metric and that unregistered metrics can be built twice.
+
 package metrics
 
 import (

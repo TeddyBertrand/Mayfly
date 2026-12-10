@@ -1,3 +1,5 @@
+// Tests for the cart's subtotal, discount and cents formatting.
+
 import { describe, expect, it } from "vitest";
 import { applyDiscount, formatCents, subtotal } from "../src/cart.js";
 

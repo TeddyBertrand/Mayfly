@@ -1,3 +1,5 @@
+// The GitHub REST client for the App: requests, error handling and cached installation tokens.
+
 package github
 
 import (

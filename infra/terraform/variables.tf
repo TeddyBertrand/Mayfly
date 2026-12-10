@@ -1,3 +1,5 @@
+# Input variables of the host: region, size, access, names and the Mayfly settings it runs with.
+
 variable "location" {
   description = "Azure region; denmarkeast is the only allowed region with B-series quota (decision 016)."
   type        = string

@@ -1,3 +1,5 @@
+// Tests the bench command: compare verdicts, summary rows and argument validation.
+
 package main
 
 import (

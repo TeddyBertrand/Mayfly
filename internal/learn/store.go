@@ -1,3 +1,5 @@
+// Keeps the learned toolchains in memory and in a JSON file.
+
 package learn
 
 import (

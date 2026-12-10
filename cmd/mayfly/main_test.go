@@ -1,3 +1,5 @@
+// Tests the version flags of the mayfly command.
+
 package main
 
 import (

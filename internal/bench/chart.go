@@ -1,3 +1,5 @@
+// The geometry of a run's bar chart: axis ticks and a bar per cell, for the SVG templates.
+
 package bench
 
 import (

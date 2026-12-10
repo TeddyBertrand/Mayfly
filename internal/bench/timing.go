@@ -1,3 +1,5 @@
+// Measures the three durations of a completed job from GitHub's timestamps.
+
 package bench
 
 import (

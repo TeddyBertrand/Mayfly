@@ -1,3 +1,5 @@
+// The provisioner's settings, their defaults and how they are read from the environment.
+
 package config
 
 import (

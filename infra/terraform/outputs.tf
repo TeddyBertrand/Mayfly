@@ -1,3 +1,5 @@
+# Values printed after apply: the host's address, DNS name, webhook URL and SSH command.
+
 output "public_ip" {
   description = "Public IPv4 address of the host."
   value       = azurerm_public_ip.host.ip_address

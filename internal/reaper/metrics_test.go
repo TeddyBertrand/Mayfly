@@ -1,3 +1,5 @@
+// Tests that the reaper counts removed workers, deleted registrations and stuck jobs by reason.
+
 package reaper
 
 import (

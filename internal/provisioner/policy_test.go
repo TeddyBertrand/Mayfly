@@ -1,3 +1,5 @@
+// Tests the repository policy cache and what happens to jobs from a refused repository.
+
 package provisioner
 
 import (

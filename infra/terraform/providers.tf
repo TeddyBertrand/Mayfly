@@ -1,3 +1,5 @@
+# Provider settings for Azure (azurerm).
+
 provider "azurerm" {
   features {}
 

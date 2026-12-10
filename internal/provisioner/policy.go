@@ -1,3 +1,5 @@
+// Decides which repositories Mayfly serves, caching each GitHub verdict for a short time.
+
 package provisioner
 
 import (
