@@ -99,7 +99,6 @@ type containerSpec struct {
 	Env        []string          `json:"Env"`
 	Labels     map[string]string `json:"Labels"`
 	HostConfig struct {
-		AutoRemove  bool              `json:"AutoRemove"`
 		NetworkMode string            `json:"NetworkMode,omitempty"`
 		Tmpfs       map[string]string `json:"Tmpfs,omitempty"`
 		Memory      int64             `json:"Memory,omitempty"`
@@ -155,10 +154,11 @@ func (e *engine) createContainer(ctx context.Context, name string, spec containe
 	return out.ID, nil
 }
 
-// waitRemoved registers a wait for the container's removal and returns once the daemon accepted it.
-// The returned function blocks until removal and reports the exit code.
-func (e *engine) waitRemoved(ctx context.Context, id string) (func() (int, error), error) {
-	resp, err := e.send(ctx, http.MethodPost, "/containers/"+id+"/wait?condition=removed", nil)
+// waitExit registers a wait for the container's next exit and returns once the daemon accepted it.
+// The returned function blocks until the exit and reports the exit code; the container stays for reading.
+func (e *engine) waitExit(ctx context.Context, id string) (func() (int, error), error) {
+	// next-exit, not not-running: registered before start, not-running would return at once.
+	resp, err := e.send(ctx, http.MethodPost, "/containers/"+id+"/wait?condition=next-exit", nil)
 	if err != nil {
 		return nil, &connError{fmt.Errorf("docker wait: %w", err)}
 	}
@@ -197,10 +197,17 @@ func (e *engine) removeContainer(ctx context.Context, id string) error {
 	}
 	var ee *engineError
 	if errors.As(err, &ee) && ee.Status == http.StatusConflict {
-		// 409 means AutoRemove is already deleting it.
+		// 409 means a removal is already in progress, for example from the reaper.
 		return nil
 	}
 	return err
+}
+
+// containerChanges lists the paths the container added, modified or deleted on its disk since it was created.
+func (e *engine) containerChanges(ctx context.Context, id string) ([]Change, error) {
+	var out []Change
+	err := e.call(ctx, "changes", http.MethodGet, "/containers/"+id+"/changes", nil, &out, http.StatusOK)
+	return out, err
 }
 
 // networkExists reports whether a network called name exists.

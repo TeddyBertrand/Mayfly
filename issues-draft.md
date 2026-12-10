@@ -498,9 +498,11 @@ Feasibility check on the host (KVM available, kernel, rootfs).
 
 ## M8 - Beyond the demo: coverage and real load
 
-After 1.0.0, the benchmarks still flatter Mayfly: two workloads whose toolchains the worker image bakes, one job at a time, one host size. M8 keeps Mayfly fast beyond those workloads and measures it under real load. Suggested order: #209 first, so every later run is visible, then #205 for a baseline before #203; then #203 with #204, #206, #208, #207. #210 can come at any point; the earlier it lands, the more of these runs are watched live.
+After 1.0.0, the benchmarks still flatter Mayfly: two workloads whose toolchains the worker image bakes, one job at a time, one host size. M8 keeps Mayfly fast beyond those workloads and measures it under real load. Suggested order: #209 first, so every later run is visible, then #203 with #204, #206, #208, #207. #210 can come at any point; the earlier it lands, the more of these runs are watched live.
 
-### [bench] Python and apt workload in the demo repo (#205)
+### **dropped** [bench] Python and apt workload in the demo repo (#205)
+Closed as not planned: the cibench workloads in `bench/demo` (black, flask, pydantic) already cover Python jobs, and all benchmark runs happen once in #220.
+
 Every benchmark so far uses Go and Node, the two toolchains the worker image bakes. Add a `python-test` workload in `bench/demo/python` that uses neither: `setup-python` on a version not in the image, `sudo apt-get install`, `pip install`, `pytest`, with the usual `runner` input. Measured on hosted and mayfly before #203 lands.
 - [ ] Workload and workflow in `bench/demo` and `mayfly-demo`
 - [ ] Baseline run recorded in `bench/results` and `docs/benchmarks.md`, before #203

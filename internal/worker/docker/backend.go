@@ -42,8 +42,9 @@ const (
 	removeTimeout = 30 * time.Second
 )
 
-// Backend runs each worker as a Docker container that is removed when its job ends.
+// Backend runs each worker as a Docker container that is read, then removed, when its job ends.
 type Backend struct {
+	observer Observer
 	eng      *engine
 	image    string
 	network  string
@@ -84,6 +85,8 @@ type Options struct {
 	Owner string
 	// Metrics receives worker start retries; nil uses unregistered ones.
 	Metrics *metrics.Mayfly
+	// Observer receives each finished job's disk changes; nil skips reading them.
+	Observer Observer
 }
 
 // New returns a Backend that runs workers as configured by opts.
@@ -94,7 +97,7 @@ func New(opts Options, logger *slog.Logger) *Backend {
 	}
 	return &Backend{
 		eng: newSocketEngine(opts.Socket), image: opts.Image, network: opts.Network, cacheURL: opts.CacheURL, tmpfs: opts.TmpfsBytes, limits: opts.Limits, proxyEnv: proxyEnv(opts), cmd: []string{runnerCommand},
-		timeout: opts.Timeout, logger: logger, retry: retry.Default, owner: opts.Owner,
+		timeout: opts.Timeout, logger: logger, retry: retry.Default, owner: opts.Owner, observer: opts.Observer,
 		retries: m.Retries.WithLabelValues(metrics.OpWorkerStart),
 	}
 }
@@ -111,7 +114,8 @@ func proxyEnv(opts Options) []string {
 	return env
 }
 
-// Run starts a runner container for spec, waits for it to finish, and always removes it.
+// Run starts a runner container for spec, waits for it to exit, hands its disk changes to the
+// Observer when the job ran to its end, and always removes it.
 func (b *Backend) Run(ctx context.Context, spec worker.Spec) error {
 	log := b.logger.With(logkey.JobID, spec.JobID, logkey.RunnerName, spec.RunnerName, logkey.Image, b.image)
 	ctx, cancel := context.WithTimeout(ctx, b.timeout)
@@ -152,6 +156,7 @@ func (b *Backend) Run(ctx context.Context, spec worker.Spec) error {
 	}
 	// The runner exits 0 even when it fails; the job result is reported to GitHub, not here.
 	log.Info("worker finished", logkey.ExitCode, exit)
+	b.observe(ctx, id, spec, log)
 	return nil
 }
 
@@ -178,14 +183,13 @@ func (b *Backend) containerSpec(spec worker.Spec) containerSpec {
 	cs.HostConfig.Tmpfs, tmpfsEnv = tmpfsSpec(b.tmpfs)
 	cs.Env = append(cs.Env, tmpfsEnv...)
 	cs.Env = append(cs.Env, b.proxyEnv...)
-	cs.HostConfig.AutoRemove = true
 	cs.HostConfig.NetworkMode = b.network
 	applyLimits(&cs, b.limits)
 	return cs
 }
 
 // start makes sure the image is present, then creates and starts the container, as one retryable attempt.
-// On success it returns the container ID, the wait for its removal, and the function that ends that wait.
+// On success it returns the container ID, the wait for its exit, and the function that ends that wait.
 // On failure it leaves nothing behind, so the next attempt starts clean.
 func (b *Backend) start(ctx context.Context, spec worker.Spec, log *slog.Logger) (string, func() (int, error), context.CancelFunc, error) {
 	if err := b.ensureImage(ctx, log); err != nil {
@@ -217,7 +221,7 @@ func (b *Backend) start(ctx context.Context, spec worker.Spec, log *slog.Logger)
 		b.remove(id, log)
 		return "", nil, nil, err
 	}
-	waitDone, err := b.eng.waitRemoved(wctx, id)
+	waitDone, err := b.eng.waitExit(wctx, id)
 	if err != nil {
 		return fail("worker wait failed", err)
 	}

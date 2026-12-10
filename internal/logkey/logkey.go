@@ -58,6 +58,7 @@ const (
 	Image       = "image"
 	Network     = "network"
 	ExitCode    = "exit_code"
+	Changes     = "changes"
 )
 
 // Keys for the reaper.
