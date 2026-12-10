@@ -11,7 +11,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `.env.example` (31): Copy to .env (gitignored) and fill in.
 - `.gitignore` (16): Build output, secrets and local state kept out of Git.
 - `.golangci.yml` (25): Lint settings: vet, staticcheck, errcheck and the no-magic-values checks (docs/go-conventions.md).
-- `CLAUDE.md` (87): Mayfly: working rules
+- `CLAUDE.md` (89): Mayfly: working rules
 - `Dockerfile` (24): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
 - `LICENSE` (21)
 - `Makefile` (89): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
