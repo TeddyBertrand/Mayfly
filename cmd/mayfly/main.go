@@ -12,6 +12,7 @@ import (
 
 	"github.com/TeddyBertrand/Mayfly/internal/config"
 	"github.com/TeddyBertrand/Mayfly/internal/github"
+	"github.com/TeddyBertrand/Mayfly/internal/learn"
 	"github.com/TeddyBertrand/Mayfly/internal/logkey"
 	"github.com/TeddyBertrand/Mayfly/internal/metrics"
 	"github.com/TeddyBertrand/Mayfly/internal/ops"
@@ -42,6 +43,20 @@ func main() {
 		logger.Error("mayfly failed", logkey.Err, err)
 		os.Exit(1)
 	}
+}
+
+// newObserver returns the learner saving to path, or nil when path is empty. An unreadable list is
+// logged and starts over, since jobs run fine without it.
+func newObserver(path string, logger *slog.Logger) docker.Observer {
+	if path == "" {
+		return nil
+	}
+	store, err := learn.Open(path)
+	if err != nil {
+		logger.Warn("learned list unreadable, starting empty", logkey.Err, err)
+	}
+	logger.Info("learning toolchains from jobs", logkey.File, path, logkey.Total, len(store.Toolchains()))
+	return learn.NewLearner(store, logger)
 }
 
 // run builds every component and blocks until shutdown completes.
@@ -80,6 +95,7 @@ func run(logger *slog.Logger) error {
 		Limits:     docker.Limits{MemoryBytes: pcfg.WorkerMemoryBytes, NanoCPUs: pcfg.WorkerNanoCPUs, Pids: int64(pcfg.WorkerPids)},
 		GoProxyURL: pcfg.GoProxyURL, NPMRegistryURL: pcfg.NPMRegistryURL,
 		Timeout: pcfg.WorkerTimeout + pcfg.PoolIdleTimeout, Owner: instance, Metrics: m,
+		Observer: newObserver(pcfg.LearnedFile, logger),
 	}, logger)
 	prov := provisioner.New(gh, backend, provisioner.Options{
 		Labels: rcfg.RunnerLabels, Workers: pcfg.Workers, QueueSize: pcfg.QueueSize, HostTag: pcfg.HostTag, Metrics: m,
