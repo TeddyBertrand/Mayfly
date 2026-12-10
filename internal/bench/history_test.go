@@ -1,3 +1,5 @@
+// Tests the history table's columns, workflow order, empty steps and relative widths.
+
 package bench
 
 import (

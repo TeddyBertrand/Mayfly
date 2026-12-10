@@ -1,3 +1,5 @@
+// Tests the manifest against the committed CSVs and the problems its check reports.
+
 package bench
 
 import (

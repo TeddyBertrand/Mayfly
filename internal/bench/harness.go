@@ -1,3 +1,5 @@
+// The benchmark harness: dispatches workflow runs one at a time and records each job's timing.
+
 package bench
 
 import (

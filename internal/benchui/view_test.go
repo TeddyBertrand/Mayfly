@@ -1,3 +1,5 @@
+// Tests the page wording: sweep names, findings against GitHub's computers and run names.
+
 package benchui
 
 import (

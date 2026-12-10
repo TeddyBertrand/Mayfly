@@ -1,3 +1,5 @@
+// The demo repository's benchmark workflows: listing them, job templates and saving new ones.
+
 package benchui
 
 import (

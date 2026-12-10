@@ -1,3 +1,5 @@
+// Tests the manager's runs: state, results, refusing a second start and stopping.
+
 package benchui
 
 import (

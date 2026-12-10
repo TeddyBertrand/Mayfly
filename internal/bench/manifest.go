@@ -1,3 +1,5 @@
+// The manifest of published benchmark runs, grouped as in docs/benchmarks.md.
+
 package bench
 
 import (

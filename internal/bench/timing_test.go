@@ -1,3 +1,5 @@
+// Tests the job duration measurements and their error cases.
+
 package bench
 
 import (

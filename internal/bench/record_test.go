@@ -1,3 +1,5 @@
+// Tests that records round-trip through CSV and which of them count in summaries.
+
 package bench
 
 import (

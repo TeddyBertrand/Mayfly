@@ -1,3 +1,5 @@
+// Builds what the benchmark pages show: the start form, estimates, findings and past runs.
+
 package benchui
 
 import (

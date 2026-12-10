@@ -1,3 +1,5 @@
+// Tests the chart axis step and the bar, whisker and row layout.
+
 package bench
 
 import (

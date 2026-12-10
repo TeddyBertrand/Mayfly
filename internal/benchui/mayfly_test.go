@@ -1,3 +1,5 @@
+// Tests switching the Mayfly instance against a fake Docker.
+
 package benchui
 
 import (

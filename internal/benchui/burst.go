@@ -1,3 +1,5 @@
+// Bursts of identical jobs: their times and what Mayfly did to serve them.
+
 package benchui
 
 import (

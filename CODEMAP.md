@@ -78,7 +78,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `go.mod` (11)
 - `notes.go` (100): Package notes is a small in-memory notes API, the Go workload of the Mayfly demo repo.
-- `notes_test.go` (100): tests TestCreate, TestCreateThenGet, TestGetUnknown, TestConcurrentAdd
+- `notes_test.go` (102): Tests the notes API: creating, reading back and the status codes for bad input.
 
 ## bench/demo/go/cmd/notes/
 
@@ -99,16 +99,16 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## cmd/bench/
 
 - `main.go` (397): Command bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
-- `main_test.go` (157): tests TestCompare, TestSummary, TestRunErrors, TestRunRefusesOverwrite, TestServeHosts +2
+- `main_test.go` (159): Tests the bench command: compare verdicts, summary rows and argument validation.
 
 ## cmd/mayfly/
 
-- `healthcheck.go` (61): defines healthcheckTimeout, runHealthcheck, healthURL, healthcheck
-- `healthcheck_test.go` (49): tests TestHealthURL, TestHealthcheck
-- `instance.go` (19): defines instanceIDBytes, newInstanceID
+- `healthcheck.go` (63): The --healthcheck flag: asks the running server's /healthz, for the container healthcheck.
+- `healthcheck_test.go` (51): Tests the health URL built from the listen address and that only a 200 answer is healthy.
+- `instance.go` (21): Generates the random instance ID that lets the reaper tell a process's workers from orphans.
 - `main.go` (131): Command mayfly runs the receiver and the provisioner in one process, joined by an in-memory job queue, with the ops e...
-- `main_test.go` (29): tests TestPrintVersion
-- `version.go` (20): defines version, printVersion
+- `main_test.go` (31): Tests the version flags of the mayfly command.
+- `version.go` (22): The release version, set at build time, and the --version flag that prints it.
 
 ## cmd/reaper/
 
@@ -181,40 +181,40 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/bench/
 
-- `chart.go` (127): defines Chart, Tick, Bar, NewChart, chartWidth +13
-- `chart_test.go` (65): tests TestTickStep, TestNewChart, TestNewChartEmptyCell
-- `harness.go` (343): defines RunsOnInput, ConclusionTimedOut, ConclusionForeign, MayflyRunner, API +22
-- `harness_test.go` (346): tests TestHarnessRun, TestHarnessOneTimeout, TestHarnessTimeoutsInARow, TestHarnessJobNeverCompletes, TestHarnessOneForeign +6
-- `history.go` (65): defines History, HistoryRow, HistoryCell, BuildHistory, percentScale
-- `history_test.go` (61): tests TestBuildHistory, TestRealHistory
-- `manifest.go` (137): defines ManifestFile, Manifest, Section, Run, Excluded +7
-- `manifest_test.go` (102): tests TestRealManifest, TestReadManifestUnknownField, TestManifestCheck, TestAnchor, TestRealHeadings
-- `record.go` (128): defines ConclusionSuccess, Record, Record.Counts, Writer, NewWriter +6
-- `record_test.go` (76): tests TestRecordRoundTrip, TestReadRecordsErrors, TestCounts
-- `report.go` (133): defines Cell, CellSummary, Summaries, WriteSummary, Comparison +4
-- `report_test.go` (97): tests TestSummaries, TestWriteSummary, TestCompare, TestWriteComparison
-- `runners.go` (166): defines RunnersFile, KindHosted, KindMayfly, KindSelfHosted, RunnerDef +12
-- `runners_test.go` (67): tests TestRealCatalog, TestReadCatalogErrors, TestCatalogAddSaveLabels
-- `schedule.go` (24): defines Item, Schedule
-- `schedule_test.go` (37): tests TestSchedule, TestScheduleEmpty
+- `chart.go` (129): The geometry of a run's bar chart: axis ticks and a bar per cell, for the SVG templates.
+- `chart_test.go` (67): Tests the chart axis step and the bar, whisker and row layout.
+- `harness.go` (345): The benchmark harness: dispatches workflow runs one at a time and records each job's timing.
+- `harness_test.go` (348): Tests the harness against a fake GitHub API: dispatching, polling and failures.
+- `history.go` (67): Builds the history table: the Mayfly median of each workflow at each marked step.
+- `history_test.go` (63): Tests the history table's columns, workflow order, empty steps and relative widths.
+- `manifest.go` (139): The manifest of published benchmark runs, grouped as in docs/benchmarks.md.
+- `manifest_test.go` (104): Tests the manifest against the committed CSVs and the problems its check reports.
+- `record.go` (130): One measured job as a CSV row, with the writer and reader for those files.
+- `record_test.go` (78): Tests that records round-trip through CSV and which of them count in summaries.
+- `report.go` (135): Groups records into cells, summarizes them, writes the summary and compares two runs.
+- `report_test.go` (99): Tests grouping, summary rows and the comparison tolerance.
+- `runners.go` (168): The catalog of runner types a benchmark can run on, read from and saved to JSON.
+- `runners_test.go` (69): Tests the runner catalog: the committed one, bad entries and adding a runner.
+- `schedule.go` (26): Builds the order of benchmark runs: every workflow on every runner, cycling through the runners.
+- `schedule_test.go` (39): Tests the round-robin schedule and which iterations are warm-up.
 - `stats.go` (60): Package bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
-- `stats_test.go` (68): tests TestSummarize, TestSummarizeKeepsInput, TestRelDiff
-- `timing.go` (54): defines Timing, Measure, setupJobStep, firstWorkflowStep
-- `timing_test.go` (51): tests TestMeasure
+- `stats_test.go` (70): Tests the median, p90, min, max and relative difference statistics.
+- `timing.go` (56): Measures the three durations of a completed job from GitHub's timestamps.
+- `timing_test.go` (53): Tests the job duration measurements and their error cases.
 
 ## internal/benchui/
 
-- `burst.go` (262): defines Burst, Burst.PeakMB, Probe, Probe.Watch, BurstsFile +18
-- `jobs.go` (274): defines Job, Template, RepoAPI, JobStore, NewJobStore +19
-- `jobs_test.go` (184): tests TestJobStoreList, TestJobStoreSaveRefusesExisting, TestJobStoreSaveWithoutWorkflowScope, TestRenderWorkflow, TestRenderWorkflowErrors +2
+- `burst.go` (264): Bursts of identical jobs: their times and what Mayfly did to serve them.
+- `jobs.go` (276): The demo repository's benchmark workflows: listing them, job templates and saving new ones.
+- `jobs_test.go` (186): Tests listing and saving benchmark workflows against a fake repository.
 - `manager.go` (359): Package benchui serves bench serve: a local web UI that starts a benchmark and shows each job as it lands.
-- `manager_test.go` (337): tests TestManagerRun, TestManagerBusyAndStop, TestManagerRunError, TestManagerStages, TestManagerBursts +3
-- `mayfly.go` (361): defines ImageRepo, Docker, Mayfly, NewMayfly, Mayfly.Prepare +38
-- `mayfly_test.go` (226): tests TestMayflyPrepareAndRestore, TestMayflyPrepareOldVersion, TestMayflyPrepareSettings, TestMayflyPrepareErrors, TestLess
-- `server.go` (597): defines Options, Server, NewServer, LoopbackHosts, Server.ServeHTTP +30
-- `server_test.go` (460): tests TestGuard, TestLoopbackHosts, TestHome, TestHomeGroups, TestHomeVersions +11
-- `view.go` (630): defines Form, recentJobs, percentScale, unlistedHeading, startedLayout +51
-- `view_test.go` (92): tests TestSweepNames, TestFindings, TestRunName, TestEstimateCounts
+- `manager_test.go` (339): Tests the manager's runs: state, results, refusing a second start and stopping.
+- `mayfly.go` (363): Swaps the Mayfly instance that receives the webhooks for a chosen release, and back.
+- `mayfly_test.go` (228): Tests switching the Mayfly instance against a fake Docker.
+- `server.go` (599): The benchmark UI's HTTP server: pages, live updates and the host and origin checks.
+- `server_test.go` (462): Tests the benchmark UI server: its host and origin guard, pages and forms.
+- `view.go` (632): Builds what the benchmark pages show: the start form, estimates, findings and past runs.
+- `view_test.go` (94): Tests the page wording: sweep names, findings against GitHub's computers and run names.
 
 ## internal/benchui/jobs/
 
