@@ -30,16 +30,25 @@ type Change struct {
 	Kind ChangeKind `json:"Kind"`
 }
 
-// Observer receives what a worker's job changed on disk, after the job ran to its end and before
-// the container is removed. Changes and files are written by the job, so an Observer treats them as untrusted.
-// files is only valid during the call.
+// Finished describes a worker whose job ran to its end. Everything on its disk was written by the job,
+// so an Observer treats Changes and Files as untrusted.
+type Finished struct {
+	// Changes are the paths the job added, modified or deleted.
+	Changes []Change
+	// Files reads the stopped container's files, and is only valid during the Observe call.
+	Files FileReader
+	// Started is when Mayfly began starting the worker, so a log entry older than this predates the job.
+	Started time.Time
+}
+
+// Observer receives a finished worker before its container is removed.
 type Observer interface {
-	Observe(ctx context.Context, spec worker.Spec, changes []Change, files FileReader)
+	Observe(ctx context.Context, spec worker.Spec, fin Finished)
 }
 
 // observe hands the stopped container's changes and a file reader to the Observer; a failure is logged, never returned,
 // since learning must not fail a job.
-func (b *Backend) observe(ctx context.Context, id string, spec worker.Spec, log *slog.Logger) {
+func (b *Backend) observe(ctx context.Context, id string, spec worker.Spec, started time.Time, log *slog.Logger) {
 	if b.observer == nil {
 		return
 	}
@@ -51,5 +60,5 @@ func (b *Backend) observe(ctx context.Context, id string, spec worker.Spec, log 
 		return
 	}
 	log.Debug("worker changes read", logkey.Changes, len(changes))
-	b.observer.Observe(ctx, spec, changes, containerFiles{eng: b.eng, id: id})
+	b.observer.Observe(ctx, spec, Finished{Changes: changes, Files: containerFiles{eng: b.eng, id: id}, Started: started})
 }

@@ -34,11 +34,11 @@ func NewLearner(store *Store, logger *slog.Logger) *Learner {
 }
 
 // Observe learns the toolchains a job added to the tool cache and logs those Mayfly cannot learn.
-func (l *Learner) Observe(_ context.Context, spec worker.Spec, changes []docker.Change, _ docker.FileReader) {
+func (l *Learner) Observe(_ context.Context, spec worker.Spec, fin docker.Finished) {
 	log := l.logger.With(logkey.JobID, spec.JobID, logkey.RunnerName, spec.RunnerName, logkey.Repo, spec.Repo)
 	var found []Toolchain
 	var skipped []string
-	for _, c := range changes {
+	for _, c := range fin.Changes {
 		if c.Kind != docker.ChangeAdded {
 			continue
 		}

@@ -19,14 +19,17 @@ type recordingObserver struct {
 	mu    sync.Mutex
 	specs []worker.Spec
 	got   [][]Change
+	// started holds each call's Started time.
+	started []time.Time
 }
 
 // Observe records spec and changes.
-func (o *recordingObserver) Observe(_ context.Context, spec worker.Spec, changes []Change, _ FileReader) {
+func (o *recordingObserver) Observe(_ context.Context, spec worker.Spec, fin Finished) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.specs = append(o.specs, spec)
-	o.got = append(o.got, changes)
+	o.got = append(o.got, fin.Changes)
+	o.started = append(o.started, fin.Started)
 }
 
 // TestRunObservesChanges checks the order wait, start, changes, remove and that the observer gets the parsed changes.
@@ -37,8 +40,12 @@ func TestRunObservesChanges(t *testing.T) {
 	obs := &recordingObserver{}
 	b.observer = obs
 
+	before := time.Now()
 	if err := b.Run(context.Background(), testSpec); err != nil {
 		t.Fatal(err)
+	}
+	if len(obs.started) != 1 || obs.started[0].Before(before) || obs.started[0].After(time.Now()) {
+		t.Errorf("observer start times = %v, want one within the run", obs.started)
 	}
 	want := []string{"inspect-image", "create", "wait", "start", "changes", "remove"}
 	if got := f.callList(); !reflect.DeepEqual(got, want) {
