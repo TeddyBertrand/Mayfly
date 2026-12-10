@@ -1,3 +1,5 @@
+// Reports mayfly jobs stuck in queued, with a reason based on whether Mayfly answered.
+
 package reaper
 
 import (

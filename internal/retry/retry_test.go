@@ -1,3 +1,5 @@
+// Tests retrying with backoff: success, recovery, giving up, permanent errors and Retry-After.
+
 package retry
 
 import (

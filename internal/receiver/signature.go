@@ -1,3 +1,5 @@
+// Verifies GitHub's X-Hub-Signature-256 webhook signature.
+
 package receiver
 
 import (

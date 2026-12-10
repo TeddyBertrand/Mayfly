@@ -1,3 +1,5 @@
+// Deletes mayfly runner registrations that stayed offline with no container claiming them.
+
 package reaper
 
 import (

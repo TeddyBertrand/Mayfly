@@ -1,3 +1,5 @@
+// Decodes workflow_job webhook payloads into the fields Mayfly reads.
+
 package receiver
 
 import (

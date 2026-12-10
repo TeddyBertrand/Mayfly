@@ -1,3 +1,5 @@
+// Tests that the server starts, answers a request and shuts down cleanly when cancelled.
+
 package httpserve
 
 import (

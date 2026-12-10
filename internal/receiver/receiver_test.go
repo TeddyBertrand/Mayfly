@@ -1,3 +1,5 @@
+// Tests the webhook handler: status codes, job handoffs and redelivery.
+
 package receiver
 
 import (

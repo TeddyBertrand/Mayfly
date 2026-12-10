@@ -272,13 +272,13 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## internal/httpserve/
 
 - `httpserve.go` (63): Package httpserve runs Mayfly's HTTP servers with timeouts against slow clients and a graceful shutdown.
-- `httpserve_test.go` (47): tests TestServeShutsDownOnCancel
+- `httpserve_test.go` (49): Tests that the server starts, answers a request and shuts down cleanly when cancelled.
 
 ## internal/learn/
 
-- `learn_test.go` (187): tests TestParseMarker, TestObserve, TestObserveNothing, TestObserveCapsSkippedLogs, TestObserveSaveFailure +3
-- `learner.go` (80): defines Learner, NewLearner, Learner.Observe, maxLoggedSkips, maxLoggedName +2
-- `store.go` (126): defines Entry, Store, Open, Store.Toolchains, Store.Add +5
+- `learn_test.go` (189): Tests learning toolchains from the tool cache markers a job leaves behind.
+- `learner.go` (82): Records the toolchains finished jobs installed, so a later worker image can hold them.
+- `store.go` (128): Keeps the learned toolchains in memory and in a JSON file.
 - `toolchain.go` (70): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
 
 ## internal/logkey/
@@ -287,16 +287,16 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/metrics/
 
-- `cost.go` (17): defines Mayfly.RegisterHostPrice
-- `cost_test.go` (26): tests TestRegisterHostPrice
+- `cost.go` (19): Exports the host's hourly price as a metric, for the cost panel (decision 034).
+- `cost_test.go` (28): Tests exporting the host price metric, including a zero price and a nil registry.
 - `metrics.go` (176): Package metrics defines every Prometheus metric Mayfly exposes, so names, units and buckets live in one place (decisi...
-- `metrics_test.go` (54): tests TestHandlerServesEveryMetric, TestNilRegistererIsReusable
-- `pool.go` (88): defines PoolHit, PoolMissEmpty, PoolMissMax, PoolMissUnresolved, PoolRepo +14
+- `metrics_test.go` (56): Tests that one registry serves every metric and that unregistered metrics can be built twice.
+- `pool.go` (90): Metrics for the warm pool: how requests were served and how many runners it holds.
 
 ## internal/ops/
 
 - `ops.go` (47): Package ops serves Mayfly's operational endpoints on a listener that is never exposed to the internet (decision 018).
-- `ops_test.go` (61): tests TestHealthzReportsInstance, TestHealthzOmitsEmptyInstance, TestRoutes
+- `ops_test.go` (63): Tests the ops listener's /healthz and /metrics routes.
 
 ## internal/provisioner/
 
@@ -317,31 +317,31 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/reaper/
 
-- `github_test.go` (171): tests TestStaleRegistrationWindow, TestRegistrationsNeverDeleted, TestRemovedContainerFreesRegistration, TestStaleWindowRestarts, TestGitHubFailuresAreSafe +1
-- `metrics_test.go` (75): tests TestEveryReasonHasALabel, TestReasonsPreset, TestSweepMetrics
-- `owner.go` (37): defines HealthOwner
+- `github_test.go` (173): Tests how the reaper treats stale runner registrations, including the stale window.
+- `metrics_test.go` (77): Tests that the reaper counts removed workers, deleted registrations and stuck jobs by reason.
+- `owner.go` (39): Reads which Mayfly instance owns the workers, from its /healthz endpoint.
 - `reaper.go` (160): Package reaper destroys leaked or stuck workers as a safety net.
-- `reaper_test.go` (297): tests TestSweepRules, TestProvisionerKilledMidJob, TestOwnerUnreachable, TestSweepErrors, TestHealthOwner +1
-- `reason.go` (71): defines ReasonMaxAge, ReasonOwnerGone, ReasonOwnerUnreachable, ReasonRunnerGone, ReasonRunnerOffline +5
-- `registrations.go` (59): defines Reaper.sweepRegistrations
-- `stuck.go` (51): defines Reaper.sweepStuck
+- `reaper_test.go` (299): Tests the reaper sweep: which containers and registrations it removes and which it keeps.
+- `reason.go` (73): The reasons a worker is removed or a job is reported stuck, with their metric labels.
+- `registrations.go` (61): Deletes mayfly runner registrations that stayed offline with no container claiming them.
+- `stuck.go` (53): Reports mayfly jobs stuck in queued, with a reason based on whether Mayfly answered.
 
 ## internal/receiver/
 
-- `dedupe.go` (68): defines Deduper, MemoryDeduper, NewMemoryDeduper, MemoryDeduper.Seen, MemoryDeduper.Forget +2
-- `dedupe_test.go` (59): tests TestMemoryDeduperRepeatAndExpiry, TestMemoryDeduperConcurrent
-- `event.go` (57): defines workflowJobEvent, parseWorkflowJob
-- `event_test.go` (72): tests TestParseWorkflowJob
+- `dedupe.go` (70): Remembers webhook delivery IDs so a repeated delivery is processed only once.
+- `dedupe_test.go` (61): Tests the delivery deduper: repeats, expiry and concurrent calls.
+- `event.go` (59): Decodes workflow_job webhook payloads into the fields Mayfly reads.
+- `event_test.go` (74): Tests decoding of valid, partial and malformed workflow_job payloads.
 - `receiver.go` (40): Package receiver receives GitHub webhooks and decides when a worker is needed.
-- `receiver_test.go` (231): tests TestWebhookHandoffFailure, TestWebhookDispatch, TestWebhookSameDeliveryTwice, TestHandlerRoutes, TestWebhookSignatureAndLimit +1
-- `server.go` (128): defines Webhook, NewHandler, maxWebhookBody, headerDelivery, headerEvent +5
-- `signature.go` (26): defines VerifySignature, signaturePrefix
-- `signature_test.go` (47): tests TestVerifySignature
+- `receiver_test.go` (233): Tests the webhook handler: status codes, job handoffs and redelivery.
+- `server.go` (130): The receiver's HTTP handler: verifies webhook deliveries and hands queued jobs off.
+- `signature.go` (28): Verifies GitHub's X-Hub-Signature-256 webhook signature.
+- `signature_test.go` (49): Tests signature verification: valid, invalid, missing and tampered cases.
 
 ## internal/retry/
 
 - `retry.go` (109): Package retry runs an operation again after temporary failures, with exponential backoff and jitter.
-- `retry_test.go` (111): tests TestDo, TestDoStopsOnContextCancel, TestBackoffLimits, TestBackoffJitterInRange
+- `retry_test.go` (113): Tests retrying with backoff: success, recovery, giving up, permanent errors and Retry-After.
 
 ## internal/worker/
 
@@ -367,7 +367,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## internal/workflow/
 
 - `job.go` (55): Package workflow holds the GitHub workflow job as Mayfly sees it, shared by the receiver, provisioner and reaper.
-- `job_test.go` (28): tests TestMatchesLabels
+- `job_test.go` (30): Tests the label matching that decides whether a job is meant for Mayfly.
 
 ## scripts/
 

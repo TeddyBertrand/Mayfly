@@ -1,3 +1,5 @@
+// Reads which Mayfly instance owns the workers, from its /healthz endpoint.
+
 package reaper
 
 import (

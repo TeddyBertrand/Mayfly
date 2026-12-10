@@ -1,3 +1,5 @@
+// Tests learning toolchains from the tool cache markers a job leaves behind.
+
 package learn
 
 import (

@@ -1,3 +1,5 @@
+// Tests decoding of valid, partial and malformed workflow_job payloads.
+
 package receiver
 
 import (

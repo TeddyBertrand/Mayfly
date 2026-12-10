@@ -1,3 +1,5 @@
+// Tests signature verification: valid, invalid, missing and tampered cases.
+
 package receiver
 
 import (

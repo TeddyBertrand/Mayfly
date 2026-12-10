@@ -1,3 +1,5 @@
+// Tests the reaper sweep: which containers and registrations it removes and which it keeps.
+
 package reaper
 
 import (
