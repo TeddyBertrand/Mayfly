@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -84,6 +85,8 @@ type ProvisionerConfig struct {
 	TrustedPublicRepos []string
 	// HostTag marks this host in runner names, so a benchmark can spot jobs taken by another instance (decision 031).
 	HostTag string
+	// LearnedFile is where the toolchains jobs install are remembered (decision 036); empty turns learning off.
+	LearnedFile string
 }
 
 // LoadProvisioner reads the provisioner settings through getenv and readFile, applying defaults
@@ -160,6 +163,10 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	}
 	if cfg.HostTag, err = parseHostTag(getenv("MAYFLY_HOST_TAG")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_HOST_TAG: %w", err)
+	}
+	cfg.LearnedFile = getenv("MAYFLY_LEARNED_FILE")
+	if cfg.LearnedFile != "" && !filepath.IsAbs(cfg.LearnedFile) {
+		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_LEARNED_FILE: must be an absolute path, got %q", cfg.LearnedFile)
 	}
 	return cfg, nil
 }
