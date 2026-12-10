@@ -70,7 +70,7 @@ crash:
 	pkill -9 -f 'mayfly-dev\.[A-Za-z0-9]+/mayfly$$'
 
 # codemap is a separate tool (github.com/TeddyBertrand/codemap), pinned here; bump the version to upgrade it.
-CODEMAP_VERSION ?= v0.1.0
+CODEMAP_VERSION ?= v0.2.0
 CODEMAP ?= go run github.com/TeddyBertrand/codemap/cmd/codemap@$(CODEMAP_VERSION)
 
 # codemap writes CODEMAP.md from the staged files, so git add first; the pre-commit hook does both.

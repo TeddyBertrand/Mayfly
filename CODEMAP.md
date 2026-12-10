@@ -36,7 +36,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## .githooks/
 
-- `pre-commit` (5)
+- `pre-commit` (5): Refresh CODEMAP.md from the staged files and stage it, and nothing else.
 
 ## .github/workflows/
 
