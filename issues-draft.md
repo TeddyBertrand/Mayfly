@@ -525,6 +525,15 @@ Third part of #203. A builder turns the learned toolchains into a worker image `
 - [x] A failed build is reported as an error
 - [x] Decision 036 updated with the download-in-build choice
 
+### **done** [worker] Rebuild the learned worker image when the learned list changes (#230)
+Fourth part of #203. A loop builds the learned image at startup and after a quiet period following a newly learned toolchain, new workers start from it (falling back to the configured image if it vanishes), and superseded learned images are removed once unused. `MAYFLY_LEARNED_QUIET` sets the wait; `0` turns rebuilding off. Dropping toolchains unused for some days is deferred until Mayfly can see that a baked toolchain is used. Decision 036.
+- [x] A newly learned toolchain leads to a rebuilt image after the quiet period, and not before
+- [x] An unchanged list builds nothing
+- [x] Workers started after a build use the learned image; a missing learned image falls back to the base
+- [x] The superseded learned image is removed once unused
+- [x] A failed build is logged and retried, and never stops jobs
+- [x] Decision 036 updated with the trigger choices
+
 ### [worker] Turn worker tmpfs on by default (#204)
 The tmpfs benchmark showed every cell about 1 s faster on 12-14 s jobs, so the default of decision 029 is reversed. The default budget stays below `MAYFLY_WORKER_MEMORY`, and `0` keeps workers on disk. Open point: action learning (decision 036) reads `_work/_actions`, which is gone when `_work` is on tmpfs.
 - [ ] tmpfs is on by default in mayfly and Terraform, and can be turned off

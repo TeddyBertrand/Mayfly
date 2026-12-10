@@ -31,6 +31,8 @@ const (
 	nanosPerCPU = 1e9
 	// DefaultPoolIdleTimeout is how long a warm runner may wait for a job before it is retired (decision 026).
 	DefaultPoolIdleTimeout = 30 * time.Minute
+	// DefaultLearnedQuiet is how long no new toolchain must be learned before the learned image is rebuilt (decision 036).
+	DefaultLearnedQuiet = 5 * time.Minute
 	// repoSeparator splits MAYFLY_POOL_REPOS; ownerSeparator splits "owner/name".
 	repoSeparator  = ","
 	ownerSeparator = "/"
@@ -89,6 +91,8 @@ type ProvisionerConfig struct {
 	HostTag string
 	// LearnedFile is where the toolchains jobs install are remembered (decision 036); empty turns learning off.
 	LearnedFile string
+	// LearnedQuiet is the wait after the last newly learned toolchain before the learned image is rebuilt; zero never rebuilds.
+	LearnedQuiet time.Duration
 }
 
 // LoadProvisioner reads the provisioner settings through getenv and readFile, applying defaults
@@ -170,7 +174,18 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	if cfg.LearnedFile != "" && !filepath.IsAbs(cfg.LearnedFile) {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_LEARNED_FILE: must be an absolute path, got %q", cfg.LearnedFile)
 	}
+	if cfg.LearnedQuiet, err = loadLearnedQuiet(getenv); err != nil {
+		return ProvisionerConfig{}, err
+	}
 	return cfg, nil
+}
+
+// loadLearnedQuiet reads MAYFLY_LEARNED_QUIET: a positive duration, or 0 to learn without rebuilding the image.
+func loadLearnedQuiet(getenv func(string) string) (time.Duration, error) {
+	if getenv("MAYFLY_LEARNED_QUIET") == "0" {
+		return 0, nil
+	}
+	return parseDuration(getenv, "MAYFLY_LEARNED_QUIET", DefaultLearnedQuiet)
 }
 
 // parseHostTag checks that v is a short lowercase tag such as "azure". An empty v returns "".
