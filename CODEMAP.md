@@ -14,7 +14,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `CLAUDE.md` (86): Mayfly: working rules
 - `Dockerfile` (24): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
 - `LICENSE` (21)
-- `Makefile` (86)
+- `Makefile` (89): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
 - `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
@@ -36,7 +36,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## .githooks/
 
-- `pre-commit` (5): Refresh CODEMAP.md from the staged files and stage it, and nothing else.
+- `pre-commit` (5): Refuse files without a short description, refresh CODEMAP.md from the staged files and stage it.
 
 ## .github/workflows/
 

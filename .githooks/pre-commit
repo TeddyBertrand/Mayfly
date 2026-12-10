@@ -1,5 +1,5 @@
 #!/bin/sh
-# Refresh CODEMAP.md from the staged files and stage it, and nothing else. Install with: make hooks
+# Refuse files without a short description, refresh CODEMAP.md from the staged files and stage it. Install with: make hooks
 set -eu
-make --no-print-directory codemap
+make --no-print-directory codemap CODEMAP_FLAGS=-require
 git add -- CODEMAP.md
