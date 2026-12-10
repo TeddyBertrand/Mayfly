@@ -7,7 +7,7 @@
 ```
 GitHub ──webhook──► receiver ──► provisioner ──► worker container (one job, then removed)
    ▲                                 │                 │
-   └──── job status ◄──── reaper     │                 └─► cache server, Go and npm proxies
+   └──── job status ◄──── reaper     │                 └─► cache server, Go, npm and PyPI proxies
                                      └─► Prometheus / Grafana
 ```
 

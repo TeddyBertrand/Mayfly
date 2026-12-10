@@ -422,6 +422,22 @@ Medians of run A of each earlier section. Cold jobs went from about twice hosted
 - **Concurrency.** Jobs run one at a time with `MAYFLY_WORKERS=1`, as in every run so far.
 - **The 1s resolution.** Differences of 1s or less between cells, such as `npm-test-cached`, are within the noise of GitHub's timestamps.
 
+## PyPI proxy of 2026-12-10 (local, not Azure)
+
+Sizing of the proxy of decision 044, measured on the owner's PC with Docker, not on the Azure host and not through Mayfly workers. One `pip install` of nine packages (`requests numpy pandas flask pydantic black pytest django scipy`, 78 MB of files) in a clean `python:3.12-slim` container, with proxpi 1.3.1 on the same Docker network. Two repetitions each, on a home connection, so the absolute times only say how the three cases compare.
+
+| Case | Run 1 | Run 2 |
+|---|---|---|
+| No proxy, straight from PyPI | 60 s | 75 s |
+| Proxy, empty cache | 111 s | 106 s |
+| Proxy, warm cache | 19 s | 19 s |
+
+- **A warm proxy is 3-4 times faster than PyPI**, which is the gain for a job whose `actions/cache` entry misses but whose packages another job already fetched.
+- **A cold proxy is slower than no proxy** (about 45-50 s more here): proxpi downloads a file into its cache before it serves it. Only the first job to need a package pays it, so a host that runs a workflow once pays the penalty and gets nothing back.
+- **Memory is not the constraint.** Process memory stayed at about 55 MB while a 590 MB wheel (`torch`, no dependencies) went through and into the cache; the 585 MiB the container's peak reported was page cache, which the kernel reclaims under a limit. The limit is 256m, more than four times that, after the Verdaccio OOM of #176 at the same value. The cache cap is 2 GiB.
+- **pip needs `PIP_TRUSTED_HOST`.** With only `PIP_INDEX_URL` on a plain-HTTP address, pip ignored the proxy ("not a trusted or secure host") and found no package, so Mayfly sets both.
+- Not measured: `uv` (set through `UV_DEFAULT_INDEX`, tested only as an environment variable of the worker), and Python jobs on a real Mayfly host, which wait for the final benchmark (#220).
+
 ## Running it
 
 The harness dispatches workflows, which needs a token with Actions write on the demo repo. Your `gh` login has it; the GitHub App deliberately does not (read only), so the harness never uses App credentials.

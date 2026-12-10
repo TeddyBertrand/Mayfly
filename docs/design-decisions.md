@@ -638,3 +638,24 @@ Each entry records one decision, the options considered and the consequences. En
   - Turning it on by default is a behaviour change for existing hosts: they get tmpfs after upgrading. A hosted-runner-like gain of about 1 s per job, not measured again with the learned image.
   - Action learning keeps working because of 039, but only on a worker image that has the hook; the image released with this version has it, 1.0.0 does not.
   - Revisit the size if a workload hits "no space left on device" or the host's memory is tight.
+
+## 044. proxpi as the PyPI proxy for workers, behind its own switch
+- **Date:** 2026-12-10
+- **Status:** accepted
+- **Context:** #206. The learned image (036) removes the `setup-python` download, but `pip install` still downloads every package in every job whose `actions/cache` entry misses. Decision 030 gave Go and npm a proxy on the host; Python has none. The host has 4 GB of RAM, and Verdaccio was OOM-killed at 256m (#176), so the memory limit must come from a measured cold install.
+- **Options considered:**
+  - **Proxy.** A: proxpi, a small caching-only PyPI proxy with a cache size cap; does only what is needed, but has one maintainer and no private index. B: devpi, a mature package server whose `root/pypi` mirror caches PyPI; heavier, with a state database and init step, no first-party image, and far more than a read-through cache. C: Nexus or Artifactory, one tool for every ecosystem; needs about 2 GB of RAM, which the host cannot spare.
+  - **Switch.** A: its own Compose profile (`pypi`) and Terraform variable, off by default. B: add it to the `proxy` profile and `package_proxy_enabled` of 030, one switch for all proxies, but a host upgrading with the proxies on would gain a service before its memory is measured.
+  - **Worker variables.** A: `PIP_INDEX_URL` (and `PIP_TRUSTED_HOST`, since pip ignores a plain-HTTP index otherwise) only. B: also `UV_DEFAULT_INDEX`, so `uv` workflows use the proxy.
+- **Decision:** proxpi, its own switch, and pip plus uv (the owner's choices). Same shape as 030: an optional Compose profile on the `workers` network, a Terraform switch, and worker environment variables set by Mayfly from a `MAYFLY_PYPI_INDEX_URL` setting, empty keeping the public index. The memory limit and cache size cap are settled in implementation from a measured cold install.
+- **Consequences:**
+  - Cache misses and uncached workflows fetch Python packages from the host after their first download.
+  - One more service on the 4 GB host, and one more image to keep up to date. proxpi is a small project with a single maintainer, so the image is pinned and the choice is revisited if it stops being maintained.
+  - If the proxy is down, `pip` and `uv` fail instead of falling back to the internet, as with 030.
+  - Workflows that set their own index, Poetry, and tools with their own index settings bypass the proxy.
+  - Revisit with devpi if a private index or replication is ever needed.
+- **Update (2026-12-10), the measured sizing (#206):** a local cold install of nine packages (`docs/benchmarks.md`) settled what implementation was to decide.
+  - **Memory 256m, cache cap 2 GiB.** Process memory stayed at about 55 MB with a 590 MB wheel cached, since proxpi writes files to disk rather than buffering them; the container's 585 MiB peak was page cache, which the kernel reclaims. The 2 GiB cap (`PROXPI_CACHE_SIZE`, evicting the oldest files) keeps the cache from filling the host's 32 GB disk next to the learned images.
+  - **Variables confirmed.** pip ignores a plain-HTTP index without `PIP_TRUSTED_HOST` and then finds no package, so Mayfly sets both. The index URL is `http://pypi-proxy:5000/index/`.
+  - **A cold proxy is slower than no proxy** (106-111 s against 60-75 s), because proxpi fetches a whole file into its cache before serving it; a warm one takes 19 s. The gain exists only for packages a previous job already pulled, so it is off by default, and the switch should wait for a host that runs the same Python dependencies repeatedly.
+  - **Hardening.** The container runs read-only with every capability dropped, as the other proxies do, and still starts and serves. It runs as root inside the container, as the image provides.

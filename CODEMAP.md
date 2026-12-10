@@ -121,11 +121,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## docs/
 
 - `architecture.md` (401): Architecture, file by file
-- `benchmarks.md` (517): Benchmarks
+- `benchmarks.md` (533): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (640): Design decisions
-- `design-overview.md` (81): Design overview
+- `design-decisions.md` (661): Design decisions
+- `design-overview.md` (82): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
 - `local-dev.md` (217): Local development
