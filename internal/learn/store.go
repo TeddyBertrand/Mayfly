@@ -1,4 +1,4 @@
-// Keeps the learned toolchains in memory and in a JSON file.
+// Keeps the learned toolchains and apt packages in memory and in a JSON file.
 
 package learn
 
@@ -27,9 +27,16 @@ type Entry struct {
 	LastSeen time.Time `json:"last_seen"`
 }
 
-// contents is the JSON document on disk; apt packages and actions will get their own fields.
+// PackageEntry is a learned apt package and when a job last installed it.
+type PackageEntry struct {
+	Name     string    `json:"name"`
+	LastSeen time.Time `json:"last_seen"`
+}
+
+// contents is the JSON document on disk; actions will get their own field.
 type contents struct {
-	Toolchains []Entry `json:"toolchains"`
+	Toolchains []Entry        `json:"toolchains"`
+	Packages   []PackageEntry `json:"packages,omitempty"`
 }
 
 // Store keeps the learned toolchains in memory and in a JSON file. It is safe for concurrent use.
@@ -37,8 +44,9 @@ type Store struct {
 	path    string
 	updated chan struct{}
 
-	mu      sync.Mutex
-	entries []Entry
+	mu       sync.Mutex
+	entries  []Entry
+	packages []PackageEntry
 }
 
 // Open reads the learned list at path; a missing file is an empty list. On any other error it returns
@@ -61,6 +69,11 @@ func Open(path string) (*Store, error) {
 			s.put(e)
 		}
 	}
+	for _, p := range c.Packages {
+		if packagePattern.MatchString(p.Name) {
+			s.putPackage(p)
+		}
+	}
 	return s, nil
 }
 
@@ -71,7 +84,14 @@ func (s *Store) Toolchains() []Entry {
 	return slices.Clone(s.entries)
 }
 
-// Updated returns a channel that receives when Add learned a toolchain the list did not have.
+// Packages returns a copy of the learned apt packages, most recently seen last.
+func (s *Store) Packages() []PackageEntry {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.packages)
+}
+
+// Updated returns a channel that receives when Add or AddPackages learned something the list did not have.
 // Signals that arrive while one is pending are merged into it.
 func (s *Store) Updated() <-chan struct{} {
 	return s.updated
@@ -92,12 +112,52 @@ func (s *Store) Add(ts []Toolchain, now time.Time) ([]Toolchain, error) {
 		}
 	}
 	if len(added) > 0 {
-		select {
-		case s.updated <- struct{}{}:
-		default:
-		}
+		s.signal()
 	}
 	return added, s.save()
+}
+
+// AddPackages records that a job installed names at now, saves the list, and returns the names that are new.
+// Names must already match packagePattern.
+func (s *Store) AddPackages(names []string, now time.Time) ([]string, error) {
+	if len(names) == 0 {
+		return nil, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var added []string
+	for _, n := range names {
+		if s.putPackage(PackageEntry{Name: n, LastSeen: now.UTC()}) {
+			added = append(added, n)
+		}
+	}
+	if len(added) > 0 {
+		s.signal()
+	}
+	return added, s.save()
+}
+
+// signal wakes whoever waits on Updated; a signal already pending absorbs this one.
+func (s *Store) signal() {
+	select {
+	case s.updated <- struct{}{}:
+	default:
+	}
+}
+
+// putPackage inserts or refreshes p and reports whether it is new, dropping the least recently seen
+// package beyond maxPackages. The caller holds the lock, or owns s alone.
+func (s *Store) putPackage(p PackageEntry) bool {
+	i := slices.IndexFunc(s.packages, func(o PackageEntry) bool { return o.Name == p.Name })
+	if i >= 0 {
+		s.packages = slices.Delete(s.packages, i, i+1)
+	}
+	s.packages = append(s.packages, p)
+	slices.SortStableFunc(s.packages, func(a, b PackageEntry) int { return a.LastSeen.Compare(b.LastSeen) })
+	if extra := len(s.packages) - maxPackages; extra > 0 {
+		s.packages = slices.Delete(s.packages, 0, extra)
+	}
+	return i < 0
 }
 
 // put inserts or refreshes e and reports whether it is new, dropping the least recently seen entry
@@ -118,7 +178,7 @@ func (s *Store) put(e Entry) bool {
 // save writes the list through a temporary file and a rename, so a crash never leaves half a file.
 // The caller holds the lock.
 func (s *Store) save() error {
-	raw, err := json.MarshalIndent(contents{Toolchains: s.entries}, "", "  ")
+	raw, err := json.MarshalIndent(contents{Toolchains: s.entries, Packages: s.packages}, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode learned list: %w", err)
 	}

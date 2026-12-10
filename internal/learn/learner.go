@@ -1,10 +1,11 @@
-// Records the toolchains finished jobs installed, so a later worker image can hold them.
+// Records the toolchains and apt packages finished jobs install, for a later worker image.
 
 package learn
 
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/TeddyBertrand/Mayfly/internal/logkey"
@@ -19,7 +20,7 @@ const (
 	maxLoggedName = 80
 )
 
-// Learner records the toolchains finished jobs installed.
+// Learner records the toolchains and apt packages finished jobs installed.
 type Learner struct {
 	store  *Store
 	logger *slog.Logger
@@ -33,8 +34,9 @@ func NewLearner(store *Store, logger *slog.Logger) *Learner {
 	return &Learner{store: store, logger: logger, now: time.Now}
 }
 
-// Observe learns the toolchains a job added to the tool cache and logs those Mayfly cannot learn.
-func (l *Learner) Observe(_ context.Context, spec worker.Spec, fin docker.Finished) {
+// Observe learns the toolchains a job added to the tool cache and the apt packages it installed,
+// and logs the toolchains Mayfly cannot learn.
+func (l *Learner) Observe(ctx context.Context, spec worker.Spec, fin docker.Finished) {
 	log := l.logger.With(logkey.JobID, spec.JobID, logkey.RunnerName, spec.RunnerName, logkey.Repo, spec.Repo)
 	var found []Toolchain
 	var skipped []string
@@ -62,6 +64,38 @@ func (l *Learner) Observe(_ context.Context, spec worker.Spec, fin docker.Finish
 	if err != nil {
 		log.Warn("learned list not saved, kept in memory", logkey.Err, err)
 	}
+	l.learnPackages(ctx, log, fin)
+}
+
+// learnPackages reads apt's history log when the job changed it and learns the packages installed during the job.
+func (l *Learner) learnPackages(ctx context.Context, log *slog.Logger, fin docker.Finished) {
+	if fin.Files == nil || !historyChanged(fin.Changes) {
+		return
+	}
+	raw, err := fin.Files.ReadFile(ctx, aptHistoryPath, maxHistoryBytes)
+	if err != nil {
+		log.Warn("apt history unreadable, no packages learned", logkey.Err, err)
+		return
+	}
+	names := parseAptHistory(raw, fin.Started)
+	if len(names) > maxPackagesPerJob {
+		log.Info("job installed too many apt packages, extra ones ignored", logkey.Packages, len(names))
+		names = names[:maxPackagesPerJob]
+	}
+	added, err := l.store.AddPackages(names, l.now())
+	if len(added) > 0 {
+		log.Info("apt packages learned", logkey.Packages, added)
+	}
+	if err != nil {
+		log.Warn("learned list not saved, kept in memory", logkey.Err, err)
+	}
+}
+
+// historyChanged reports whether a job added to or modified apt's history log.
+func historyChanged(changes []docker.Change) bool {
+	return slices.ContainsFunc(changes, func(c docker.Change) bool {
+		return c.Path == aptHistoryPath && c.Kind != docker.ChangeDeleted
+	})
 }
 
 // names returns the log form of each toolchain.

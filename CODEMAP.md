@@ -274,16 +274,18 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/learn/
 
+- `apt.go` (81): Reads the apt packages a job installed on purpose from apt's history log (decision 036).
+- `apt_test.go` (166): Tests learning explicit apt packages from the history log a job leaves behind.
 - `builder.go` (139): Builds the learned worker image from the learned toolchains (decision 036).
 - `builder_test.go` (270): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
 - `dockerfile.go` (112): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
 - `learn_test.go` (189): Tests learning toolchains from the tool cache markers a job leaves behind.
-- `learner.go` (82): Records the toolchains finished jobs installed, so a later worker image can hold them.
+- `learner.go` (116): Records the toolchains and apt packages finished jobs install, for a later worker image.
 - `live_test.go` (115): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
 - `rebaker.go` (120): Rebuilds the learned worker image after the learned list changes (decision 036).
 - `rebaker_test.go` (217): Tests the Rebaker's startup build, debounce, retry and removal of superseded images.
 - `resolver.go` (47): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
-- `store.go` (141): Keeps the learned toolchains in memory and in a JSON file.
+- `store.go` (201): Keeps the learned toolchains and apt packages in memory and in a JSON file.
 - `toolchain.go` (72): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
 
 ## internal/learn/source/
@@ -299,7 +301,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/logkey/
 
-- `logkey.go` (98): Package logkey names every structured log attribute key, so a typo fails to compile instead of breaking a log search.
+- `logkey.go` (99): Package logkey names every structured log attribute key, so a typo fails to compile.
 
 ## internal/metrics/
 
