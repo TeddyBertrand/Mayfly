@@ -567,11 +567,11 @@ The tmpfs benchmark showed every cell about 1 s faster on 12-14 s jobs, so the d
 - [x] Action learning (decision 036) still works with the default
 - [x] README, `docs/benchmarks.md` and config docs state the new default
 
-### [infra] PyPI proxy for workers (#206)
+### **done** [infra] PyPI proxy for workers (#206)
 The learned image removes the `setup-python` download, but `pip install` still downloads every package in every job. Add a Python proxy with the shape of decision 030 (optional Compose profile, off by default, Terraform switch, `PIP_INDEX_URL` set by mayfly), chosen through a design decision and sized from a measured cold install.
-- [ ] Decision recorded
-- [ ] Proxy in Compose and Terraform, off by default; workers use it when it is on
-- [ ] Measured with the Python workload, on and off
+- [x] Decision recorded (044)
+- [x] Proxy in Compose and Terraform, off by default; workers use it when it is on
+- [x] Measured on a cold `pip install`, on and off (local, `docs/benchmarks.md`); the Python workloads of #220 will measure it through real workers
 
 ### **done** [bench] Worker CPU sweep in the benchmark page (#208)
 Mayfly has only been measured on one Azure size. Let the benchmark page compare Mayfly at several `MAYFLY_WORKER_CPUS` values in one run: "Mayfly at 1, 2, 4 and 8 CPUs" show as separate computers on the same chart, and the page restarts the Mayfly under test with the next value between groups of jobs. This issue builds the tool only; the sweep itself runs in the final M9 benchmark (#220). A Docker CPU limit is not another machine, and the page says so next to the results.
