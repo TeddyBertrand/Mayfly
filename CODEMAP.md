@@ -274,8 +274,12 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/learn/
 
+- `builder.go` (139): Builds the learned worker image from the learned toolchains (decision 036).
+- `builder_test.go` (270): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
+- `dockerfile.go` (112): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
 - `learn_test.go` (189): Tests learning toolchains from the tool cache markers a job leaves behind.
 - `learner.go` (82): Records the toolchains finished jobs installed, so a later worker image can hold them.
+- `live_test.go` (69): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
 - `resolver.go` (47): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
 - `store.go` (128): Keeps the learned toolchains in memory and in a JSON file.
 - `toolchain.go` (72): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).

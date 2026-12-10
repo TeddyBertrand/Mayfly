@@ -1,0 +1,69 @@
+// Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
+
+package learn
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/TeddyBertrand/Mayfly/internal/config"
+	"github.com/TeddyBertrand/Mayfly/internal/worker/docker"
+)
+
+const (
+	liveBase       = "ghcr.io/actions/actions-runner:2.338.2"
+	liveBuildLimit = 10 * time.Minute
+)
+
+// TestLiveBuild bakes Node and Python into the runner image and runs the result to prove both are usable.
+func TestLiveBuild(t *testing.T) {
+	if os.Getenv("MAYFLY_DOCKER_TEST") != "1" {
+		t.Skip("set MAYFLY_DOCKER_TEST=1 to build a learned image on the local Docker daemon")
+	}
+	backend := docker.New(docker.Options{Socket: config.DefaultDockerSocket, Image: liveBase, Owner: "test-instance"}, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), liveBuildLimit)
+	defer cancel()
+	if _, err := backend.ImageExists(ctx, liveBase); err != nil {
+		t.Skipf("no Docker daemon at %s: %v", config.DefaultDockerSocket, err)
+	}
+	store, err := Open(filepath.Join(t.TempDir(), "learned.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := NewBuilder(store, NewResolver(), backend, liveBase, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	node := Toolchain{toolNode, "24.22.3", b.arch}
+	python := Toolchain{toolPython, "3.12.8", b.arch}
+	if _, err := store.Add([]Toolchain{node, python}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	tag, err := b.Build(ctx)
+	if err != nil || tag == "" {
+		t.Fatalf("Build = %q, %v", tag, err)
+	}
+	t.Cleanup(func() { _ = exec.Command("docker", "rmi", tag).Run() })
+
+	script := "ls /opt/hostedtoolcache/node/24.22.3/" + node.Arch + ".complete /opt/hostedtoolcache/Python/3.12.8/" + python.Arch + ".complete && " +
+		"/opt/hostedtoolcache/node/24.22.3/" + node.Arch + "/bin/node --version && " +
+		"/opt/hostedtoolcache/Python/3.12.8/" + python.Arch + "/bin/python --version && id -un && " +
+		"test -w /opt/hostedtoolcache/node && test -w /opt/hostedtoolcache/Python"
+	out, err := exec.CommandContext(ctx, "docker", "run", "--rm", "--entrypoint", "sh", tag, "-c", script).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the learned image does not hold a usable toolchain: %v\n%s", err, out)
+	}
+	for _, want := range []string{"v24.22.3", "Python 3.12.8", "runner"} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	again, err := b.Build(ctx)
+	if err != nil || again != tag {
+		t.Errorf("second Build = %q, %v; want the same tag %q", again, err, tag)
+	}
+}

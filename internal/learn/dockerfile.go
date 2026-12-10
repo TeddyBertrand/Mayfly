@@ -1,0 +1,112 @@
+// Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
+
+package learn
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/TeddyBertrand/Mayfly/internal/learn/source"
+)
+
+const (
+	// runnerUser owns the tool cache in the worker image, so setup-* actions can add versions next to the baked ones.
+	runnerUser = "runner"
+	// labelBase and labelToolchains record what the image was built from, readable with docker inspect.
+	labelBase       = "io.mayfly.worker.learned-base"
+	labelToolchains = "io.mayfly.worker.learned-toolchains"
+)
+
+var (
+	// imagePattern limits the base image reference to characters a Dockerfile FROM line cannot misread.
+	imagePattern = regexp.MustCompile(`^[A-Za-z0-9._:/@-]{1,255}$`)
+	// urlPattern limits a download URL to characters that stay one word inside a shell command.
+	urlPattern = regexp.MustCompile(`^https://[A-Za-z0-9._~/+-]{1,300}$`)
+	// shaPattern is a lowercase hex sha256.
+	shaPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+)
+
+// allowedBases are the only places each tool may be downloaded from, so a bad lookup cannot point elsewhere.
+var allowedBases = map[string]string{
+	toolGo:     source.GoDownloadBase,
+	toolNode:   source.NodeDownloadBase,
+	toolPython: source.PythonDownloadBase,
+}
+
+// renderDockerfile returns the Dockerfile that adds downloads to the image base, one layer per toolchain.
+// It refuses any value that is not strictly shaped, because the Dockerfile is a shell script in disguise.
+func renderDockerfile(base string, downloads []Download) (string, error) {
+	if !imagePattern.MatchString(base) {
+		return "", fmt.Errorf("render learned image: base image %q is not a plain reference", base)
+	}
+	sorted := slices.Clone(downloads)
+	sortDownloads(sorted)
+	var b strings.Builder
+	fmt.Fprintf(&b, "FROM %s\nUSER root\n", base)
+	for _, d := range sorted {
+		run, err := renderInstall(d)
+		if err != nil {
+			return "", err
+		}
+		b.WriteString(run)
+	}
+	fmt.Fprintf(&b, "USER %s\nLABEL %s=%q %s=%q\n", runnerUser, labelBase, base, labelToolchains, toolchainList(sorted))
+	return b.String(), nil
+}
+
+// renderInstall returns the RUN instruction that installs one download into the tool cache.
+func renderInstall(d Download) (string, error) {
+	if err := validateDownload(d); err != nil {
+		return "", err
+	}
+	toolDir := toolCacheDir + d.Tool
+	versionDir := toolDir + "/" + d.Version
+	chown := fmt.Sprintf("chown -R %[1]s:%[1]s %[2]s; chown %[1]s:%[1]s %[3]s", runnerUser, versionDir, toolDir)
+	if d.Tool == toolPython {
+		// The archive's setup.sh lays out the tool cache and writes the .complete marker itself.
+		return fmt.Sprintf("RUN set -eu; mkdir -p /tmp/py; cd /tmp/py; curl -fsSL -o py.tar.gz %s; tar -xzf py.tar.gz; "+
+			"AGENT_TOOLSDIRECTORY=%s bash ./setup.sh; cd /; rm -rf /tmp/py; %s\n",
+			d.URL, strings.TrimSuffix(toolCacheDir, "/"), chown), nil
+	}
+	archDir := versionDir + "/" + d.Arch
+	return fmt.Sprintf("RUN set -eu; mkdir -p %[1]s; curl -fsSL -o /tmp/dl.tar.gz %[2]s; "+
+		"echo \"%[3]s  /tmp/dl.tar.gz\" | sha256sum -c -; tar -xzf /tmp/dl.tar.gz -C %[1]s --strip-components=1; "+
+		"rm /tmp/dl.tar.gz; touch %[1]s%[4]s; %[5]s\n",
+		archDir, d.URL, d.SHA256, markerSuffix, chown), nil
+}
+
+// validateDownload checks every value that reaches the Dockerfile.
+func validateDownload(d Download) error {
+	if !d.supported() {
+		return fmt.Errorf("render learned image: %s is not a supported toolchain", d)
+	}
+	if !urlPattern.MatchString(d.URL) || !strings.HasPrefix(d.URL, allowedBases[d.Tool]) {
+		return fmt.Errorf("render learned image: %s has a download URL outside %s", d, allowedBases[d.Tool])
+	}
+	switch {
+	case d.Tool == toolPython && d.SHA256 != "":
+		return errors.New("render learned image: Python builds have no published checksum to verify")
+	case d.Tool != toolPython && !shaPattern.MatchString(d.SHA256):
+		return fmt.Errorf("render learned image: %s has no valid sha256", d)
+	}
+	return nil
+}
+
+// sortDownloads orders downloads by tool, version and architecture, so the same set always renders the same.
+func sortDownloads(ds []Download) {
+	slices.SortFunc(ds, func(a, b Download) int {
+		return strings.Compare(a.String(), b.String())
+	})
+}
+
+// toolchainList joins the downloads' names with commas, for the image label.
+func toolchainList(ds []Download) string {
+	names := make([]string, 0, len(ds))
+	for _, d := range ds {
+		names = append(names, d.String())
+	}
+	return strings.Join(names, ",")
+}
