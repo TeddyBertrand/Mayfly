@@ -100,7 +100,7 @@ Expected output (JSON, one line each): `server listening` twice (`"server":"webh
 | `MAYFLY_WORKER_IMAGE` | `ghcr.io/teddybertrand/mayfly-worker:<version>` for a release, `ghcr.io/actions/actions-runner:2.338.2` for a development build (decision 024) | Worker image. To run the baked toolchains locally, build `images/worker` as `mayfly-worker:dev` and set this to it |
 | `MAYFLY_WORKER_NETWORK` | Docker default `bridge` | Docker network workers attach to; mayfly creates it (bridge interface of the same name) when missing |
 | `MAYFLY_WORKER_TIMEOUT` | `6h` | Maximum worker lifetime |
-| `MAYFLY_LEARNED_FILE` | empty (off); `/var/lib/mayfly/learned.json` in Compose | Absolute path of the JSON list of toolchains jobs installed (decision 036). Needs a worker image with its tool cache in `/opt/hostedtoolcache`, so not the stock runner image |
+| `MAYFLY_LEARNED_FILE` | empty (off); `/var/lib/mayfly/learned.json` in Compose | Absolute path of the JSON list of toolchains, apt packages and actions jobs used (decision 036). Needs a worker image with its tool cache in `/opt/hostedtoolcache` and, for actions, the job-completed hook (decision 039), so not the stock runner image |
 | `MAYFLY_LEARNED_QUIET` | `5m` | With learning on, how long no new toolchain must be learned before the learned image is rebuilt (needs internet, and builds once at startup). `0` learns without rebuilding |
 | `MAYFLY_DOCKER_SOCKET` | `/var/run/docker.sock` | Docker daemon socket |
 | `MAYFLY_GITHUB_API_URL` | `https://api.github.com` | GitHub API base URL |
