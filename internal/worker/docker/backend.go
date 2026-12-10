@@ -121,6 +121,7 @@ func proxyEnv(opts Options) []string {
 // Run starts a runner container for spec, waits for it to exit, hands its disk changes to the
 // Observer when the job ran to its end, and always removes it.
 func (b *Backend) Run(ctx context.Context, spec worker.Spec) error {
+	started := time.Now()
 	ctx, cancel := context.WithTimeout(ctx, b.timeout)
 	defer cancel()
 	image := b.workerImage(ctx, b.logger)
@@ -161,7 +162,7 @@ func (b *Backend) Run(ctx context.Context, spec worker.Spec) error {
 	}
 	// The runner exits 0 even when it fails; the job result is reported to GitHub, not here.
 	log.Info("worker finished", logkey.ExitCode, exit)
-	b.observe(ctx, id, spec, log)
+	b.observe(ctx, id, spec, started, log)
 	return nil
 }
 

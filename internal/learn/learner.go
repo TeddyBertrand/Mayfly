@@ -1,10 +1,11 @@
-// Records the toolchains finished jobs installed, so a later worker image can hold them.
+// Records the toolchains, apt packages and actions finished jobs use, for a later worker image.
 
 package learn
 
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/TeddyBertrand/Mayfly/internal/logkey"
@@ -19,7 +20,7 @@ const (
 	maxLoggedName = 80
 )
 
-// Learner records the toolchains finished jobs installed.
+// Learner records the toolchains, apt packages and actions finished jobs used.
 type Learner struct {
 	store  *Store
 	logger *slog.Logger
@@ -33,12 +34,13 @@ func NewLearner(store *Store, logger *slog.Logger) *Learner {
 	return &Learner{store: store, logger: logger, now: time.Now}
 }
 
-// Observe learns the toolchains a job added to the tool cache and logs those Mayfly cannot learn.
-func (l *Learner) Observe(_ context.Context, spec worker.Spec, changes []docker.Change) {
+// Observe learns the toolchains a job added to the tool cache, the apt packages it installed and the
+// actions it used, and logs the toolchains Mayfly cannot learn.
+func (l *Learner) Observe(ctx context.Context, spec worker.Spec, fin docker.Finished) {
 	log := l.logger.With(logkey.JobID, spec.JobID, logkey.RunnerName, spec.RunnerName, logkey.Repo, spec.Repo)
 	var found []Toolchain
 	var skipped []string
-	for _, c := range changes {
+	for _, c := range fin.Changes {
 		if c.Kind != docker.ChangeAdded {
 			continue
 		}
@@ -62,6 +64,72 @@ func (l *Learner) Observe(_ context.Context, spec worker.Spec, changes []docker.
 	if err != nil {
 		log.Warn("learned list not saved, kept in memory", logkey.Err, err)
 	}
+	l.learnPackages(ctx, log, fin)
+	l.learnActions(ctx, log, fin)
+}
+
+// learnActions reads the file the job-completed hook wrote and learns the public actions it names.
+func (l *Learner) learnActions(ctx context.Context, log *slog.Logger, fin docker.Finished) {
+	if fin.Files == nil || !fileChanged(fin.Changes, actionsPath) {
+		return
+	}
+	raw, err := fin.Files.ReadFile(ctx, actionsPath, maxActionsFileBytes)
+	if err != nil {
+		log.Warn("actions file unreadable, no actions learned", logkey.Err, err)
+		return
+	}
+	actions := parseActions(raw)
+	if len(actions) > maxActionsPerJob {
+		log.Info("job used too many actions, extra ones ignored", logkey.Actions, len(actions))
+		actions = actions[:maxActionsPerJob]
+	}
+	added, err := l.store.AddActions(actions, l.now())
+	if len(added) > 0 {
+		log.Info("actions learned", logkey.Actions, actionNames(added[:min(len(added), maxLoggedActions)]))
+	}
+	if err != nil {
+		log.Warn("learned list not saved, kept in memory", logkey.Err, err)
+	}
+}
+
+// actionNames returns the log form of each action.
+func actionNames(as []Action) []string {
+	out := make([]string, 0, len(as))
+	for _, a := range as {
+		out = append(out, a.String())
+	}
+	return out
+}
+
+// learnPackages reads apt's history log when the job changed it and learns the packages installed during the job.
+func (l *Learner) learnPackages(ctx context.Context, log *slog.Logger, fin docker.Finished) {
+	if fin.Files == nil || !fileChanged(fin.Changes, aptHistoryPath) {
+		return
+	}
+	raw, err := fin.Files.ReadFile(ctx, aptHistoryPath, maxHistoryBytes)
+	if err != nil {
+		log.Warn("apt history unreadable, no packages learned", logkey.Err, err)
+		return
+	}
+	names := parseAptHistory(raw, fin.Started)
+	if len(names) > maxPackagesPerJob {
+		log.Info("job installed too many apt packages, extra ones ignored", logkey.Packages, len(names))
+		names = names[:maxPackagesPerJob]
+	}
+	added, err := l.store.AddPackages(names, l.now())
+	if len(added) > 0 {
+		log.Info("apt packages learned", logkey.Packages, added)
+	}
+	if err != nil {
+		log.Warn("learned list not saved, kept in memory", logkey.Err, err)
+	}
+}
+
+// fileChanged reports whether a job added to or modified the file at path.
+func fileChanged(changes []docker.Change, path string) bool {
+	return slices.ContainsFunc(changes, func(c docker.Change) bool {
+		return c.Path == path && c.Kind != docker.ChangeDeleted
+	})
 }
 
 // names returns the log form of each toolchain.

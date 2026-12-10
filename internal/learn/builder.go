@@ -33,9 +33,10 @@ type ImageBuilder interface {
 	BuildImage(ctx context.Context, tag string, dockerfile []byte) error
 }
 
-// Resolution finds the download of a toolchain.
+// Resolution finds the download of a toolchain and the archive of an action.
 type Resolution interface {
 	Resolve(ctx context.Context, t Toolchain) (Download, error)
+	ResolveAction(ctx context.Context, a Action) (ActionDownload, error)
 }
 
 // Builder turns the learned list into a worker image on the host.
@@ -66,10 +67,15 @@ func (b *Builder) Build(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(downloads) == 0 {
+	packages := b.packages()
+	actions, err := b.resolveActions(ctx)
+	if err != nil {
+		return "", err
+	}
+	if len(downloads) == 0 && len(packages) == 0 && len(actions) == 0 {
 		return "", nil
 	}
-	dockerfile, err := renderDockerfile(b.base, downloads)
+	dockerfile, err := renderDockerfile(b.base, downloads, packages, actions)
 	if err != nil {
 		return "", err
 	}
@@ -83,12 +89,40 @@ func (b *Builder) Build(ctx context.Context) (string, error) {
 		log.Debug("learned image already built")
 		return tag, nil
 	}
-	log.Info("building learned image", logkey.Toolchains, toolchainList(downloads))
+	log.Info("building learned image", logkey.Toolchains, toolchainList(downloads), logkey.Packages, packages, logkey.Actions, actionList(actions))
 	if err := b.images.BuildImage(ctx, tag, []byte(dockerfile)); err != nil {
 		return "", fmt.Errorf("build learned image %s: %w", tag, err)
 	}
 	log.Info("learned image built")
 	return tag, nil
+}
+
+// packages returns the names of the learned apt packages.
+func (b *Builder) packages() []string {
+	entries := b.store.Packages()
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		names = append(names, e.Name)
+	}
+	return names
+}
+
+// resolveActions pins every learned action to its current commit. An action that is not public is left out;
+// any other failed lookup aborts, so a rate limit or an outage retries the whole build later.
+func (b *Builder) resolveActions(ctx context.Context) ([]ActionDownload, error) {
+	var out []ActionDownload
+	for _, e := range b.store.Actions() {
+		d, err := b.resolver.ResolveAction(ctx, e.Action)
+		if errors.Is(err, ErrNotListed) {
+			b.logger.Warn("learned action not public or not found, left out of the image", logkey.Actions, e.String())
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, nil
 }
 
 // resolveAll looks up every learned toolchain of this host's architecture.

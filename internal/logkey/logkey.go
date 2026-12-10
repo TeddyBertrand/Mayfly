@@ -1,4 +1,4 @@
-// Package logkey names every structured log attribute key, so a typo fails to compile instead of breaking a log search.
+// Package logkey names every structured log attribute key, so a typo fails to compile.
 package logkey
 
 // Keys shared by several components.
@@ -60,6 +60,8 @@ const (
 	ExitCode    = "exit_code"
 	Changes     = "changes"
 	Toolchains  = "toolchains"
+	Packages    = "packages"
+	Actions     = "actions"
 )
 
 // Keys for the reaper.
