@@ -11,14 +11,14 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `.env.example` (31): Copy to .env (gitignored) and fill in.
 - `.gitignore` (15)
 - `.golangci.yml` (24)
-- `CLAUDE.md` (82): Mayfly: working rules
-- `Dockerfile` (21): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
+- `CLAUDE.md` (86): Mayfly: working rules
+- `Dockerfile` (24): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
 - `LICENSE` (21)
 - `Makefile` (86)
 - `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
-- `compose.yaml` (310): Mayfly deploy unit (issue #80, decisions 014 and 015).
+- `compose.yaml` (317): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
 - `issues-draft.md` (625): Mayfly: issue drafts
 
@@ -106,7 +106,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `healthcheck.go` (61): defines healthcheckTimeout, runHealthcheck, healthURL, healthcheck
 - `healthcheck_test.go` (49): tests TestHealthURL, TestHealthcheck
 - `instance.go` (19): defines instanceIDBytes, newInstanceID
-- `main.go` (115): Command mayfly runs the receiver and the provisioner in one process, joined by an in-memory job queue, with the ops e...
+- `main.go` (131): Command mayfly runs the receiver and the provisioner in one process, joined by an in-memory job queue, with the ops e...
 - `main_test.go` (29): tests TestPrintVersion
 - `version.go` (20): defines version, printVersion
 
@@ -120,15 +120,15 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## docs/
 
-- `architecture.md` (386): Architecture, file by file
+- `architecture.md` (400): Architecture, file by file
 - `benchmarks.md` (517): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (555): Design decisions
+- `design-decisions.md` (560): Design decisions
 - `design-overview.md` (81): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
-- `local-dev.md` (213): Local development
+- `local-dev.md` (214): Local development
 - `makefile.md` (103): Makefile
 - `metrics.md` (135): Metrics
 - `state-machine.md` (40): Worker state machine
@@ -239,8 +239,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `config_test.go` (85): tests TestLoadReceiver
 - `cost.go` (21): defines LoadHostHourlyPrice
 - `cost_test.go` (25): tests TestLoadHostHourlyPrice
-- `provisioner.go` (277): defines DefaultWorkers, DefaultQueueSize, DefaultPoolSize, DefaultWorkerMemory, DefaultWorkerPids +23
-- `provisioner_test.go` (136): tests TestLoadProvisioner, TestParseHostTagLength
+- `provisioner.go` (284): defines DefaultWorkers, DefaultQueueSize, DefaultPoolSize, DefaultWorkerMemory, DefaultWorkerPids +23
+- `provisioner_test.go` (138): tests TestLoadProvisioner, TestParseHostTagLength
 - `reaper.go` (95): defines DefaultReaperInterval, DefaultReaperGrace, DefaultMissedProbes, DefaultStaleAfter, DefaultStuckAfter +3
 - `reaper_test.go` (75): tests TestLoadReaper, TestLoadReaperIgnoresProvisionerSettings
 - `shared.go` (101): defines DefaultGitHubAPIURL, DefaultDockerSocket, StockWorkerImage, WorkerImageRepo, DevVersion +12
@@ -274,9 +274,16 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `httpserve.go` (63): Package httpserve runs Mayfly's HTTP servers with timeouts against slow clients and a graceful shutdown.
 - `httpserve_test.go` (47): tests TestServeShutsDownOnCancel
 
+## internal/learn/
+
+- `learn_test.go` (187): tests TestParseMarker, TestObserve, TestObserveNothing, TestObserveCapsSkippedLogs, TestObserveSaveFailure +3
+- `learner.go` (80): defines Learner, NewLearner, Learner.Observe, maxLoggedSkips, maxLoggedName +2
+- `store.go` (126): defines Entry, Store, Open, Store.Toolchains, Store.Add +5
+- `toolchain.go` (70): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
+
 ## internal/logkey/
 
-- `logkey.go` (97): Package logkey names every structured log attribute key, so a typo fails to compile instead of breaking a log search.
+- `logkey.go` (98): Package logkey names every structured log attribute key, so a typo fails to compile instead of breaking a log search.
 
 ## internal/metrics/
 
