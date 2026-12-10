@@ -276,8 +276,20 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `learn_test.go` (189): Tests learning toolchains from the tool cache markers a job leaves behind.
 - `learner.go` (82): Records the toolchains finished jobs installed, so a later worker image can hold them.
+- `resolver.go` (47): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
 - `store.go` (128): Keeps the learned toolchains in memory and in a JSON file.
-- `toolchain.go` (70): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
+- `toolchain.go` (72): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
+
+## internal/learn/source/
+
+- `golang.go` (69): Finds Go releases in the feed the Go team publishes at go.dev, with the sha256 of each file.
+- `golang_test.go` (32): Tests the Go source against a fake go.dev feed.
+- `node.go` (50): Finds Node releases on nodejs.org, whose release folders carry a SHASUMS256.txt.
+- `node_test.go` (31): Tests the Node source against a fake nodejs.org release folder.
+- `python.go` (58): Finds Python builds in GitHub's python-versions manifest, which publishes no checksums.
+- `python_test.go` (31): Tests the Python source against a fake GitHub manifest.
+- `source.go` (88): Package source finds the official download of a toolchain version, one file per tool.
+- `source_test.go` (46): Shared test helpers for the source package: a fake download server and the lookup-failure check.
 
 ## internal/logkey/
 
