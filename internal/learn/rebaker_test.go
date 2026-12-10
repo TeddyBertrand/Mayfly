@@ -101,7 +101,7 @@ func startRebaker(t *testing.T, b *fakeBaker, m *fakeManager) *Store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := NewRebaker(store, b, m, testQuiet, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	r := NewRebaker(store, b, m, testQuiet, 0, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	r.retry = testRetry
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})

@@ -18,7 +18,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
-- `compose.yaml` (319): Mayfly deploy unit (issue #80, decisions 014 and 015).
+- `compose.yaml` (321): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
 - `issues-draft.md` (657): Mayfly: issue drafts
 
@@ -106,7 +106,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `healthcheck.go` (63): The --healthcheck flag: asks the running server's /healthz, for the container healthcheck.
 - `healthcheck_test.go` (51): Tests the health URL built from the listen address and that only a 200 answer is healthy.
 - `instance.go` (21): Generates the random instance ID that lets the reaper tell a process's workers from orphans.
-- `main.go` (153): Command mayfly runs the receiver and the provisioner in one process.
+- `main.go` (154): Command mayfly runs the receiver and the provisioner in one process.
 - `main_test.go` (31): Tests the version flags of the mayfly command.
 - `version.go` (22): The release version, set at build time, and the --version flag that prints it.
 
@@ -124,11 +124,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `benchmarks.md` (517): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (597): Design decisions
+- `design-decisions.md` (604): Design decisions
 - `design-overview.md` (81): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
-- `local-dev.md` (215): Local development
+- `local-dev.md` (216): Local development
 - `makefile.md` (103): Makefile
 - `metrics.md` (135): Metrics
 - `state-machine.md` (40): Worker state machine
@@ -142,7 +142,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## images/worker/
 
 - `Dockerfile` (63): Worker image: the official runner plus pinned toolchains in its tool cache (decision 022).
-- `job-completed.sh` (17): Job-completed hook: lists the actions the job downloaded for Mayfly to learn (decision 039).
+- `job-completed.sh` (42): Job-completed hook: lists the actions and toolchains a job used, for Mayfly to learn (decision 039).
 
 ## infra/
 
@@ -238,8 +238,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `config_test.go` (87): Tests loading the receiver settings: defaults, overrides, secrets and invalid values.
 - `cost.go` (23): Reads the host's hourly price from the environment, for the cost panel (decision 034).
 - `cost_test.go` (27): Tests the host hourly price setting: unset, valid and rejected values.
-- `provisioner.go` (301): The provisioner's settings, their defaults and how they are read from the environment.
-- `provisioner_test.go` (152): Tests loading the provisioner settings: defaults, overrides and invalid values.
+- `provisioner.go` (318): The provisioner's settings, their defaults and how they are read from the environment.
+- `provisioner_test.go` (164): Tests loading the provisioner settings: defaults, overrides and invalid values.
 - `reaper.go` (97): The reaper's settings, their defaults and how they are read from the environment.
 - `reaper_test.go` (77): Tests loading the reaper settings, including the rule that max age exceeds the worker timeout.
 - `shared.go` (103): Defaults and loaders for settings shared by several processes, such as the GitHub App.
@@ -282,15 +282,17 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `builder.go` (173): Builds the learned worker image from the learned toolchains (decision 036).
 - `builder_test.go` (406): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
 - `dockerfile.go` (177): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
-- `hook_test.go` (71): Tests the job-completed hook script that lists a job's actions for Mayfly to learn.
+- `evict_test.go` (195): Tests evicting learned entries that jobs stopped using, in the store and in the Rebaker's loop.
+- `hook_test.go` (122): Tests the job-completed hook script that lists a job's actions for Mayfly to learn.
 - `learn_test.go` (189): Tests learning toolchains from the tool cache markers a job leaves behind.
-- `learner.go` (150): Records the toolchains, apt packages and actions finished jobs use, for a later worker image.
+- `learner.go` (167): Records the toolchains, apt packages and actions finished jobs use, for a later worker image.
 - `live_test.go` (154): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
-- `rebaker.go` (120): Rebuilds the learned worker image after the learned list changes (decision 036).
+- `rebaker.go` (160): Rebuilds the learned worker image after the learned list changes (decision 036).
 - `rebaker_test.go` (217): Tests the Rebaker's startup build, debounce, retry and removal of superseded images.
 - `resolver.go` (65): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
-- `store.go` (249): Keeps the learned toolchains, apt packages and actions in memory and in a JSON file.
-- `toolchain.go` (72): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
+- `store.go` (308): Keeps the learned toolchains, apt packages and actions in memory and in a JSON file.
+- `toolchain.go` (97): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
+- `usage_test.go` (107): Tests recording which learned toolchains a job used, from the report its hook wrote.
 
 ## internal/learn/source/
 
@@ -307,7 +309,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/logkey/
 
-- `logkey.go` (100): Package logkey names every structured log attribute key, so a typo fails to compile.
+- `logkey.go` (101): Package logkey names every structured log attribute key, so a typo fails to compile.
 
 ## internal/metrics/
 

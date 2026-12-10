@@ -44,6 +44,8 @@ type contents struct {
 	Toolchains []Entry        `json:"toolchains"`
 	Packages   []PackageEntry `json:"packages,omitempty"`
 	Actions    []ActionEntry  `json:"actions,omitempty"`
+	// UseReported is set once a worker's hook has reported the toolchains a job used (decision 036).
+	UseReported bool `json:"use_reported,omitempty"`
 }
 
 // Store keeps the learned toolchains, apt packages and actions in memory and in a JSON file. It is safe for concurrent use.
@@ -51,10 +53,11 @@ type Store struct {
 	path    string
 	updated chan struct{}
 
-	mu       sync.Mutex
-	entries  []Entry
-	packages []PackageEntry
-	actions  []ActionEntry
+	mu          sync.Mutex
+	entries     []Entry
+	packages    []PackageEntry
+	actions     []ActionEntry
+	useReported bool
 }
 
 // Open reads the learned list at path; a missing file is an empty list. On any other error it returns
@@ -72,6 +75,7 @@ func Open(path string) (*Store, error) {
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return s, fmt.Errorf("parse learned list %s: %w", path, err)
 	}
+	s.useReported = c.UseReported
 	for _, e := range c.Toolchains {
 		if e.supported() {
 			s.put(e)
@@ -157,6 +161,61 @@ func (s *Store) AddPackages(names []string, now time.Time) ([]string, error) {
 	return added, s.save()
 }
 
+// ReportUse records that a job used the toolchains in used at now and saves the list. It refreshes only
+// toolchains already learned, since one the base image holds is not learned from a report. The first
+// report restarts every toolchain's clock at now, because until then last_seen was the last install.
+func (s *Store) ReportUse(used []Toolchain, now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := !s.useReported
+	if changed {
+		s.useReported = true
+		for i := range s.entries {
+			s.entries[i].LastSeen = now.UTC()
+		}
+	}
+	for _, t := range used {
+		if slices.ContainsFunc(s.entries, func(e Entry) bool { return e.Toolchain == t }) {
+			s.put(Entry{Toolchain: t, LastSeen: now.UTC()})
+			changed = true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return s.save()
+}
+
+// Evict removes the toolchains and actions last seen before cutoff, saves the list, and returns their names.
+// Toolchains stay until a hook report has been seen, since before that last_seen is only the last install.
+// Packages are never evicted: nothing tells when one is used. It does not signal Updated; the caller decides
+// when to rebuild.
+func (s *Store) Evict(cutoff time.Time) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var gone []string
+	if s.useReported {
+		s.entries = slices.DeleteFunc(s.entries, func(e Entry) bool {
+			stale := e.LastSeen.Before(cutoff)
+			if stale {
+				gone = append(gone, e.String())
+			}
+			return stale
+		})
+	}
+	s.actions = slices.DeleteFunc(s.actions, func(a ActionEntry) bool {
+		stale := a.LastSeen.Before(cutoff)
+		if stale {
+			gone = append(gone, a.String())
+		}
+		return stale
+	})
+	if len(gone) == 0 {
+		return nil, nil
+	}
+	return gone, s.save()
+}
+
 // signal wakes whoever waits on Updated; a signal already pending absorbs this one.
 func (s *Store) signal() {
 	select {
@@ -226,7 +285,7 @@ func actionSeen(a ActionEntry) time.Time   { return a.LastSeen }
 // save writes the list through a temporary file and a rename, so a crash never leaves half a file.
 // The caller holds the lock.
 func (s *Store) save() error {
-	raw, err := json.MarshalIndent(contents{Toolchains: s.entries, Packages: s.packages, Actions: s.actions}, "", "  ")
+	raw, err := json.MarshalIndent(contents{Toolchains: s.entries, Packages: s.packages, Actions: s.actions, UseReported: s.useReported}, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode learned list: %w", err)
 	}

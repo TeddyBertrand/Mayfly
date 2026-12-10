@@ -102,6 +102,7 @@ Expected output (JSON, one line each): `server listening` twice (`"server":"webh
 | `MAYFLY_WORKER_TIMEOUT` | `6h` | Maximum worker lifetime |
 | `MAYFLY_LEARNED_FILE` | empty (off); `/var/lib/mayfly/learned.json` in Compose | Absolute path of the JSON list of toolchains, apt packages and actions jobs used (decision 036). Needs a worker image with its tool cache in `/opt/hostedtoolcache` and, for actions, the job-completed hook (decision 039), so not the stock runner image |
 | `MAYFLY_LEARNED_QUIET` | `5m` | With learning on, how long no new toolchain must be learned before the learned image is rebuilt (needs internet, and builds once at startup). `0` learns without rebuilding |
+| `MAYFLY_LEARNED_EVICT_AFTER` | `72h` | With rebuilding on, how long a learned toolchain or action may go unused before the next build drops it (checked at startup and hourly). A toolchain counts only once a worker image with the job-completed hook has reported (decision 036), and apt packages are never dropped by age. `0` keeps everything |
 | `MAYFLY_DOCKER_SOCKET` | `/var/run/docker.sock` | Docker daemon socket |
 | `MAYFLY_GITHUB_API_URL` | `https://api.github.com` | GitHub API base URL |
 | `MAYFLY_SHUTDOWN_TIMEOUT` | `10s` | Time to drain HTTP requests on SIGTERM |

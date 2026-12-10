@@ -1,7 +1,9 @@
 #!/bin/sh
-# Job-completed hook: lists the actions the job downloaded for Mayfly to learn (decision 039).
+# Job-completed hook: lists the actions and toolchains a job used, for Mayfly to learn (decision 039).
 actions_dir=${MAYFLY_ACTIONS_DIR:-/home/runner/_work/_actions}
 out=${MAYFLY_ACTIONS_OUT:-/var/lib/mayfly/actions}
+tool_cache=${RUNNER_TOOL_CACHE:-/opt/hostedtoolcache}
+tools_out=${MAYFLY_TOOLCHAINS_OUT:-/var/lib/mayfly/toolchains}
 
 # Runs while _work still exists, even on tmpfs. Whatever happens here, the job's result must not change.
 {
@@ -14,4 +16,27 @@ out=${MAYFLY_ACTIONS_OUT:-/var/lib/mayfly/actions}
 		printf '%s/%s@%s\n' "$owner" "${rest%%/*}" "${rest#*/}"
 	done
 } >"$out" 2>/dev/null || true
+
+# The runner puts every directory a step added with core.addPath on this script's PATH, so a tool cache
+# entry in it was used by the job, baked or not. The file is written even when empty: its presence tells
+# Mayfly the report works.
+{
+	set -f
+	old_ifs=$IFS
+	IFS=:
+	for dir in $PATH; do
+		case "$dir" in
+		"$tool_cache"/*/*/*)
+			rel=${dir#"$tool_cache"/}
+			tool=${rel%%/*}
+			rest=${rel#*/}
+			version=${rest%%/*}
+			rest=${rest#*/}
+			printf '%s/%s/%s\n' "$tool" "$version" "${rest%%/*}"
+			;;
+		esac
+	done
+	IFS=$old_ifs
+	set +f
+} >"$tools_out" 2>/dev/null || true
 exit 0

@@ -66,6 +66,23 @@ func (l *Learner) Observe(ctx context.Context, spec worker.Spec, fin docker.Fini
 	}
 	l.learnPackages(ctx, log, fin)
 	l.learnActions(ctx, log, fin)
+	l.recordToolchainUse(ctx, log, fin)
+}
+
+// recordToolchainUse reads the file the job-completed hook wrote and refreshes the toolchains it names,
+// whether or not the job installed them.
+func (l *Learner) recordToolchainUse(ctx context.Context, log *slog.Logger, fin docker.Finished) {
+	if fin.Files == nil || !fileChanged(fin.Changes, toolchainsPath) {
+		return
+	}
+	raw, err := fin.Files.ReadFile(ctx, toolchainsPath, maxToolchainsFileBytes)
+	if err != nil {
+		log.Warn("toolchain report unreadable, no use recorded", logkey.Err, err)
+		return
+	}
+	if err := l.store.ReportUse(parseToolchainReport(raw), l.now()); err != nil {
+		log.Warn("learned list not saved, kept in memory", logkey.Err, err)
+	}
 }
 
 // learnActions reads the file the job-completed hook wrote and learns the public actions it names.
