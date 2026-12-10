@@ -67,3 +67,49 @@ func TestLiveBuild(t *testing.T) {
 		t.Errorf("second Build = %q, %v; want the same tag %q", again, err, tag)
 	}
 }
+
+// TestLiveRebake runs one rebake on the real daemon and checks a superseded learned image is removed.
+func TestLiveRebake(t *testing.T) {
+	if os.Getenv("MAYFLY_DOCKER_TEST") != "1" {
+		t.Skip("set MAYFLY_DOCKER_TEST=1 to rebake on the local Docker daemon")
+	}
+	backend := docker.New(docker.Options{Socket: config.DefaultDockerSocket, Image: liveBase, Owner: "test-instance"}, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), liveBuildLimit)
+	defer cancel()
+	if _, err := backend.ImageExists(ctx, liveBase); err != nil {
+		t.Skipf("no Docker daemon at %s: %v", config.DefaultDockerSocket, err)
+	}
+	old := learnedRepository + ":superseded-test"
+	if out, err := exec.Command("docker", "tag", liveBase, old).CombinedOutput(); err != nil {
+		t.Skipf("cannot tag %s: %v\n%s", liveBase, err, out)
+	}
+	t.Cleanup(func() { _ = exec.Command("docker", "rmi", old).Run() })
+
+	store, err := Open(filepath.Join(t.TempDir(), "learned.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	b := NewBuilder(store, NewResolver(), backend, liveBase, logger)
+	if _, err := store.Add([]Toolchain{{toolNode, "24.22.3", b.arch}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRebaker(store, b, backend, time.Minute, logger)
+	if !r.bake(ctx) || r.current == "" {
+		t.Fatalf("bake failed, current = %q", r.current)
+	}
+	t.Cleanup(func() { _ = exec.Command("docker", "rmi", r.current).Run() })
+
+	tags, err := backend.ListImages(ctx, learnedRepository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tag := range tags {
+		if tag == old {
+			t.Errorf("superseded image %s was not removed", old)
+		}
+	}
+	if !strings.Contains(strings.Join(tags, " "), r.current) {
+		t.Errorf("current image %s is not listed in %v", r.current, tags)
+	}
+}

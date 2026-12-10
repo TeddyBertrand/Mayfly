@@ -34,7 +34,8 @@ type contents struct {
 
 // Store keeps the learned toolchains in memory and in a JSON file. It is safe for concurrent use.
 type Store struct {
-	path string
+	path    string
+	updated chan struct{}
 
 	mu      sync.Mutex
 	entries []Entry
@@ -43,7 +44,7 @@ type Store struct {
 // Open reads the learned list at path; a missing file is an empty list. On any other error it returns
 // the error with an empty, usable Store, since everything in it can be learned again.
 func Open(path string) (*Store, error) {
-	s := &Store{path: path}
+	s := &Store{path: path, updated: make(chan struct{}, 1)}
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return s, nil
@@ -70,6 +71,12 @@ func (s *Store) Toolchains() []Entry {
 	return slices.Clone(s.entries)
 }
 
+// Updated returns a channel that receives when Add learned a toolchain the list did not have.
+// Signals that arrive while one is pending are merged into it.
+func (s *Store) Updated() <-chan struct{} {
+	return s.updated
+}
+
 // Add records that a job installed ts at now, saves the list, and returns the toolchains that are new.
 // The list stays updated in memory when the save fails, so the next Add saves it too.
 func (s *Store) Add(ts []Toolchain, now time.Time) ([]Toolchain, error) {
@@ -82,6 +89,12 @@ func (s *Store) Add(ts []Toolchain, now time.Time) ([]Toolchain, error) {
 	for _, t := range ts {
 		if s.put(Entry{Toolchain: t, LastSeen: now.UTC()}) {
 			added = append(added, t)
+		}
+	}
+	if len(added) > 0 {
+		select {
+		case s.updated <- struct{}{}:
+		default:
 		}
 	}
 	return added, s.save()

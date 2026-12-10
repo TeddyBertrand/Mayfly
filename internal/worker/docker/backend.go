@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -49,6 +50,7 @@ type Backend struct {
 	observer Observer
 	eng      *engine
 	image    string
+	learned  atomic.Pointer[string]
 	network  string
 	cacheURL string
 	tmpfs    int64
@@ -119,16 +121,17 @@ func proxyEnv(opts Options) []string {
 // Run starts a runner container for spec, waits for it to exit, hands its disk changes to the
 // Observer when the job ran to its end, and always removes it.
 func (b *Backend) Run(ctx context.Context, spec worker.Spec) error {
-	log := b.logger.With(logkey.JobID, spec.JobID, logkey.RunnerName, spec.RunnerName, logkey.Image, b.image)
 	ctx, cancel := context.WithTimeout(ctx, b.timeout)
 	defer cancel()
+	image := b.workerImage(ctx, b.logger)
+	log := b.logger.With(logkey.JobID, spec.JobID, logkey.RunnerName, spec.RunnerName, logkey.Image, image)
 
 	var id string
 	var waitDone func() (int, error)
 	var stopWait context.CancelFunc
 	err := retry.Do(ctx, b.retry, func(ctx context.Context) error {
 		var err error
-		id, waitDone, stopWait, err = b.start(ctx, spec, log)
+		id, waitDone, stopWait, err = b.start(ctx, spec, image, log)
 		return err
 	}, func(attempt int, wait time.Duration, err error) {
 		b.retries.Inc()
@@ -193,8 +196,8 @@ func (b *Backend) containerSpec(spec worker.Spec) containerSpec {
 // start makes sure the image is present, then creates and starts the container, as one retryable attempt.
 // On success it returns the container ID, the wait for its exit, and the function that ends that wait.
 // On failure it leaves nothing behind, so the next attempt starts clean.
-func (b *Backend) start(ctx context.Context, spec worker.Spec, log *slog.Logger) (string, func() (int, error), context.CancelFunc, error) {
-	if err := b.ensureImage(ctx, log); err != nil {
+func (b *Backend) start(ctx context.Context, spec worker.Spec, image string, log *slog.Logger) (string, func() (int, error), context.CancelFunc, error) {
+	if err := b.ensureImage(ctx, image, log); err != nil {
 		log.Error("worker image unavailable", logkey.Err, err)
 		return "", nil, nil, err
 	}
@@ -203,12 +206,17 @@ func (b *Backend) start(ctx context.Context, spec worker.Spec, log *slog.Logger)
 		return "", nil, nil, err
 	}
 
-	id, err := b.eng.createContainer(ctx, spec.RunnerName, b.containerSpec(spec))
+	create := func() containerSpec {
+		cs := b.containerSpec(spec)
+		cs.Image = image
+		return cs
+	}
+	id, err := b.eng.createContainer(ctx, spec.RunnerName, create())
 	if isConflict(err) {
 		// An earlier attempt created it but its reply was lost; the name is unique to this worker, so remove that one.
 		log.Warn("worker container name already taken, removing the earlier attempt", logkey.Err, err)
 		b.remove(spec.RunnerName, log)
-		id, err = b.eng.createContainer(ctx, spec.RunnerName, b.containerSpec(spec))
+		id, err = b.eng.createContainer(ctx, spec.RunnerName, create())
 	}
 	if err != nil {
 		log.Error("worker create failed", logkey.Err, err)
@@ -233,14 +241,14 @@ func (b *Backend) start(ctx context.Context, spec worker.Spec, log *slog.Logger)
 	return id, waitDone, stopWait, nil
 }
 
-// ensureImage pulls the image when it is not present locally.
-func (b *Backend) ensureImage(ctx context.Context, log *slog.Logger) error {
-	ok, err := b.eng.imageExists(ctx, b.image)
+// ensureImage pulls image when it is not present locally.
+func (b *Backend) ensureImage(ctx context.Context, image string, log *slog.Logger) error {
+	ok, err := b.eng.imageExists(ctx, image)
 	if err != nil || ok {
 		return err
 	}
 	log.Info("pulling worker image")
-	return b.eng.pullImage(ctx, b.image)
+	return b.eng.pullImage(ctx, image)
 }
 
 // ensureNetwork creates the worker network when one is configured and missing. The bridge interface

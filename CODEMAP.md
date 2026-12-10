@@ -18,7 +18,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
-- `compose.yaml` (317): Mayfly deploy unit (issue #80, decisions 014 and 015).
+- `compose.yaml` (319): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
 - `issues-draft.md` (633): Mayfly: issue drafts
 
@@ -106,7 +106,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `healthcheck.go` (63): The --healthcheck flag: asks the running server's /healthz, for the container healthcheck.
 - `healthcheck_test.go` (51): Tests the health URL built from the listen address and that only a 200 answer is healthy.
 - `instance.go` (21): Generates the random instance ID that lets the reaper tell a process's workers from orphans.
-- `main.go` (131): Command mayfly runs the receiver and the provisioner in one process, joined by an in-memory job queue, with the ops e...
+- `main.go` (153): Command mayfly runs the receiver and the provisioner in one process.
 - `main_test.go` (31): Tests the version flags of the mayfly command.
 - `version.go` (22): The release version, set at build time, and the --version flag that prints it.
 
@@ -279,9 +279,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `dockerfile.go` (112): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
 - `learn_test.go` (189): Tests learning toolchains from the tool cache markers a job leaves behind.
 - `learner.go` (82): Records the toolchains finished jobs installed, so a later worker image can hold them.
-- `live_test.go` (69): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
+- `live_test.go` (115): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
+- `rebaker.go` (120): Rebuilds the learned worker image after the learned list changes (decision 036).
+- `rebaker_test.go` (217): Tests the Rebaker's startup build, debounce, retry and removal of superseded images.
 - `resolver.go` (47): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
-- `store.go` (128): Keeps the learned toolchains in memory and in a JSON file.
+- `store.go` (141): Keeps the learned toolchains in memory and in a JSON file.
 - `toolchain.go` (72): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
 
 ## internal/learn/source/
@@ -363,7 +365,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/worker/docker/
 
-- `backend.go` (269): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
+- `backend.go` (277): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
 - `backend_test.go` (404): Tests the Docker backend's call order, container spec, resource limits and network setup.
 - `build.go` (108): Builds an image from a generated Dockerfile through the Engine API (decision 036).
 - `build_test.go` (112): Tests building an image from a generated Dockerfile, against a fake daemon and a real one.
@@ -371,6 +373,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `control_test.go` (81): Tests the container control lifecycle: run, inspect, stop, restart, wait and remove.
 - `docker_test.go` (119): Tests the Docker backend against a real Docker daemon.
 - `engine.go` (294): Package docker runs Mayfly workers as containers through the Docker Engine API.
+- `images.go` (86): Switches the image new workers run, and lists and removes images (decision 036).
+- `images_test.go` (116): Tests switching the worker image and listing and removing images, against a fake daemon.
 - `inventory.go` (65): Lists and removes worker containers by their mayfly labels, independently of the Backend.
 - `inventory_test.go` (49): Tests the worker inventory: the label filter and parsing labels back into worker info.
 - `limits.go` (33): Resource limits and the reduced capability set of one worker container (decision 032).

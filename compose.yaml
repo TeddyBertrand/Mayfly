@@ -63,6 +63,8 @@ services:
       MAYFLY_HOST_TAG: ${MAYFLY_HOST_TAG:-}
       # Toolchains seen in jobs, for the learned worker image (decision 036); set it empty in .env to turn learning off.
       MAYFLY_LEARNED_FILE: ${MAYFLY_LEARNED_FILE-/var/lib/mayfly/learned.json}
+      # How long no new toolchain must be learned before the learned image is rebuilt; 0 learns without rebuilding.
+      MAYFLY_LEARNED_QUIET: ${MAYFLY_LEARNED_QUIET:-}
     # Replaces the common list, so the socket is repeated.
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
