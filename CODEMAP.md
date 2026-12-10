@@ -141,7 +141,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## images/worker/
 
-- `Dockerfile` (58): Worker image: the official runner plus pinned toolchains in its tool cache (decision 022).
+- `Dockerfile` (63): Worker image: the official runner plus pinned toolchains in its tool cache (decision 022).
+- `job-completed.sh` (17): Job-completed hook: lists the actions the job downloaded for Mayfly to learn (decision 039).
 
 ## infra/
 
@@ -279,6 +280,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `builder.go` (150): Builds the learned worker image from the learned toolchains (decision 036).
 - `builder_test.go` (327): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
 - `dockerfile.go` (140): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
+- `hook_test.go` (71): Tests the job-completed hook script that lists a job's actions for Mayfly to learn.
 - `learn_test.go` (189): Tests learning toolchains from the tool cache markers a job leaves behind.
 - `learner.go` (116): Records the toolchains and apt packages finished jobs install, for a later worker image.
 - `live_test.go` (115): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
