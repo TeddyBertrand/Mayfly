@@ -349,6 +349,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `backend.go` (269): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
 - `backend_test.go` (404): Tests the Docker backend's call order, container spec, resource limits and network setup.
+- `build.go` (108): Builds an image from a generated Dockerfile through the Engine API (decision 036).
+- `build_test.go` (112): Tests building an image from a generated Dockerfile, against a fake daemon and a real one.
 - `control.go` (226): Inspects, starts, stops and removes whole containers, for tools that restart Mayfly itself.
 - `control_test.go` (81): Tests the container control lifecycle: run, inspect, stop, restart, wait and remove.
 - `docker_test.go` (119): Tests the Docker backend against a real Docker daemon.
