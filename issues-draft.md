@@ -541,12 +541,13 @@ Fifth part of #203. After a job, Mayfly learns the explicit apt packages (from a
 - [x] A job writing odd names into the learned files teaches nothing unsafe
 - [x] No file written by a job reaches the learned image
 
-### [worker] Evict learned entries that jobs stopped using (#233)
-Sixth part of #203. A learned image only grows. Mayfly should notice when a learned entry is used and drop what is not used for a fixed time (3 days by default), so the image and the host disk stay bounded.
-- [ ] Mayfly records when each learned image is used (a worker started from it)
-- [ ] Something not used for the configured time (default 3 days) is evicted, and the next bake no longer holds it
-- [ ] The time is configurable, and `0` turns eviction off
-- [ ] Open point settled in a decision update: a baked toolchain, package or action leaves no change when used, so per-entry use needs another signal than the image being started
+### **done** [worker] Evict learned entries that jobs stopped using (#233)
+Sixth part of #203. A learned image only grows. Mayfly notices when a learned entry is used, through the job-completed hook (toolchains from its `PATH`, actions from `_work/_actions`), and drops what is not used for a fixed time (3 days by default), so the image and the host disk stay bounded. apt packages have no use signal and are only capped. Decision 036.
+- [x] Mayfly records when each learned toolchain and action is used, even when it is already baked
+- [x] Something not used for the configured time (default 3 days) is evicted, and the next bake no longer holds it
+- [x] The time is configurable (`MAYFLY_LEARNED_EVICT_AFTER`), and `0` turns eviction off
+- [x] Open point settled in a decision update: a baked toolchain, package or action leaves no change when used, so per-entry use needs another signal than the image being started
+- [ ] The hook's `PATH` report is seen on a real job (checked in the final benchmark, #220)
 
 ### [worker] Turn worker tmpfs on by default (#204)
 The tmpfs benchmark showed every cell about 1 s faster on 12-14 s jobs, so the default of decision 029 is reversed. The default budget stays below `MAYFLY_WORKER_MEMORY`, and `0` keeps workers on disk. Open point: action learning (decision 036) reads `_work/_actions`, which is gone when `_work` is on tmpfs.

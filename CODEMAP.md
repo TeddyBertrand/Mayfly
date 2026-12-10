@@ -20,7 +20,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `brief.md` (107): Project Brief: Mayfly
 - `compose.yaml` (321): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
-- `issues-draft.md` (656): Mayfly: issue drafts
+- `issues-draft.md` (657): Mayfly: issue drafts
 
 ## .claude/skills/decision/
 
@@ -128,7 +128,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `design-overview.md` (81): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
-- `local-dev.md` (215): Local development
+- `local-dev.md` (216): Local development
 - `makefile.md` (103): Makefile
 - `metrics.md` (135): Metrics
 - `state-machine.md` (40): Worker state machine
