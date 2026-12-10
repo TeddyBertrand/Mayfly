@@ -354,7 +354,7 @@ Each entry records one decision, the options considered and the consequences. En
 
 ## 029. Worker scratch directories on tmpfs, under one memory budget
 - **Date:** 2026-11-27
-- **Status:** accepted
+- **Status:** accepted; the off-by-default choice is superseded by 043
 - **Context:** #36. A worker lives for one job, so nothing it writes needs to reach the disk, yet the checkout, `node_modules`, build outputs and restored caches all go through overlayfs to the VM's small managed disk. The host has 4 GB of RAM, about 1.3 GB of it already used by the other services, and tmpfs pages count as memory.
 - **Options considered:**
   - **Directories, A. `_work` and `/tmp` only:** what the issue names, the smallest memory cost, but the Go and npm caches that `actions/cache` restores into stay on disk.
@@ -462,7 +462,7 @@ Each entry records one decision, the options considered and the consequences. En
 
 ## 036. Learned worker image: toolchains, apt packages and actions observed in jobs, rebaked on the host
 - **Date:** 2026-12-04
-- **Status:** accepted; the source of action names is superseded by 039, and the scope (one image per host) by 042
+- **Status:** accepted; the source of action names is superseded by 039, and the scope (one image per host) by 042. With tmpfs on by default (043), the line "with `_work` on tmpfs no action is learned" below no longer applies
 - **Context:** Decision 022 planned a broad toolchain list, but the worker image ships only Go and Node, the two languages the benchmark workloads use. A job on any other toolchain (Python, Java, Rust...) downloads it in every job, about 30 s as `setup-go` did in the baseline, so Mayfly's speed advantage holds only for the workloads it was tuned for. Jobs also install apt packages through `sudo` (decision 032) and download every action they use, which accounts for part of `Set up job` (2 s on Mayfly against 1 s hosted). Runner 2.338.2 reads action archives from `ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE` (`<owner>_<repo>/<sha>.tar.gz`), keyed by the SHA GitHub resolves for the job, as hosted runners do. Baking everything, as hosted runners do, makes the image tens of GB. Workers run with `AutoRemove`, so today nothing about a finished job's filesystem can be read. Workers must stay isolated: nothing a job writes may reach a later job.
 - **Options considered:**
   - **Detection.** A: turn off `AutoRemove`, wait for the container to stop, read `GET /containers/{id}/changes` and keep the tool cache's `<tool>/<version>/<arch>.complete` markers, then remove it; exact and outside the job, but changes the container lifecycle. B: a runner job-completed hook lists the tool cache; runs inside the job and has no channel back to Mayfly. C: parse `setup-*` inputs in workflow files; could learn before the first job, but fragile with matrices, version files and ranges, and needs `contents:read`.
@@ -623,3 +623,18 @@ Each entry records one decision, the options considered and the consequences. En
   - **Exposure that would have existed.** The hook's names are written by the job. With a switch on, a job could name a private action that Mayfly's App can read but the job's repository could not, and Mayfly would bake it into that repository's image with its own credential. This is one of the reasons the switch was dropped.
   - Revisit the allowlist if a host serves repositories with different trust, the cap if disks fill, and the cost of per-repository first jobs once #220 measures it.
 - **Update (2026-12-10), private actions are not built (#237 dropped):** the owner chose to keep them off by design rather than ship the global switch. Options weighed when asked for a per-repository control: **A.** `MAYFLY_LEARNED_PRIVATE_REPOS`, a list of repositories allowed to bake private actions; **B.** an opt-in file in each repository, rejected because a job controls it and could grant itself access; **C.** the global switch as a master gate plus the list; **D.** an allowlist of private action repositories, which limits what is fetched rather than who may ask. The App's `contents: read` permission is only a ceiling, so per-repository control would live in a Mayfly setting. Chosen: none of them. The build resolves actions with no credential, so a private action answers 404 and is left out, no job can make Mayfly use its installation token, and the learned image keeps its public-only trust story. Revisit with option A if a real private action ever needs baking.
+
+## 043. Worker tmpfs on by default, at the benchmarked 1500m
+- **Date:** 2026-12-10
+- **Status:** accepted; supersedes the off-by-default choice of 029
+- **Context:** The tmpfs benchmark of 2026-11-27/28 (96 jobs, none failed once `exec` was added) moved every cell down by up to about 1 s on 12-14 s jobs, part of it in `Set up job` where the runner extracts actions into `_work`. 029 kept it off because the gain was at the timestamps' resolution. The conflict that made 036 lose action learning on tmpfs is gone: 039 reads action names from a hook that writes to disk.
+- **Options considered:**
+  - **Size.** A: 1500m, the size measured (up to 247 MB pinned per job); leaves 500 MB of the 2g worker limit for the job's processes. B: 1g, which leaves more for the job but was never measured and gives `_work` about 340 MB.
+  - **Off switch.** A: `0` keeps workers on disk and an empty value means the default. B: an empty value keeps workers on disk, as before, and the default needs an explicit size; this would keep the old meaning of empty but make the default depend on every deployment setting a value.
+  - **Lowered memory limit.** A: an unset budget is capped at 75% of `MAYFLY_WORKER_MEMORY`, so a host that lowered the limit still starts. B: fail at startup, like an explicit budget at or above the limit; stricter, but an upgrade would break such a host.
+- **Decision:** 1500m (owner's choice), off switch A, lowered limit A. `MAYFLY_WORKER_TMPFS_SIZE` and Terraform `worker_tmpfs_size` empty mean the default, `0` keeps workers on disk, and an explicit size must still be below the memory limit.
+- **Consequences:**
+  - Each job can pin up to 1500m of its 2g, so a job that needs more than about 500 MB of process memory beside a full tmpfs is OOM-killed sooner than on disk; set `0` or a smaller size for such hosts.
+  - Turning it on by default is a behaviour change for existing hosts: they get tmpfs after upgrading. A hosted-runner-like gain of about 1 s per job, not measured again with the learned image.
+  - Action learning keeps working because of 039, but only on a worker image that has the hook; the image released with this version has it, 1.0.0 does not.
+  - Revisit the size if a workload hits "no space left on device" or the host's memory is tight.
