@@ -18,9 +18,9 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
-- `compose.yaml` (321): Mayfly deploy unit (issue #80, decisions 014 and 015).
+- `compose.yaml` (323): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
-- `issues-draft.md` (657): Mayfly: issue drafts
+- `issues-draft.md` (677): Mayfly: issue drafts
 
 ## .claude/skills/decision/
 
@@ -124,15 +124,15 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `benchmarks.md` (517): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (604): Design decisions
+- `design-decisions.md` (624): Design decisions
 - `design-overview.md` (81): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
-- `local-dev.md` (216): Local development
+- `local-dev.md` (217): Local development
 - `makefile.md` (103): Makefile
 - `metrics.md` (135): Metrics
 - `state-machine.md` (40): Worker state machine
-- `threat-model.md` (108): Threat model
+- `threat-model.md` (109): Threat model
 
 ## docs/assets/
 
@@ -238,8 +238,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `config_test.go` (87): Tests loading the receiver settings: defaults, overrides, secrets and invalid values.
 - `cost.go` (23): Reads the host's hourly price from the environment, for the cost panel (decision 034).
 - `cost_test.go` (27): Tests the host hourly price setting: unset, valid and rejected values.
-- `provisioner.go` (318): The provisioner's settings, their defaults and how they are read from the environment.
-- `provisioner_test.go` (164): Tests loading the provisioner settings: defaults, overrides and invalid values.
+- `provisioner.go` (325): The provisioner's settings, their defaults and how they are read from the environment.
+- `provisioner_test.go` (166): Tests loading the provisioner settings: defaults, overrides and invalid values.
 - `reaper.go` (97): The reaper's settings, their defaults and how they are read from the environment.
 - `reaper_test.go` (77): Tests loading the reaper settings, including the rule that max age exceeds the worker timeout.
 - `shared.go` (103): Defaults and loaders for settings shared by several processes, such as the GitHub App.
@@ -279,20 +279,22 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `action_test.go` (118): Tests learning the actions a job used from the file its hook wrote.
 - `apt.go` (81): Reads the apt packages a job installed on purpose from apt's history log (decision 036).
 - `apt_test.go` (166): Tests learning explicit apt packages from the history log a job leaves behind.
-- `builder.go` (173): Builds the learned worker image from the learned toolchains (decision 036).
-- `builder_test.go` (406): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
-- `dockerfile.go` (177): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
-- `evict_test.go` (195): Tests evicting learned entries that jobs stopped using, in the store and in the Rebaker's loop.
+- `builder.go` (188): Builds the learned worker image from the learned toolchains (decision 036).
+- `builder_test.go` (415): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
+- `dockerfile.go` (182): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
+- `evict_test.go` (198): Tests evicting learned entries that jobs stopped using, in the store and in the Rebaker's loop.
 - `hook_test.go` (122): Tests the job-completed hook script that lists a job's actions for Mayfly to learn.
-- `learn_test.go` (189): Tests learning toolchains from the tool cache markers a job leaves behind.
-- `learner.go` (167): Records the toolchains, apt packages and actions finished jobs use, for a later worker image.
-- `live_test.go` (154): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
-- `rebaker.go` (160): Rebuilds the learned worker image after the learned list changes (decision 036).
-- `rebaker_test.go` (217): Tests the Rebaker's startup build, debounce, retry and removal of superseded images.
+- `learn_test.go` (192): Tests learning toolchains from the tool cache markers a job leaves behind.
+- `learner.go` (171): Records the toolchains, apt packages and actions finished jobs use, for a later worker image.
+- `live_test.go` (155): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
+- `queue_test.go` (257): Tests per-repository quiet periods, the one-at-a-time build queue and the repository cap.
+- `rebaker.go` (257): Rebuilds each repository's learned worker image after its list changes (decisions 036, 042).
+- `rebaker_test.go` (224): Tests the Rebaker's startup build, debounce, retry and removal of superseded images.
+- `repos_test.go` (290): Tests that learned lists are kept per repository and never leak from one repository to another.
 - `resolver.go` (65): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
-- `store.go` (308): Keeps the learned toolchains, apt packages and actions in memory and in a JSON file.
+- `store.go` (501): Keeps each repository's learned toolchains, apt packages and actions in memory and in one JSON file.
 - `toolchain.go` (97): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
-- `usage_test.go` (107): Tests recording which learned toolchains a job used, from the report its hook wrote.
+- `usage_test.go` (117): Tests recording which learned toolchains a job used, from the report its hook wrote.
 
 ## internal/learn/source/
 
@@ -375,7 +377,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/worker/docker/
 
-- `backend.go` (278): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
+- `backend.go` (280): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
 - `backend_test.go` (419): Tests the Docker backend's call order, container spec, resource limits and network setup.
 - `build.go` (108): Builds an image from a generated Dockerfile through the Engine API (decision 036).
 - `build_test.go` (112): Tests building an image from a generated Dockerfile, against a fake daemon and a real one.
@@ -385,8 +387,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `engine.go` (294): Package docker runs Mayfly workers as containers through the Docker Engine API.
 - `files.go` (65): Reads single files out of a stopped worker through the Engine API's archive endpoint.
 - `files_test.go` (31): Tests reading single files from a stopped worker through the archive endpoint.
-- `images.go` (86): Switches the image new workers run, and lists and removes images (decision 036).
-- `images_test.go` (116): Tests switching the worker image and listing and removing images, against a fake daemon.
+- `images.go` (101): Picks the image new workers run, per repository, and lists and removes images (decisions 036, 042).
+- `images_test.go` (142): Tests switching the worker image and listing and removing images, against a fake daemon.
 - `inventory.go` (65): Lists and removes worker containers by their mayfly labels, independently of the Backend.
 - `inventory_test.go` (49): Tests the worker inventory: the label filter and parsing labels back into worker info.
 - `limits.go` (33): Resource limits and the reduced capability set of one worker container (decision 032).

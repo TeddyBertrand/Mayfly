@@ -55,7 +55,7 @@ func newLearning(path string, logger *slog.Logger) (docker.Observer, *learn.Stor
 	if err != nil {
 		logger.Warn("learned list unreadable, starting empty", logkey.Err, err)
 	}
-	logger.Info("learning toolchains from jobs", logkey.File, path, logkey.Total, len(store.Toolchains()))
+	logger.Info("learning from jobs, per repository", logkey.File, path, logkey.Total, len(store.Repos()))
 	return learn.NewLearner(store, logger), store
 }
 
@@ -68,9 +68,9 @@ func startRebaker(ctx context.Context, store *learn.Store, backend *docker.Backe
 		return done
 	}
 	builder := learn.NewBuilder(store, learn.NewResolver(), backend, pcfg.WorkerImage, logger)
-	rebaker := learn.NewRebaker(store, builder, backend, pcfg.LearnedQuiet, pcfg.LearnedEvictAfter, logger)
-	logger.Info("learned image rebuilds after learning goes quiet", logkey.Wait, pcfg.LearnedQuiet.String(),
-		logkey.MaxAge, pcfg.LearnedEvictAfter.String())
+	rebaker := learn.NewRebaker(store, builder, backend, pcfg.LearnedQuiet, pcfg.LearnedEvictAfter, pcfg.LearnedMaxRepos, logger)
+	logger.Info("each repository's learned image rebuilds after its learning goes quiet", logkey.Wait, pcfg.LearnedQuiet.String(),
+		logkey.MaxAge, pcfg.LearnedEvictAfter.String(), logkey.Total, pcfg.LearnedMaxRepos)
 	go func() {
 		rebaker.Run(ctx)
 		close(done)

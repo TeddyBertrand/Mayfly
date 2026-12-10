@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
-	"sync/atomic"
+	"sync"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -50,18 +50,20 @@ type Backend struct {
 	observer Observer
 	eng      *engine
 	image    string
-	learned  atomic.Pointer[string]
-	network  string
-	cacheURL string
-	tmpfs    int64
-	limits   Limits
-	proxyEnv []string
-	cmd      []string
-	timeout  time.Duration
-	logger   *slog.Logger
-	retry    retry.Policy
-	owner    string
-	retries  prometheus.Counter
+	// learned maps a lowercase owner/name to the learned image its workers run (decision 042).
+	learnedMu sync.RWMutex
+	learned   map[string]string
+	network   string
+	cacheURL  string
+	tmpfs     int64
+	limits    Limits
+	proxyEnv  []string
+	cmd       []string
+	timeout   time.Duration
+	logger    *slog.Logger
+	retry     retry.Policy
+	owner     string
+	retries   prometheus.Counter
 }
 
 var _ worker.Backend = (*Backend)(nil)
@@ -124,7 +126,7 @@ func (b *Backend) Run(ctx context.Context, spec worker.Spec) error {
 	started := time.Now()
 	ctx, cancel := context.WithTimeout(ctx, b.timeout)
 	defer cancel()
-	image := b.workerImage(ctx, b.logger)
+	image := b.workerImage(ctx, spec.Repo, b.logger)
 	log := b.logger.With(logkey.JobID, spec.JobID, logkey.RunnerName, spec.RunnerName, logkey.Image, image)
 
 	var id string

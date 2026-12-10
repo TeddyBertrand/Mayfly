@@ -462,7 +462,7 @@ Each entry records one decision, the options considered and the consequences. En
 
 ## 036. Learned worker image: toolchains, apt packages and actions observed in jobs, rebaked on the host
 - **Date:** 2026-12-04
-- **Status:** accepted; the source of action names is superseded by 039
+- **Status:** accepted; the source of action names is superseded by 039, and the scope (one image per host) by 042
 - **Context:** Decision 022 planned a broad toolchain list, but the worker image ships only Go and Node, the two languages the benchmark workloads use. A job on any other toolchain (Python, Java, Rust...) downloads it in every job, about 30 s as `setup-go` did in the baseline, so Mayfly's speed advantage holds only for the workloads it was tuned for. Jobs also install apt packages through `sudo` (decision 032) and download every action they use, which accounts for part of `Set up job` (2 s on Mayfly against 1 s hosted). Runner 2.338.2 reads action archives from `ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE` (`<owner>_<repo>/<sha>.tar.gz`), keyed by the SHA GitHub resolves for the job, as hosted runners do. Baking everything, as hosted runners do, makes the image tens of GB. Workers run with `AutoRemove`, so today nothing about a finished job's filesystem can be read. Workers must stay isolated: nothing a job writes may reach a later job.
 - **Options considered:**
   - **Detection.** A: turn off `AutoRemove`, wait for the container to stop, read `GET /containers/{id}/changes` and keep the tool cache's `<tool>/<version>/<arch>.complete` markers, then remove it; exact and outside the job, but changes the container lifecycle. B: a runner job-completed hook lists the tool cache; runs inside the job and has no channel back to Mayfly. C: parse `setup-*` inputs in workflow files; could learn before the first job, but fragile with matrices, version files and ranges, and needs `contents:read`.
@@ -602,3 +602,23 @@ Each entry records one decision, the options considered and the consequences. En
   - CI does not enforce it. `-require` compares against `HEAD`, which in CI is the merge commit with nothing staged, so only the local hook enforces it, and `--no-verify` skips it.
   - A model may draft headers for a reviewed one-off backfill PR later; it never runs in the generation path.
   - Revisit if the headers turn out to be noise, or if the friction on small edits outweighs the better map.
+
+## 042. One learned image per repository, replacing the host-wide image of 036
+- **Date:** 2026-12-10
+- **Status:** accepted; supersedes the scope choice (A, one image per host) of decision 036
+- **Context:** Decision 036 builds one learned image from the union of what every repository's jobs used, and every worker starts from it. Private actions were the last open part of #203, and they exposed the cost of that scope: a baked private action is readable by every job on the host, whatever repository it runs in. The shared list also lets a job in one repository write names that shape every other repository's image. The learned image is in no release yet (the last tag, v1.0.0, predates it), so nothing has to be migrated.
+- **Options considered:**
+  - **Scope.** A: keep one image per host and add a private-actions switch or allowlist; simplest, but a baked private action stays readable by all jobs. B: one image per repository; real isolation and no cross-repository influence, but more builds and disk and no shared learning. C: a shared image plus a small extra image only for repositories that use private actions; isolation where it matters, but two kinds of image and routing for both.
+  - **Which repositories get an image.** A: any repository that learned something, capped, least recently used removed. B: an explicit list. C: only the pool repositories (`MAYFLY_POOL_REPOS`), which ties two unrelated settings together.
+  - **Private actions.** A: an allowlist of private action repositories that may be baked. B: one global switch. C: no private actions.
+- **Decision:** B, with A for the repositories and a global switch for private actions (the owner's choice).
+  - **Routing.** The backend picks the image from the job's repository. A repository with no learned image, or whose image is gone, runs on the configured base image. There is no host-wide union image any more.
+  - **Which repositories.** Any repository that learned something, up to `MAYFLY_LEARNED_MAX_REPOS` (default 10). Beyond that the least recently used repository's entries and image are dropped. A repository whose entries are all evicted (decision 036, eviction update) has no image.
+  - **Layout.** One JSON file keyed by `owner/name`; the old single-list file is ignored and relearned. Tags are `mayfly-worker-learned:<repository hash>-<base tag>-<content hash>`, with the repository in an image label, because Docker names are lowercase only and GitHub's are not. Toolchains are rendered in a fixed order, so repositories that share leading layers share them on disk.
+  - **Scheduling.** Each repository has its own quiet period; ready repositories join one queue, and one build runs at a time, as before, so builds do not pile onto the CPUs jobs use.
+  - **Private actions.** `MAYFLY_LEARNED_PRIVATE_ACTIONS`, off by default. When on, a private action a job used is fetched with the App's installation token and baked into that job's repository image only.
+- **Consequences:**
+  - A job can no longer read, change or influence another repository's learned list or image, and a private action only ever reaches the image of the repository whose job used it.
+  - Costs: one derived image per repository (the base layers are shared, the rest only where instruction prefixes match), more builds, and no shared learning, so every repository pays its own first download. The store, builder, rebaker, eviction and backend all become keyed by repository, and a cap with removal of whole repository images is needed.
+  - **Accepted exposure.** The hook's names are written by the job. With the switch on, a job could name a private action that Mayfly's App can read but the job's repository could not, and Mayfly would bake it into that repository's image with its own credential. The owner accepted this because every repository on a host belongs to the operator. The mitigation, if hosts ever mix trust levels, is the rejected allowlist (option A for private actions).
+  - Revisit the allowlist if a host serves repositories with different trust, the cap if disks fill, and the cost of per-repository first jobs once #220 measures it.

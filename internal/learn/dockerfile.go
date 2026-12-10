@@ -16,6 +16,7 @@ const (
 	// runnerUser owns the tool cache in the worker image, so setup-* actions can add versions next to the baked ones.
 	runnerUser = "runner"
 	// labelBase and labelToolchains record what the image was built from, readable with docker inspect.
+	labelRepo       = "io.mayfly.worker.learned-repo"
 	labelBase       = "io.mayfly.worker.learned-base"
 	labelToolchains = "io.mayfly.worker.learned-toolchains"
 	labelPackages   = "io.mayfly.worker.learned-packages"
@@ -43,12 +44,16 @@ var allowedBases = map[string]string{
 	toolPython: source.PythonDownloadBase,
 }
 
-// renderDockerfile returns the Dockerfile that adds downloads to the image base, one layer per toolchain,
-// then one layer for the apt packages, then one layer per action. It refuses any value that is not strictly shaped, because the
-// Dockerfile is a shell script in disguise.
-func renderDockerfile(base string, downloads []Download, packages []string, actions []ActionDownload) (string, error) {
+// renderDockerfile returns the Dockerfile that adds downloads to the image base for repo, one layer per
+// toolchain, then one layer for the apt packages, then one layer per action. Layers come in a fixed order, so
+// repositories that learned the same first toolchains share those layers. It refuses any value that is not
+// strictly shaped, because the Dockerfile is a shell script in disguise.
+func renderDockerfile(base, repo string, downloads []Download, packages []string, actions []ActionDownload) (string, error) {
 	if !imagePattern.MatchString(base) {
 		return "", fmt.Errorf("render learned image: base image %q is not a plain reference", base)
+	}
+	if key, ok := repoKey(repo); !ok || key != repo {
+		return "", fmt.Errorf("render learned image: repository %q is not a lowercase owner/name", repo)
 	}
 	sorted := slices.Clone(downloads)
 	sortDownloads(sorted)
@@ -80,9 +85,9 @@ func renderDockerfile(base string, downloads []Download, packages []string, acti
 		}
 		b.WriteString(run)
 	}
-	fmt.Fprintf(&b, "USER %s\nLABEL %s=%q %s=%q %s=%q %s=%q\n", runnerUser, labelBase, base,
+	fmt.Fprintf(&b, "USER %s\nLABEL %s=%q %s=%q %s=%q %s=%q %s=%q\n", runnerUser, labelBase, base,
 		labelToolchains, toolchainList(sorted), labelPackages, strings.Join(sortedPackages, ","),
-		labelActions, actionList(sortedActions))
+		labelActions, actionList(sortedActions), labelRepo, repo)
 	return b.String(), nil
 }
 

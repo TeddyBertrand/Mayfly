@@ -36,7 +36,7 @@ func pythonDownload(version string) Download {
 
 // TestRenderDockerfile checks the layout of the Dockerfile for each tool.
 func TestRenderDockerfile(t *testing.T) {
-	got, err := renderDockerfile(testBase, []Download{pythonDownload("3.12.8"), goDownload("1.27.4"), nodeDownload("24.22.3")}, nil, nil)
+	got, err := renderDockerfile(testBase, testRepo, []Download{pythonDownload("3.12.8"), goDownload("1.27.4"), nodeDownload("24.22.3")}, nil, nil)
 	if err != nil {
 		t.Fatalf("renderDockerfile: %v", err)
 	}
@@ -69,37 +69,41 @@ func TestRenderDockerfileRefusesUnsafeValues(t *testing.T) {
 		"node url for go":     func() Download { d := goDownload("1.27.4"); d.URL = source.NodeDownloadBase + "x.tar.gz"; return d }(),
 	}
 	for name, d := range bad {
-		if _, err := renderDockerfile(testBase, []Download{d}, nil, nil); err == nil {
+		if _, err := renderDockerfile(testBase, testRepo, []Download{d}, nil, nil); err == nil {
 			t.Errorf("%s: renderDockerfile accepted %+v", name, d)
 		}
 	}
-	if _, err := renderDockerfile("base\nRUN evil", nil, nil, nil); err == nil {
+	if _, err := renderDockerfile("base\nRUN evil", testRepo, nil, nil, nil); err == nil {
 		t.Error("renderDockerfile accepted a base image with a newline")
 	}
 }
 
 // TestImageTag checks the tag is stable for one list and changes with the base, the list or a checksum.
 func TestImageTag(t *testing.T) {
-	a, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4"), nodeDownload("24.22.3")}, nil, nil)
-	reordered, _ := renderDockerfile(testBase, []Download{nodeDownload("24.22.3"), goDownload("1.27.4")}, nil, nil)
-	if imageTag(testBase, a) != imageTag(testBase, reordered) {
+	a, _ := renderDockerfile(testBase, testRepo, []Download{goDownload("1.27.4"), nodeDownload("24.22.3")}, nil, nil)
+	reordered, _ := renderDockerfile(testBase, testRepo, []Download{nodeDownload("24.22.3"), goDownload("1.27.4")}, nil, nil)
+	if imageTag(testRepo, testBase, a) != imageTag(testRepo, testBase, reordered) {
 		t.Error("the order of the list changed the tag")
 	}
-	other, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4")}, nil, nil)
-	newBase, _ := renderDockerfile("ghcr.io/teddybertrand/mayfly-worker:0.5.0", []Download{goDownload("1.27.4"), nodeDownload("24.22.3")}, nil, nil)
+	other, _ := renderDockerfile(testBase, testRepo, []Download{goDownload("1.27.4")}, nil, nil)
+	newBase, _ := renderDockerfile("ghcr.io/teddybertrand/mayfly-worker:0.5.0", testRepo, []Download{goDownload("1.27.4"), nodeDownload("24.22.3")}, nil, nil)
 	changedSHA := nodeDownload("24.22.3")
 	changedSHA.SHA256 = strings.Repeat("a", 64)
-	sha, _ := renderDockerfile(testBase, []Download{goDownload("1.27.4"), changedSHA}, nil, nil)
-	seen := map[string]string{imageTag(testBase, a): "list"}
+	sha, _ := renderDockerfile(testBase, testRepo, []Download{goDownload("1.27.4"), changedSHA}, nil, nil)
+	seen := map[string]string{imageTag(testRepo, testBase, a): "list"}
 	for name, df := range map[string]string{"fewer toolchains": other, "new base": newBase, "new checksum": sha} {
-		tag := imageTag(testBase, df)
+		tag := imageTag(testRepo, testBase, df)
 		if prev, dup := seen[tag]; dup {
 			t.Errorf("%s has the same tag as %s: %s", name, prev, tag)
 		}
 		seen[tag] = name
 	}
-	if got := imageTag(testBase, a); !strings.HasPrefix(got, "mayfly-worker-learned:0.4.2-") {
-		t.Errorf("tag %q does not start with the base version", got)
+	want := learnedRepository + ":" + repoHash(testRepo) + "-0.4.2-"
+	if got := imageTag(testRepo, testBase, a); !strings.HasPrefix(got, want) {
+		t.Errorf("tag %q does not start with %q", got, want)
+	}
+	if imageTag(testRepo, testBase, a) == imageTag(otherRepo, testBase, a) {
+		t.Error("two repositories with the same Dockerfile must still have different tags")
 	}
 }
 
@@ -153,9 +157,10 @@ func (f *fakeResolver) Resolve(_ context.Context, t Toolchain) (Download, error)
 
 // fakeImages records builds and remembers which tags exist.
 type fakeImages struct {
-	existing map[string]bool
-	built    []string
-	buildErr error
+	existing    map[string]bool
+	built       []string
+	dockerfiles map[string]string
+	buildErr    error
 }
 
 // ImageExists reports whether tag was built or preset.
@@ -163,12 +168,16 @@ func (f *fakeImages) ImageExists(_ context.Context, tag string) (bool, error) {
 	return f.existing[tag], nil
 }
 
-// BuildImage records the build and marks the tag as existing.
-func (f *fakeImages) BuildImage(_ context.Context, tag string, _ []byte) error {
+// BuildImage records the build and its Dockerfile, and marks the tag as existing.
+func (f *fakeImages) BuildImage(_ context.Context, tag string, dockerfile []byte) error {
 	if f.buildErr != nil {
 		return f.buildErr
 	}
 	f.built = append(f.built, tag)
+	if f.dockerfiles == nil {
+		f.dockerfiles = map[string]string{}
+	}
+	f.dockerfiles[tag] = string(dockerfile)
 	f.existing[tag] = true
 	return nil
 }
@@ -180,7 +189,7 @@ func newTestBuilder(t *testing.T, ts []Toolchain, res Resolution, imgs ImageBuil
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Add(ts, time.Now()); err != nil {
+	if _, err := store.Add(testRepo, ts, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	b := NewBuilder(store, res, imgs, testBase, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -196,18 +205,18 @@ func TestBuilderBuild(t *testing.T) {
 	imgs := &fakeImages{existing: map[string]bool{}}
 	b := newTestBuilder(t, []Toolchain{goTC}, res, imgs)
 
-	first, err := b.Build(context.Background())
+	first, err := b.Build(context.Background(), testRepo)
 	if err != nil || first == "" || len(imgs.built) != 1 {
 		t.Fatalf("first Build = %q, %v, builds %v; want one build", first, err, imgs.built)
 	}
-	again, err := b.Build(context.Background())
+	again, err := b.Build(context.Background(), testRepo)
 	if err != nil || again != first || len(imgs.built) != 1 {
 		t.Fatalf("second Build = %q, %v, builds %v; want the same tag and no new build", again, err, imgs.built)
 	}
-	if _, err := b.store.Add([]Toolchain{nodeTC}, time.Now()); err != nil {
+	if _, err := b.store.Add(testRepo, []Toolchain{nodeTC}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	grown, err := b.Build(context.Background())
+	grown, err := b.Build(context.Background(), testRepo)
 	if err != nil || grown == first || len(imgs.built) != 2 {
 		t.Fatalf("Build with a new toolchain = %q, %v, builds %v; want a new tag and build", grown, err, imgs.built)
 	}
@@ -223,7 +232,7 @@ func TestBuilderBuildSkipsAndFails(t *testing.T) {
 	t.Run("skips unlisted and other architectures", func(t *testing.T) {
 		imgs := &fakeImages{existing: map[string]bool{}}
 		b := newTestBuilder(t, []Toolchain{goTC, oldTC, armTC}, res, imgs)
-		tag, err := b.Build(context.Background())
+		tag, err := b.Build(context.Background(), testRepo)
 		if err != nil || tag == "" || len(imgs.built) != 1 {
 			t.Fatalf("Build = %q, %v, builds %v", tag, err, imgs.built)
 		}
@@ -231,7 +240,7 @@ func TestBuilderBuildSkipsAndFails(t *testing.T) {
 	t.Run("nothing installable gives no image", func(t *testing.T) {
 		imgs := &fakeImages{existing: map[string]bool{}}
 		b := newTestBuilder(t, []Toolchain{oldTC}, res, imgs)
-		tag, err := b.Build(context.Background())
+		tag, err := b.Build(context.Background(), testRepo)
 		if err != nil || tag != "" || len(imgs.built) != 0 {
 			t.Fatalf("Build = %q, %v, builds %v; want no tag, no build", tag, err, imgs.built)
 		}
@@ -239,14 +248,14 @@ func TestBuilderBuildSkipsAndFails(t *testing.T) {
 	t.Run("a failed lookup aborts the build", func(t *testing.T) {
 		imgs := &fakeImages{existing: map[string]bool{}}
 		b := newTestBuilder(t, []Toolchain{goTC, oldTC}, &fakeResolver{downloads: res.downloads, failOn: oldTC.String()}, imgs)
-		if tag, err := b.Build(context.Background()); err == nil || tag != "" || len(imgs.built) != 0 {
+		if tag, err := b.Build(context.Background(), testRepo); err == nil || tag != "" || len(imgs.built) != 0 {
 			t.Fatalf("Build = %q, %v, builds %v; want an error and no build", tag, err, imgs.built)
 		}
 	})
 	t.Run("a failed build is an error", func(t *testing.T) {
 		imgs := &fakeImages{existing: map[string]bool{}, buildErr: errors.New("daemon down")}
 		b := newTestBuilder(t, []Toolchain{goTC}, res, imgs)
-		if tag, err := b.Build(context.Background()); err == nil || tag != "" {
+		if tag, err := b.Build(context.Background(), testRepo); err == nil || tag != "" {
 			t.Fatalf("Build = %q, %v; want an error", tag, err)
 		}
 	})
@@ -284,7 +293,7 @@ func TestResolverDispatch(t *testing.T) {
 
 // TestRenderDockerfilePackages checks the apt layer: sorted, deduplicated, filtered by the base's sources, labelled.
 func TestRenderDockerfilePackages(t *testing.T) {
-	got, err := renderDockerfile(testBase, nil, []string{"zip", "jq", "jq"}, nil)
+	got, err := renderDockerfile(testBase, testRepo, nil, []string{"zip", "jq", "jq"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +310,7 @@ func TestRenderDockerfilePackages(t *testing.T) {
 	if strings.Index(got, "apt-get") > strings.Index(got, "USER runner") {
 		t.Errorf("apt layer must run as root, before USER runner:\n%s", got)
 	}
-	none, err := renderDockerfile(testBase, nil, nil, nil)
+	none, err := renderDockerfile(testBase, testRepo, nil, nil, nil)
 	if err != nil || strings.Contains(none, "apt-get") {
 		t.Errorf("no packages must give no apt layer: %v\n%s", err, none)
 	}
@@ -310,7 +319,7 @@ func TestRenderDockerfilePackages(t *testing.T) {
 // TestRenderDockerfileRefusesUnsafePackages checks that no package name can carry shell syntax into the build.
 func TestRenderDockerfileRefusesUnsafePackages(t *testing.T) {
 	for _, name := range []string{"jq; rm -rf /", "$(id)", "a b", "JQ", "", "x\nRUN evil"} {
-		if _, err := renderDockerfile(testBase, nil, []string{name}, nil); err == nil {
+		if _, err := renderDockerfile(testBase, testRepo, nil, []string{name}, nil); err == nil {
 			t.Errorf("renderDockerfile accepted package %q", name)
 		}
 	}
@@ -320,20 +329,20 @@ func TestRenderDockerfileRefusesUnsafePackages(t *testing.T) {
 func TestBuilderBuildPackagesOnly(t *testing.T) {
 	imgs := &fakeImages{existing: map[string]bool{}}
 	b := newTestBuilder(t, nil, &fakeResolver{}, imgs)
-	if tag, err := b.Build(context.Background()); err != nil || tag != "" {
+	if tag, err := b.Build(context.Background(), testRepo); err != nil || tag != "" {
 		t.Fatalf("empty store: Build = %q, %v; want no tag", tag, err)
 	}
-	if _, err := b.store.AddPackages([]string{"jq"}, time.Now()); err != nil {
+	if _, err := b.store.AddPackages(testRepo, []string{"jq"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	first, err := b.Build(context.Background())
+	first, err := b.Build(context.Background(), testRepo)
 	if err != nil || first == "" || len(imgs.built) != 1 {
 		t.Fatalf("Build = %q, %v, builds %v; want one build", first, err, imgs.built)
 	}
-	if _, err := b.store.AddPackages([]string{"zip"}, time.Now()); err != nil {
+	if _, err := b.store.AddPackages(testRepo, []string{"zip"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	grown, err := b.Build(context.Background())
+	grown, err := b.Build(context.Background(), testRepo)
 	if err != nil || grown == first || len(imgs.built) != 2 {
 		t.Errorf("Build with a new package = %q, %v, builds %v; want a new tag and build", grown, err, imgs.built)
 	}
@@ -347,7 +356,7 @@ func checkoutDownload() ActionDownload {
 
 // TestRenderDockerfileActions checks the archive cache layout, the labels, and that a failed download is tolerated.
 func TestRenderDockerfileActions(t *testing.T) {
-	got, err := renderDockerfile(testBase, nil, nil, []ActionDownload{checkoutDownload()})
+	got, err := renderDockerfile(testBase, testRepo, nil, nil, []ActionDownload{checkoutDownload()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +385,7 @@ func TestRenderDockerfileRefusesUnsafeActions(t *testing.T) {
 		"url for other sha": func() ActionDownload { d := checkoutDownload(); d.SHA = strings.Repeat("a", 40); return d }(),
 	}
 	for name, d := range bad {
-		if _, err := renderDockerfile(testBase, nil, nil, []ActionDownload{d}); err == nil {
+		if _, err := renderDockerfile(testBase, testRepo, nil, nil, []ActionDownload{d}); err == nil {
 			t.Errorf("%s: renderDockerfile accepted %+v", name, d)
 		}
 	}
@@ -389,18 +398,18 @@ func TestBuilderBuildActions(t *testing.T) {
 	res := &fakeResolver{actions: map[string]ActionDownload{"actions/checkout@v4": checkoutDownload()}}
 	b := newTestBuilder(t, nil, res, imgs)
 	added := []Action{{"actions", "checkout", "v4"}, {"octo", "private", "v1"}}
-	if _, err := b.store.AddActions(added, time.Now()); err != nil {
+	if _, err := b.store.AddActions(testRepo, added, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	tag, err := b.Build(context.Background())
+	tag, err := b.Build(context.Background(), testRepo)
 	if err != nil || tag == "" || len(imgs.built) != 1 {
 		t.Fatalf("Build = %q, %v, builds %v; want one build", tag, err, imgs.built)
 	}
 	res.failOn = "actions/checkout@v4"
-	if _, err := b.store.AddActions([]Action{{"octo", "new", "v1"}}, time.Now()); err != nil {
+	if _, err := b.store.AddActions(testRepo, []Action{{"octo", "new", "v1"}}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if tag, err := b.Build(context.Background()); err == nil || tag != "" || len(imgs.built) != 1 {
+	if tag, err := b.Build(context.Background(), testRepo); err == nil || tag != "" || len(imgs.built) != 1 {
 		t.Errorf("Build on a failed lookup = %q, %v, builds %v; want an error and no build", tag, err, imgs.built)
 	}
 }

@@ -93,24 +93,50 @@ func TestWorkerImage(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 	})
 	ctx, log := context.Background(), b.logger
-	if got := b.workerImage(ctx, log); got != "base:1" || inspects != 0 {
+	const repo = "octo/demo"
+	if got := b.workerImage(ctx, repo, log); got != "base:1" || inspects != 0 {
 		t.Fatalf("no learned image: got %q after %d inspects, want base:1 after none", got, inspects)
 	}
-	b.SetImage("learned:1")
-	if got := b.workerImage(ctx, log); got != "learned:1" {
+	b.SetImage(repo, "learned:1")
+	if got := b.workerImage(ctx, repo, log); got != "learned:1" {
 		t.Fatalf("learned image present: got %q", got)
 	}
 	present = false
-	if got := b.workerImage(ctx, log); got != "base:1" {
+	if got := b.workerImage(ctx, repo, log); got != "base:1" {
 		t.Fatalf("learned image missing: got %q, want base:1", got)
 	}
 	inspects = 0
-	if got := b.workerImage(ctx, log); got != "base:1" || inspects != 0 {
+	if got := b.workerImage(ctx, repo, log); got != "base:1" || inspects != 0 {
 		t.Fatalf("after forgetting: got %q after %d inspects, want base:1 after none", got, inspects)
 	}
-	b.SetImage("learned:2")
-	b.SetImage("")
-	if got := b.workerImage(ctx, log); got != "base:1" {
-		t.Errorf("SetImage(\"\") did not go back to the configured image: %q", got)
+	b.SetImage(repo, "learned:2")
+	b.SetImage(repo, "")
+	if got := b.workerImage(ctx, repo, log); got != "base:1" {
+		t.Errorf("SetImage(repo, \"\") did not go back to the configured image: %q", got)
+	}
+}
+
+// TestWorkerImagePerRepository checks each repository runs its own learned image, whatever the case of its
+// name, and that a repository without one runs the configured image.
+func TestWorkerImagePerRepository(t *testing.T) {
+	b := imageDaemon(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "{}") })
+	ctx, log := context.Background(), b.logger
+	b.SetImage("Octo/Demo", "learned:demo")
+	b.SetImage("octo/other", "learned:other")
+	tests := map[string]string{
+		"octo/demo":  "learned:demo",
+		"OCTO/DEMO":  "learned:demo",
+		"octo/other": "learned:other",
+		"octo/third": "base:1",
+		"":           "base:1",
+	}
+	for repo, want := range tests {
+		if got := b.workerImage(ctx, repo, log); got != want {
+			t.Errorf("workerImage(%q) = %q, want %q", repo, got, want)
+		}
+	}
+	b.SetImage("octo/demo", "")
+	if got := b.workerImage(ctx, "octo/other", log); got != "learned:other" {
+		t.Errorf("clearing one repository changed another: %q", got)
 	}
 }
