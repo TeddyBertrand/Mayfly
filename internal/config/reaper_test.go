@@ -1,3 +1,5 @@
+// Tests loading the reaper settings, including the rule that max age exceeds the worker timeout.
+
 package config
 
 import (

@@ -1,3 +1,5 @@
+// Tests loading the provisioner settings: defaults, overrides and invalid values.
+
 package config
 
 import (

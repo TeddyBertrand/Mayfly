@@ -1,3 +1,5 @@
+// Tests reading a repository's visibility and fork pull request setting.
+
 package github
 
 import (

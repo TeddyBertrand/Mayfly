@@ -1,3 +1,5 @@
+// Reads and changes the GitHub App's webhook URL.
+
 package github
 
 import (

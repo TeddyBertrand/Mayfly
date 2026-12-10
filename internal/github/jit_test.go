@@ -1,3 +1,5 @@
+// Tests JIT runner registration, secret redaction in logs and unique runner names.
+
 package github
 
 import (

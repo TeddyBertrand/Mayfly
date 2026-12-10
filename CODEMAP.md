@@ -236,38 +236,38 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## internal/config/
 
 - `config.go` (105): Package config loads Mayfly settings from MAYFLY_-prefixed environment variables.
-- `config_test.go` (85): tests TestLoadReceiver
-- `cost.go` (21): defines LoadHostHourlyPrice
-- `cost_test.go` (25): tests TestLoadHostHourlyPrice
-- `provisioner.go` (284): defines DefaultWorkers, DefaultQueueSize, DefaultPoolSize, DefaultWorkerMemory, DefaultWorkerPids +23
-- `provisioner_test.go` (138): tests TestLoadProvisioner, TestParseHostTagLength
-- `reaper.go` (95): defines DefaultReaperInterval, DefaultReaperGrace, DefaultMissedProbes, DefaultStaleAfter, DefaultStuckAfter +3
-- `reaper_test.go` (75): tests TestLoadReaper, TestLoadReaperIgnoresProvisionerSettings
-- `shared.go` (101): defines DefaultGitHubAPIURL, DefaultDockerSocket, StockWorkerImage, WorkerImageRepo, DevVersion +12
-- `shared_test.go` (42): tests TestDefaultWorkerImage, TestLoadOpsAddr
+- `config_test.go` (87): Tests loading the receiver settings: defaults, overrides, secrets and invalid values.
+- `cost.go` (23): Reads the host's hourly price from the environment, for the cost panel (decision 034).
+- `cost_test.go` (27): Tests the host hourly price setting: unset, valid and rejected values.
+- `provisioner.go` (286): The provisioner's settings, their defaults and how they are read from the environment.
+- `provisioner_test.go` (140): Tests loading the provisioner settings: defaults, overrides and invalid values.
+- `reaper.go` (97): The reaper's settings, their defaults and how they are read from the environment.
+- `reaper_test.go` (77): Tests loading the reaper settings, including the rule that max age exceeds the worker timeout.
+- `shared.go` (103): Defaults and loaders for settings shared by several processes, such as the GitHub App.
+- `shared_test.go` (44): Tests the default worker image per version and the ops listener address.
 
 ## internal/github/
 
-- `actions.go` (150): defines RunStatusCompleted, TokenClient, NewTokenClient, WorkflowRun, Job +6
-- `actions_test.go` (173): tests TestDispatchWorkflow, TestDispatchWorkflowErrors, TestDispatchWorkflowAPIError, TestRun, TestCancelRun +1
-- `client.go` (230): defines Client, APIError, APIError.Error, APIError.Temporary, APIError.RetryAfter +24
-- `client_test.go` (113): tests TestInstallationTokenCaching, TestInstallationTokenAPIError
-- `hook.go` (40): defines Client.AppWebhookURL, Client.SetAppWebhookURL
-- `hook_test.go` (91): tests TestSetAppWebhookURL, TestSetAppWebhookURLErrors
-- `jit.go` (128): defines RunnerNamePrefix, JITConfig, JITConfig.String, JITConfig.LogValue, RunnerName +12
-- `jit_test.go` (162): tests TestGenerateJITConfig, TestGenerateJITConfigErrors, TestJITConfigRedacted, TestRunnerName, TestWarmRunnerName +1
+- `actions.go` (152): A token-based GitHub client that dispatches workflows and reads their runs.
+- `actions_test.go` (175): Tests dispatching workflows and reading runs through the token client.
+- `client.go` (232): The GitHub REST client for the App: requests, error handling and cached installation tokens.
+- `client_test.go` (115): Tests installation token caching and how GitHub API errors are reported.
+- `hook.go` (42): Reads and changes the GitHub App's webhook URL.
+- `hook_test.go` (93): Tests reading and changing the App's webhook URL, including invalid URLs and API errors.
+- `jit.go` (130): Registers one-shot (JIT) runners on a repository and names them, keeping the config secret.
+- `jit_test.go` (164): Tests JIT runner registration, secret redaction in logs and unique runner names.
 - `jwt.go` (74): Package github is a small REST client that authenticates as the Mayfly GitHub App.
-- `jwt_test.go` (115): tests TestAppJWT, TestParsePrivateKey
-- `list.go` (187): defines Repo, RunnerRegistration, QueuedJob, Client.Repos, Client.Runners +5
-- `list_test.go` (111): tests TestRepos, TestRunnersPaginates, TestQueuedJobs
-- `live_test.go` (110): tests TestLiveGenerateJITConfig
-- `policy.go` (57): defines RepoPolicy, Client.RepoPolicy, approvalAllExternal
-- `policy_test.go` (79): tests TestRepoPolicy
-- `repo.go` (155): defines WorkflowsDir, RepoFile, RunnerStatus, TokenClient.Releases, TokenClient.WorkflowFiles +5
-- `repo_test.go` (112): tests TestReleases, TestWorkflowFiles, TestWorkflowFile, TestPutWorkflowFile, TestRepoRunners
-- `retry_test.go` (70): tests TestAPIErrorRetryable, TestNetworkErrorRetryable
-- `runner.go` (48): defines RunnerStatusOnline, RunnerStatusOffline, Runner, Client.Runner
-- `runner_test.go` (37): tests TestRunner
+- `jwt_test.go` (117): Tests signing the App's JWT and parsing its private key.
+- `list.go` (189): Lists the App's repositories, a repository's runner registrations and its queued jobs.
+- `list_test.go` (113): Tests listing repositories, runner registrations and queued jobs, including pagination.
+- `live_test.go` (112): Live test against the real GitHub API; it runs only when MAYFLY_LIVE_TEST=1 is set.
+- `policy.go` (59): Reads a repository's visibility and fork pull request setting (decision 033).
+- `policy_test.go` (81): Tests reading a repository's visibility and fork pull request setting.
+- `repo.go` (157): Reads a repository's releases, workflow files and runners, and writes workflow files.
+- `repo_test.go` (114): Tests reading releases, workflow files and runners, and writing workflow files.
+- `retry_test.go` (72): Tests which GitHub API errors are retried and how long each asks us to wait.
+- `runner.go` (50): Looks up one self-hosted runner registration and its status.
+- `runner_test.go` (39): Tests the runner lookup: found, not found and error answers.
 
 ## internal/httpserve/
 

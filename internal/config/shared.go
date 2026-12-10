@@ -1,3 +1,5 @@
+// Defaults and loaders for settings shared by several processes, such as the GitHub App.
+
 package config
 
 import (

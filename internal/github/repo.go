@@ -1,3 +1,5 @@
+// Reads a repository's releases, workflow files and runners, and writes workflow files.
+
 package github
 
 import (
