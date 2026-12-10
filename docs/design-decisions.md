@@ -558,3 +558,19 @@ Each entry records one decision, the options considered and the consequences. En
   - Line counts change on most edits, so two parallel branches often conflict on `CODEMAP.md`. The fix is to rebase and run `make codemap`.
   - `git commit <path>` uses a temporary index, where the hook's `git add` may not reach the real one; CI catches it.
   - Upgrading the tool means changing `CODEMAP_VERSION` and regenerating the map in the same PR.
+
+## 041. Require a one-line description in every file that is committed
+- **Date:** 2026-12-10
+- **Status:** accepted
+- **Context:** Decision 040 builds `CODEMAP.md` from the first sentence of each file's leading comment. Only 22 of 138 Go files have one, so the map falls back to `defines A, B, C`, which says what a file holds but not what it is for. A model could write the missing text, but its output changes between runs, so the CI comparison of decision 040 could never pass reliably.
+- **Options considered:**
+  - **A. Require a header on every file that is added or modified (codemap's `-require`), in the pre-commit hook:** the description lives in the source, where humans see it too, and the map stays deterministic and free. Existing files are not blocked, but the first edit to a file forces its header, so the repository backfills itself over time.
+  - **B. Require it on every file now:** complete at once, but needs a backfill of about 116 Go files plus YAML and scripts before the hook can be turned on.
+  - **C. No enforcement:** no friction, but most Go entries stay `defines ...` and new files drift back to no description.
+  - **D. A model writes the descriptions at generation time:** richer text, but not reproducible, costs an API call and a key in the hook, and can be confidently wrong.
+- **Decision:** A. The hook runs `codemap -require` (limit 100 characters), through `make codemap CODEMAP_FLAGS=-require`. `CLAUDE.md` section 8 states the rule, including the blank line between a Go header and `package`.
+- **Consequences:**
+  - Any edit to a file without a header fails the commit until one line is added. Small edits cost a little more, and headers can still be low quality ("Helpers."): the tool checks that a description exists and is short, not that it is good, so review still matters.
+  - CI does not enforce it. `-require` compares against `HEAD`, which in CI is the merge commit with nothing staged, so only the local hook enforces it, and `--no-verify` skips it.
+  - A model may draft headers for a reviewed one-off backfill PR later; it never runs in the generation path.
+  - Revisit if the headers turn out to be noise, or if the friction on small edits outweighs the better map.
