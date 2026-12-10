@@ -560,12 +560,12 @@ Part of #203. Reverses scope A of decision 036 (decision 042). The learned image
 - [x] One repository's jobs cannot change or read another repository's list or image
 - [x] Config, local-dev and architecture docs updated
 
-### [worker] Turn worker tmpfs on by default (#204)
-The tmpfs benchmark showed every cell about 1 s faster on 12-14 s jobs, so the default of decision 029 is reversed. The default budget stays below `MAYFLY_WORKER_MEMORY`, and `0` keeps workers on disk. Open point: action learning (decision 036) reads `_work/_actions`, which is gone when `_work` is on tmpfs.
-- [ ] tmpfs is on by default in mayfly and Terraform, and can be turned off
-- [ ] Decision recorded, decision 029 marked as superseded for the default
-- [ ] Action learning (decision 036) still works with the default
-- [ ] README, `docs/benchmarks.md` and config docs state the new default
+### **done** [worker] Turn worker tmpfs on by default (#204)
+The tmpfs benchmark showed every cell about 1 s faster on 12-14 s jobs, so the default of decision 029 is reversed. The default budget stays below `MAYFLY_WORKER_MEMORY`, and `0` keeps workers on disk. Action learning (decision 036) no longer reads `_work/_actions`: the job-completed hook of decision 039 writes to disk.
+- [x] tmpfs is on by default in mayfly and Terraform, and can be turned off
+- [x] Decision recorded (043), decision 029 marked as superseded for the default
+- [x] Action learning (decision 036) still works with the default
+- [x] README, `docs/benchmarks.md` and config docs state the new default
 
 ### [infra] PyPI proxy for workers (#206)
 The learned image removes the `setup-python` download, but `pip install` still downloads every package in every job. Add a Python proxy with the shape of decision 030 (optional Compose profile, off by default, Terraform switch, `PIP_INDEX_URL` set by mayfly), chosen through a design decision and sized from a measured cold install.
@@ -589,7 +589,7 @@ Every published number comes from one job at a time with `MAYFLY_WORKERS=1`. Add
 - [x] Tests for burst dispatch, polling and the metric deltas
 - [x] `docs/benchmarks.md` covers burst mode
 
-### [ci] Run the benchmark as a GitHub Actions workflow (#209)
+### **dropped** [ci] Run the benchmark as a GitHub Actions workflow (#209)
 A benchmark run lasts up to 1h30 and runs as a local process, so only the person who started it can see its progress, and it stops if that session ends. Add a `workflow_dispatch` workflow in this repository that runs `cmd/bench run` on a GitHub-hosted runner, with the harness inputs (workflows, runners, iterations, host tag) as workflow inputs. The harness only dispatches and polls, so a hosted runner is enough, and minutes are free on a public repository. Progress is visible in the Actions tab, the summary is written to the job summary, and the CSV is kept as a run artifact. The token with Actions write on `mayfly-demo` is a repository secret, chosen through a design decision.
 - [ ] Decision recorded: token type and scope, how a run's CSV reaches `bench/results`
 - [ ] Workflow dispatchable with the harness inputs, timeout above the longest run
