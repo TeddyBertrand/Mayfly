@@ -20,7 +20,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `brief.md` (107): Project Brief: Mayfly
 - `compose.yaml` (323): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
-- `issues-draft.md` (677): Mayfly: issue drafts
+- `issues-draft.md` (668): Mayfly: issue drafts
 
 ## .claude/skills/decision/
 

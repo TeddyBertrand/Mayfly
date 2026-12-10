@@ -508,13 +508,13 @@ Every benchmark so far uses Go and Node, the two toolchains the worker image bak
 - [ ] Baseline run recorded in `bench/results` and `docs/benchmarks.md`, before #203
 - [ ] Step breakdown shows the cost of `setup-python`, apt and pip on mayfly against hosted
 
-### [worker] Learned worker image: toolchains, apt packages and actions (#203)
-A job on a toolchain the image does not bake downloads it in every job, as do its actions and apt packages. Mayfly reads the stopped container (tool cache markers, explicit apt installs, `_work/_actions`), learns names only, and rebakes a derived image on the host from official sources, debounced when idle. Per repository from #236 (decision 042), with private actions only behind an operator setting (#237). Decision 036.
-- [ ] Decision 036 recorded
-- [ ] A job's toolchains, explicit apt packages and public actions are learned after it ends
-- [ ] The learned image is rebuilt when the host is idle and the warm pool moves to it
-- [ ] No file written by a job reaches the learned image
-- [ ] A Python + apt workload in the demo repo measures the gain before and after
+### **done** [worker] Learned worker image: toolchains, apt packages and actions (#203)
+A job on a toolchain the image does not bake downloads it in every job, as do its actions and apt packages. Mayfly reads the stopped container (tool cache markers, explicit apt installs, `_work/_actions`), learns names only, and rebakes a derived image on the host from official sources, debounced when idle. One image per repository from #236 (decision 042), public actions only: private actions are deliberately not baked. Decision 036.
+- [x] Decision 036 recorded
+- [x] A job's toolchains, explicit apt packages and public actions are learned after it ends
+- [x] The learned image is rebuilt when the host is idle and the warm pool moves to it
+- [x] No file written by a job reaches the learned image
+- [ ] A Python + apt workload in the demo repo measures the gain before and after (the after run is part of the final benchmark, #220)
 
 ### **done** [worker] Build the learned worker image from the learned toolchains (#228)
 Third part of #203. A builder turns the learned toolchains into a worker image `FROM` the released one through `POST /build`: official URL and checksum per tool (one source file each), a generated Dockerfile with only validated values, a tag from the base version and a hash of the Dockerfile so the same list builds once. Not wired yet; the rebake trigger, pool switch, apt packages and actions are their own issues. Decision 036.
@@ -559,15 +559,6 @@ Part of #203. Reverses scope A of decision 036 (decision 042). The learned image
 - [x] Eviction (decision 036) works per repository, and a repository with nothing left has no image
 - [x] One repository's jobs cannot change or read another repository's list or image
 - [x] Config, local-dev and architecture docs updated
-
-### [worker] Bake private actions behind an operator switch (#237)
-Last part of #203, after the per-repository images (#236). With `MAYFLY_LEARNED_PRIVATE_ACTIONS` on (off by default), a private action a job used is fetched with the GitHub App's installation token and baked into that job's repository image only. Decision 042. The hook's names are written by the job, so with the switch on a job can ask Mayfly to bake a private action its own repository could not read; accepted because every repository on a host belongs to the operator, with an allowlist of private action repositories as the fix if that changes.
-- [ ] Off by default: with it off nothing private is fetched or baked, and no credential is used for baking
-- [ ] With it on, a private action a job used is resolved and fetched with an installation token and added only to that repository's image
-- [ ] How the archive reaches the build without the token in a layer or in the image is settled in a decision update
-- [ ] The token is never logged or written to the image; a missing App permission or installation is logged and the action skipped
-- [ ] The App permission needed (contents: read) and the installation are documented, with the forged-name exposure and the allowlist as its fix
-- [ ] Tested against fakes; a real private action is checked in the final benchmark (#220)
 
 ### [worker] Turn worker tmpfs on by default (#204)
 The tmpfs benchmark showed every cell about 1 s faster on 12-14 s jobs, so the default of decision 029 is reversed. The default budget stays below `MAYFLY_WORKER_MEMORY`, and `0` keeps workers on disk. Open point: action learning (decision 036) reads `_work/_actions`, which is gone when `_work` is on tmpfs.
