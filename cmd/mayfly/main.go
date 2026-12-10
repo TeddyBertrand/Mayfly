@@ -113,7 +113,7 @@ func run(logger *slog.Logger) error {
 		Socket: pcfg.Docker.Socket, Image: pcfg.WorkerImage, Network: pcfg.WorkerNetwork,
 		CacheURL: pcfg.CacheURL, TmpfsBytes: pcfg.TmpfsBytes,
 		Limits:     docker.Limits{MemoryBytes: pcfg.WorkerMemoryBytes, NanoCPUs: pcfg.WorkerNanoCPUs, Pids: int64(pcfg.WorkerPids)},
-		GoProxyURL: pcfg.GoProxyURL, NPMRegistryURL: pcfg.NPMRegistryURL,
+		GoProxyURL: pcfg.GoProxyURL, NPMRegistryURL: pcfg.NPMRegistryURL, PyPIIndexURL: pcfg.PyPIIndexURL,
 		Timeout: pcfg.WorkerTimeout + pcfg.PoolIdleTimeout, Owner: instance, Metrics: m,
 		Observer: learner,
 	}, logger)

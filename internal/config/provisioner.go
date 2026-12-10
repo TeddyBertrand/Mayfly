@@ -94,6 +94,8 @@ type ProvisionerConfig struct {
 	// GoProxyURL and NPMRegistryURL are the package proxies workers download from (decision 030); empty keeps the public ones.
 	GoProxyURL     string
 	NPMRegistryURL string
+	// PyPIIndexURL is the PyPI proxy pip and uv download from (decision 044); empty keeps the public index.
+	PyPIIndexURL string
 	// TrustedPublicRepos are public repositories served while they require approval for every outside
 	// contributor's workflow (decision 035); every other public repository is refused.
 	TrustedPublicRepos []string
@@ -158,6 +160,9 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	}
 	if cfg.NPMRegistryURL, err = parseServiceURL(getenv("MAYFLY_NPM_REGISTRY_URL")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_NPM_REGISTRY_URL: %w", err)
+	}
+	if cfg.PyPIIndexURL, err = parseServiceURL(getenv("MAYFLY_PYPI_INDEX_URL")); err != nil {
+		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_PYPI_INDEX_URL: %w", err)
 	}
 	if cfg.WorkerMemoryBytes, err = parseByteSize(getenv("MAYFLY_WORKER_MEMORY")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_MEMORY: %w", err)

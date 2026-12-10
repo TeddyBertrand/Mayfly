@@ -238,8 +238,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `config_test.go` (87): Tests loading the receiver settings: defaults, overrides, secrets and invalid values.
 - `cost.go` (23): Reads the host's hourly price from the environment, for the cost panel (decision 034).
 - `cost_test.go` (27): Tests the host hourly price setting: unset, valid and rejected values.
-- `provisioner.go` (343): The provisioner's settings, their defaults and how they are read from the environment.
-- `provisioner_test.go` (188): Tests loading the provisioner settings: defaults, overrides and invalid values.
+- `provisioner.go` (348): The provisioner's settings, their defaults and how they are read from the environment.
+- `provisioner_test.go` (189): Tests loading the provisioner settings: defaults, overrides and invalid values.
 - `reaper.go` (97): The reaper's settings, their defaults and how they are read from the environment.
 - `reaper_test.go` (77): Tests loading the reaper settings, including the rule that max age exceeds the worker timeout.
 - `shared.go` (103): Defaults and loaders for settings shared by several processes, such as the GitHub App.
@@ -377,8 +377,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/worker/docker/
 
-- `backend.go` (280): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
-- `backend_test.go` (419): Tests the Docker backend's call order, container spec, resource limits and network setup.
+- `backend.go` (291): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
+- `backend_test.go` (420): Tests the Docker backend's call order, container spec, resource limits and network setup.
 - `build.go` (108): Builds an image from a generated Dockerfile through the Engine API (decision 036).
 - `build_test.go` (112): Tests building an image from a generated Dockerfile, against a fake daemon and a real one.
 - `control.go` (226): Inspects, starts, stops and removes whole containers, for tools that restart Mayfly itself.
