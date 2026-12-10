@@ -33,6 +33,8 @@ const (
 	DefaultPoolIdleTimeout = 30 * time.Minute
 	// DefaultLearnedQuiet is how long no new toolchain must be learned before the learned image is rebuilt (decision 036).
 	DefaultLearnedQuiet = 5 * time.Minute
+	// DefaultLearnedEvictAfter is how long a learned toolchain or action may go unused before it is dropped (decision 036).
+	DefaultLearnedEvictAfter = 72 * time.Hour
 	// repoSeparator splits MAYFLY_POOL_REPOS; ownerSeparator splits "owner/name".
 	repoSeparator  = ","
 	ownerSeparator = "/"
@@ -93,6 +95,8 @@ type ProvisionerConfig struct {
 	LearnedFile string
 	// LearnedQuiet is the wait after the last newly learned toolchain before the learned image is rebuilt; zero never rebuilds.
 	LearnedQuiet time.Duration
+	// LearnedEvictAfter is how long a learned toolchain or action may go unused before the next build drops it; zero keeps them.
+	LearnedEvictAfter time.Duration
 }
 
 // LoadProvisioner reads the provisioner settings through getenv and readFile, applying defaults
@@ -177,15 +181,28 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	if cfg.LearnedQuiet, err = loadLearnedQuiet(getenv); err != nil {
 		return ProvisionerConfig{}, err
 	}
+	if cfg.LearnedEvictAfter, err = loadLearnedEvictAfter(getenv); err != nil {
+		return ProvisionerConfig{}, err
+	}
 	return cfg, nil
 }
 
 // loadLearnedQuiet reads MAYFLY_LEARNED_QUIET: a positive duration, or 0 to learn without rebuilding the image.
 func loadLearnedQuiet(getenv func(string) string) (time.Duration, error) {
-	if getenv("MAYFLY_LEARNED_QUIET") == "0" {
+	return parseDurationOrZero(getenv, "MAYFLY_LEARNED_QUIET", DefaultLearnedQuiet)
+}
+
+// loadLearnedEvictAfter reads MAYFLY_LEARNED_EVICT_AFTER: a positive duration, or 0 to never drop learned entries.
+func loadLearnedEvictAfter(getenv func(string) string) (time.Duration, error) {
+	return parseDurationOrZero(getenv, "MAYFLY_LEARNED_EVICT_AFTER", DefaultLearnedEvictAfter)
+}
+
+// parseDurationOrZero is parseDuration, except that the literal 0 is allowed and means "off".
+func parseDurationOrZero(getenv func(string) string, env string, def time.Duration) (time.Duration, error) {
+	if getenv(env) == "0" {
 		return 0, nil
 	}
-	return parseDuration(getenv, "MAYFLY_LEARNED_QUIET", DefaultLearnedQuiet)
+	return parseDuration(getenv, env, def)
 }
 
 // parseHostTag checks that v is a short lowercase tag such as "azure". An empty v returns "".

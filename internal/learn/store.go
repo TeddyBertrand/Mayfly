@@ -186,6 +186,36 @@ func (s *Store) ReportUse(used []Toolchain, now time.Time) error {
 	return s.save()
 }
 
+// Evict removes the toolchains and actions last seen before cutoff, saves the list, and returns their names.
+// Toolchains stay until a hook report has been seen, since before that last_seen is only the last install.
+// Packages are never evicted: nothing tells when one is used. It does not signal Updated; the caller decides
+// when to rebuild.
+func (s *Store) Evict(cutoff time.Time) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var gone []string
+	if s.useReported {
+		s.entries = slices.DeleteFunc(s.entries, func(e Entry) bool {
+			stale := e.LastSeen.Before(cutoff)
+			if stale {
+				gone = append(gone, e.String())
+			}
+			return stale
+		})
+	}
+	s.actions = slices.DeleteFunc(s.actions, func(a ActionEntry) bool {
+		stale := a.LastSeen.Before(cutoff)
+		if stale {
+			gone = append(gone, a.String())
+		}
+		return stale
+	})
+	if len(gone) == 0 {
+		return nil, nil
+	}
+	return gone, s.save()
+}
+
 // signal wakes whoever waits on Updated; a signal already pending absorbs this one.
 func (s *Store) signal() {
 	select {

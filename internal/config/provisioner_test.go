@@ -38,7 +38,7 @@ func TestLoadProvisioner(t *testing.T) {
 				Docker: Docker{Socket: DefaultDockerSocket}, WorkerImage: WorkerImageRepo + ":" + testVersion,
 				WorkerTimeout: DefaultWorkerTimeout, Workers: 2, QueueSize: 100, PoolSize: 1,
 				PoolMax: 2, PoolIdleTimeout: 30 * time.Minute,
-				WorkerMemoryBytes: 2 << 30, WorkerPids: 4096, LearnedQuiet: DefaultLearnedQuiet,
+				WorkerMemoryBytes: 2 << 30, WorkerPids: 4096, LearnedQuiet: DefaultLearnedQuiet, LearnedEvictAfter: DefaultLearnedEvictAfter,
 			},
 		},
 		{
@@ -49,7 +49,7 @@ func TestLoadProvisioner(t *testing.T) {
 				Docker: Docker{Socket: DefaultDockerSocket}, WorkerImage: WorkerImageRepo + ":" + testVersion,
 				WorkerTimeout: DefaultWorkerTimeout, Workers: 2, QueueSize: 100, PoolSize: 3,
 				PoolMax: 6, PoolIdleTimeout: 30 * time.Minute,
-				WorkerMemoryBytes: DefaultWorkerMemory, WorkerPids: DefaultWorkerPids, LearnedQuiet: DefaultLearnedQuiet,
+				WorkerMemoryBytes: DefaultWorkerMemory, WorkerPids: DefaultWorkerPids, LearnedQuiet: DefaultLearnedQuiet, LearnedEvictAfter: DefaultLearnedEvictAfter,
 			},
 		},
 		{
@@ -64,7 +64,7 @@ func TestLoadProvisioner(t *testing.T) {
 				"MAYFLY_GO_PROXY_URL": "http://goproxy:3000", "MAYFLY_NPM_REGISTRY_URL": "http://npm-proxy:4873/",
 				"MAYFLY_HOST_TAG": "azure-1", "MAYFLY_WORKER_MEMORY": "3g", "MAYFLY_WORKER_CPUS": "1.5",
 				"MAYFLY_WORKER_PIDS": "512", "MAYFLY_TRUSTED_PUBLIC_REPOS": "octo/open",
-				"MAYFLY_LEARNED_FILE": "/var/lib/mayfly/learned.json", "MAYFLY_LEARNED_QUIET": "2m",
+				"MAYFLY_LEARNED_FILE": "/var/lib/mayfly/learned.json", "MAYFLY_LEARNED_QUIET": "2m", "MAYFLY_LEARNED_EVICT_AFTER": "24h",
 			}),
 			want: ProvisionerConfig{
 				App:    GitHubApp{ID: 5714458, Key: []byte("PEM-BYTES"), APIURL: "http://gh.local"},
@@ -74,9 +74,11 @@ func TestLoadProvisioner(t *testing.T) {
 				CacheURL: "http://cache:3000/", TmpfsBytes: 1500 << 20,
 				GoProxyURL: "http://goproxy:3000/", NPMRegistryURL: "http://npm-proxy:4873/",
 				HostTag: "azure-1", WorkerMemoryBytes: 3 << 30, WorkerNanoCPUs: 1_500_000_000, WorkerPids: 512,
-				TrustedPublicRepos: []string{"octo/open"}, LearnedFile: "/var/lib/mayfly/learned.json", LearnedQuiet: 2 * time.Minute,
+				TrustedPublicRepos: []string{"octo/open"}, LearnedFile: "/var/lib/mayfly/learned.json", LearnedQuiet: 2 * time.Minute, LearnedEvictAfter: 24 * time.Hour,
 			},
 		},
+		{name: "learned evict after negative", env: with(map[string]string{"MAYFLY_LEARNED_EVICT_AFTER": "-1h"}), wantErr: true},
+		{name: "learned evict after not a duration", env: with(map[string]string{"MAYFLY_LEARNED_EVICT_AFTER": "never"}), wantErr: true},
 		{name: "learned quiet negative", env: with(map[string]string{"MAYFLY_LEARNED_QUIET": "-1m"}), wantErr: true},
 		{name: "learned quiet not a duration", env: with(map[string]string{"MAYFLY_LEARNED_QUIET": "soon"}), wantErr: true},
 		{name: "learned file relative", env: with(map[string]string{"MAYFLY_LEARNED_FILE": "learned.json"}), wantErr: true},
@@ -138,6 +140,16 @@ func TestLoadLearnedQuiet(t *testing.T) {
 		got, err := loadLearnedQuiet(func(string) string { return v })
 		if err != nil || got != want {
 			t.Errorf("loadLearnedQuiet(%q) = %v, %v; want %v", v, got, err, want)
+		}
+	}
+}
+
+// TestLoadLearnedEvictAfter checks the default, an explicit value and 0, which turns eviction off.
+func TestLoadLearnedEvictAfter(t *testing.T) {
+	for v, want := range map[string]time.Duration{"": DefaultLearnedEvictAfter, "36h": 36 * time.Hour, "0": 0} {
+		got, err := loadLearnedEvictAfter(func(string) string { return v })
+		if err != nil || got != want {
+			t.Errorf("loadLearnedEvictAfter(%q) = %v, %v; want %v", v, got, err, want)
 		}
 	}
 }

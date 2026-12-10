@@ -18,6 +18,10 @@ const (
 	retryDelay = 10 * time.Minute
 	// cleanupInterval is how often superseded images that a container still used are tried again.
 	cleanupInterval = time.Hour
+	// evictInterval is how often learned entries unused for too long are dropped.
+	evictInterval = time.Hour
+	// maxLoggedEvicted caps the entries named in one log line.
+	maxLoggedEvicted = 20
 )
 
 // Baker builds the learned image and returns its tag, empty when there is nothing to install.
@@ -34,36 +38,54 @@ type ImageManager interface {
 
 // Rebaker keeps the learned image up to date: it builds at startup, then again once no new toolchain
 // was learned for the quiet period. One build runs at a time, since the loop is its only caller.
+// It also drops learned entries that jobs stopped using, and rebuilds without them.
 type Rebaker struct {
-	store  *Store
-	baker  Baker
-	images ImageManager
-	quiet  time.Duration
-	retry  time.Duration
-	logger *slog.Logger
+	store      *Store
+	baker      Baker
+	images     ImageManager
+	quiet      time.Duration
+	evictAfter time.Duration
+	evictEvery time.Duration
+	retry      time.Duration
+	logger     *slog.Logger
+	now        func() time.Time
 
 	current string
 	baked   bool
 }
 
-// NewRebaker returns a Rebaker that waits quiet after the last newly learned toolchain before building.
-func NewRebaker(store *Store, baker Baker, images ImageManager, quiet time.Duration, logger *slog.Logger) *Rebaker {
-	return &Rebaker{store: store, baker: baker, images: images, quiet: quiet, retry: retryDelay, logger: logger}
+// NewRebaker returns a Rebaker that waits quiet after the last newly learned toolchain before building,
+// and drops entries unused for evictAfter; zero never drops any.
+func NewRebaker(store *Store, baker Baker, images ImageManager, quiet, evictAfter time.Duration, logger *slog.Logger) *Rebaker {
+	return &Rebaker{store: store, baker: baker, images: images, quiet: quiet, evictAfter: evictAfter,
+		evictEvery: evictInterval, retry: retryDelay, logger: logger, now: time.Now}
 }
 
-// Run builds at once, then after every quiet period that follows a newly learned toolchain, until ctx ends.
-// A failed build is logged and tried again after retryDelay; it never stops the loop or a job.
+// Run builds at once, then after every quiet period that follows a newly learned toolchain or an eviction,
+// until ctx ends. A failed build is logged and tried again after retryDelay; it never stops the loop or a job.
 func (r *Rebaker) Run(ctx context.Context) {
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	cleanup := time.NewTicker(cleanupInterval)
 	defer cleanup.Stop()
+	// Entries stale at startup go before the first build, which is already due.
+	r.evict()
+	var evictTick <-chan time.Time
+	if r.evictAfter > 0 {
+		ticker := time.NewTicker(r.evictEvery)
+		defer ticker.Stop()
+		evictTick = ticker.C
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-r.store.Updated():
 			timer.Reset(r.quiet)
+		case <-evictTick:
+			if r.evict() {
+				timer.Reset(r.quiet)
+			}
 		case <-timer.C:
 			if !r.bake(ctx) && ctx.Err() == nil {
 				timer.Reset(r.retry)
@@ -74,6 +96,24 @@ func (r *Rebaker) Run(ctx context.Context) {
 			}
 		}
 	}
+}
+
+// evict drops the learned entries unused for evictAfter and reports whether any went, so the caller can
+// rebuild without them.
+func (r *Rebaker) evict() bool {
+	if r.evictAfter <= 0 {
+		return false
+	}
+	gone, err := r.store.Evict(r.now().Add(-r.evictAfter))
+	if err != nil {
+		r.logger.Warn("learned list not saved, kept in memory", logkey.Err, err)
+	}
+	if len(gone) == 0 {
+		return false
+	}
+	r.logger.Info("unused learned entries evicted", logkey.Evicted, gone[:min(len(gone), maxLoggedEvicted)],
+		logkey.Total, len(gone), logkey.MaxAge, r.evictAfter.String())
+	return true
 }
 
 // bake builds the image, points new workers at it and removes the images it replaces. It reports

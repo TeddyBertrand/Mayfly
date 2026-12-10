@@ -94,7 +94,7 @@ func TestLiveRebake(t *testing.T) {
 	if _, err := store.Add([]Toolchain{{toolNode, "24.22.3", b.arch}}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	r := NewRebaker(store, b, backend, time.Minute, logger)
+	r := NewRebaker(store, b, backend, time.Minute, 0, logger)
 	if !r.bake(ctx) || r.current == "" {
 		t.Fatalf("bake failed, current = %q", r.current)
 	}
