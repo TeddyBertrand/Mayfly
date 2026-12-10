@@ -509,11 +509,10 @@ Every benchmark so far uses Go and Node, the two toolchains the worker image bak
 - [ ] Step breakdown shows the cost of `setup-python`, apt and pip on mayfly against hosted
 
 ### [worker] Learned worker image: toolchains, apt packages and actions (#203)
-A job on a toolchain the image does not bake downloads it in every job, as do its actions and apt packages. Mayfly reads the stopped container (tool cache markers, explicit apt installs, `_work/_actions`), learns names only, and rebakes a derived image on the host from official sources, debounced when idle, with a seed list in configuration. Private actions only behind an operator setting. Decision 036.
+A job on a toolchain the image does not bake downloads it in every job, as do its actions and apt packages. Mayfly reads the stopped container (tool cache markers, explicit apt installs, `_work/_actions`), learns names only, and rebakes a derived image on the host from official sources, debounced when idle, Private actions only behind an operator setting. Decision 036.
 - [ ] Decision 036 recorded
 - [ ] A job's toolchains, explicit apt packages and public actions are learned after it ends
 - [ ] The learned image is rebuilt when the host is idle and the warm pool moves to it
-- [ ] A seed list in configuration is baked at deploy
 - [ ] No file written by a job reaches the learned image
 - [ ] A Python + apt workload in the demo repo measures the gain before and after
 
