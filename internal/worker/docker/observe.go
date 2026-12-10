@@ -1,3 +1,5 @@
+// Types for reading what a worker's job changed on its disk before its container is removed.
+
 package docker
 
 import (

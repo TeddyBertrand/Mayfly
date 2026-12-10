@@ -1,3 +1,5 @@
+// Resource limits and the reduced capability set of one worker container (decision 032).
+
 package docker
 
 // capDropAll removes every capability before workerCaps adds back the ones jobs need (decision 032).

@@ -300,20 +300,20 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/provisioner/
 
-- `handoff_test.go` (59): tests TestWebhookDoesNotWaitOnProvisioning
-- `metrics_test.go` (109): tests TestJobMetricsFromGitHubTimestamps, TestBootTimeAndGauges, TestJITFailureMetrics
-- `observe.go` (32): defines Provisioner.observe, observeSpan
-- `policy.go` (87): defines ErrRepoRefused, RepoPolicyReader, policyTTL, policyCache, policyEntry +2
-- `policy_test.go` (164): tests TestPolicyCache, TestRefusedJobGetsNoRunner, TestRefusedPoolRetiresIdle
-- `pool.go` (603): defines RepoLister, RunnerRemover, PoolOptions, reserveTimeout, sweepInterval +30
-- `pool_late_test.go` (150): tests TestLateJobEvents, TestExitWithoutEventsWarnsLate, TestAwaitedClaimExpires, TestWarmCompletedDropsColdWorker
-- `pool_metrics_test.go` (121): tests TestPoolRequestResults, TestUnpooledRepoNotCounted, TestPoolClaimTime, TestPoolSizeGauges
-- `pool_test.go` (596): tests TestPoolFillsAtStart, TestQueuedJobReservesAndRefills, TestClaimedRunnerNotReused, TestUnexpectedClaimRefills, TestIdleExitRefills +15
+- `handoff_test.go` (61): Tests that the receiver hands a job off without waiting for its provisioning to finish.
+- `metrics_test.go` (111): Tests the job, boot time and JIT failure metrics the provisioner records.
+- `observe.go` (34): Records queue time, duration and conclusion metrics from GitHub's job timestamps.
+- `policy.go` (89): Decides which repositories Mayfly serves, caching each GitHub verdict for a short time.
+- `policy_test.go` (166): Tests the repository policy cache and what happens to jobs from a refused repository.
+- `pool.go` (605): The warm pool: idle runners kept registered per repository, reserved by queued jobs.
+- `pool_late_test.go` (152): Tests how the pool handles late, missing or out-of-order job events.
+- `pool_metrics_test.go` (123): Tests the pool's request, claim time and size metrics.
+- `pool_test.go` (598): Tests the warm pool: filling it, reserving, retiring and refilling runners.
 - `provisioner.go` (309): Package provisioner creates ephemeral workers and registers them as just-in-time runners.
-- `provisioner_test.go` (317): tests TestJobRunsOnWorker, TestJITFailureSkipsWorker, TestEnqueueFullDoesNotBlock, TestCapUnderBurst, TestShutdownStopsWorkersAndDropsQueue +1
-- `retry_test.go` (79): tests TestJITRetriedThenSucceeds, TestJITGivesUp
-- `state.go` (212): defines State, Waiting, Provisioning, Ready, Running +21
-- `state_test.go` (211): tests TestTransitions, TestTarget, TestStateString, TestCancelWhileWaiting, TestCancelWhileReady +5
+- `provisioner_test.go` (319): Tests the job lifecycle: runner registration, worker start and failure handling.
+- `retry_test.go` (81): Tests that JIT config requests are retried on temporary errors and given up after the limit.
+- `state.go` (214): The worker lifecycle states and the transitions allowed between them.
+- `state_test.go` (213): Tests every state transition and the cancel cases of the worker state machine.
 
 ## internal/reaper/
 
@@ -349,20 +349,20 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/worker/docker/
 
-- `backend.go` (267): defines LabelJobID, LabelRunnerName, LabelOwner, LabelRepo, LabelInstallationID +17
-- `backend_test.go` (402): tests TestRunSequences, TestRunCancelledLogsNoError, TestContainerSpec, TestContainerSpecLimits, TestWorkerNetwork +1
-- `control.go` (224): defines Control, Container, RunSpec, NewControl, Control.Inspect +8
-- `control_test.go` (79): tests TestControlLifecycle
-- `docker_test.go` (117): tests TestDockerContainerGoneAfterExit, TestDockerObservesChanges, TestDockerStartFailureLoggedAndRemoved, TestDockerTimeoutRemovesContainer, TestDockerRunnerImage
+- `backend.go` (269): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
+- `backend_test.go` (404): Tests the Docker backend's call order, container spec, resource limits and network setup.
+- `control.go` (226): Inspects, starts, stops and removes whole containers, for tools that restart Mayfly itself.
+- `control_test.go` (81): Tests the container control lifecycle: run, inspect, stop, restart, wait and remove.
+- `docker_test.go` (119): Tests the Docker backend against a real Docker daemon.
 - `engine.go` (294): Package docker runs Mayfly workers as containers through the Docker Engine API.
-- `inventory.go` (63): defines Inventory, NewInventory, Inventory.List, Inventory.Remove, parseLabelInt
-- `inventory_test.go` (47): tests TestInventoryList
-- `limits.go` (31): defines Limits, capDropAll, workerCaps, applyLimits
-- `observe.go` (52): defines ChangeKind, ChangeModified, ChangeAdded, ChangeDeleted, Change +3
-- `observe_test.go` (111): tests TestRunObservesChanges, TestRunWithoutObserverSkipsChanges, TestRunChangesFailureKeepsJob, TestRunTimeoutSkipsChanges
-- `retry_test.go` (77): tests TestRunRetriesStart
-- `tmpfs.go` (56): defines runnerUID, runnerGID, workShares, scratchShares, tmpfsMount +2
-- `tmpfs_test.go` (49): tests TestTmpfsSpecSplitsBudget, TestTmpfsSpecOff, TestTmpfsNeverHidesToolCache
+- `inventory.go` (65): Lists and removes worker containers by their mayfly labels, independently of the Backend.
+- `inventory_test.go` (49): Tests the worker inventory: the label filter and parsing labels back into worker info.
+- `limits.go` (33): Resource limits and the reduced capability set of one worker container (decision 032).
+- `observe.go` (54): Types for reading what a worker's job changed on its disk before its container is removed.
+- `observe_test.go` (113): Tests when the Backend reads a worker's disk changes and what it does when it cannot.
+- `retry_test.go` (79): Tests that the Backend retries container setup after Docker daemon server errors.
+- `tmpfs.go` (58): In-memory (tmpfs) worker directories: how a memory budget is split between them (decision 029).
+- `tmpfs_test.go` (51): Tests the tmpfs budget split, the off switch and that the baked toolchain cache is never hidden.
 
 ## internal/workflow/
 

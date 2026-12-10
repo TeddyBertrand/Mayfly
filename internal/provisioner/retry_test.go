@@ -1,3 +1,5 @@
+// Tests that JIT config requests are retried on temporary errors and given up after the limit.
+
 package provisioner
 
 import (

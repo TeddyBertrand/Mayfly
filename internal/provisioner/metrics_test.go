@@ -1,3 +1,5 @@
+// Tests the job, boot time and JIT failure metrics the provisioner records.
+
 package provisioner
 
 import (

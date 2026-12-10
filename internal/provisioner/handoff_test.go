@@ -1,3 +1,5 @@
+// Tests that the receiver hands a job off without waiting for its provisioning to finish.
+
 package provisioner
 
 import (

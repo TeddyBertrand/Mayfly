@@ -1,3 +1,5 @@
+// Tests that the Backend retries container setup after Docker daemon server errors.
+
 package docker
 
 import (

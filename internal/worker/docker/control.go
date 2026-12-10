@@ -1,3 +1,5 @@
+// Inspects, starts, stops and removes whole containers, for tools that restart Mayfly itself.
+
 package docker
 
 import (

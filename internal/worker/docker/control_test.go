@@ -1,3 +1,5 @@
+// Tests the container control lifecycle: run, inspect, stop, restart, wait and remove.
+
 package docker
 
 import (
