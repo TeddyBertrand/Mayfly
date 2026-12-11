@@ -613,56 +613,52 @@ A benchmark run lasts up to 1h30 and only shows log lines in a terminal, and set
 
 ## M9 - Measured gains on real workloads
 
-M8 measures Mayfly beyond the demo workloads. M9 uses those numbers: it sets the release rules for 1.x, protects the host under load, then makes one bet on speed, chosen from the data. Mayfly stays a focused single-host system: one repository, one version, no test splitting, no core/agent split. Suggested order: #211 first, then #212 and #213, #214, #215, and one of #216 or #217, chosen from #211's breakdown; the final benchmark (#220) closes the milestone and is the only full benchmark run. #215 is built before the burst results exist, so the final benchmark is where it is checked.
+M8 measures Mayfly beyond the demo workloads. M9 uses those numbers: it sets the release rules for 1.x, protects the host under load, then makes one bet on speed, chosen from the data. Mayfly stays a focused single-host system: one repository, one version, no test splitting, no core/agent split. Suggested order: #211 first, then #212 and #213, #214, #215, and #216 only if #211's breakdown shows compilation is a main cost; the final benchmark (#220) closes the milestone and is the only full benchmark run. #215 is built before the final benchmark, which measures its miss rate before and after. Per-repository environment layers (#217) are already covered by the learned image per repository (#238).
 
 ### [bench] Real-repository benchmark with a step breakdown (#211)
-The brief sets the 30-50% target "on a real repo", but every published number comes from demo jobs of about 13 s, where only about 8 s of work is left to save. The eleven `cibench-*` real-project jobs (added in #210) are the workloads. Show how long each step takes on hosted and Mayfly, from one Quick look run of a few of them: the breakdown decides between the Go build cache and per-repository layers, so it comes early in M9. The publishable numbers come from the final benchmark (#220).
+The brief sets the 30-50% target "on a real repo", but every published number comes from demo jobs of about 13 s, where only about 8 s of work is left to save. The eleven `cibench-*` real-project jobs (added in #210) are the workloads. Show how long each step takes on hosted and Mayfly, from one Quick look run of a few of them: the breakdown decides whether the Go build cache (#216) is worth building, so it comes early in M9. The publishable numbers come from the final benchmark (#220).
 - [ ] Step breakdown (setup and toolchains, dependency install, compile, tests) shown for a run, on the page or in its summary
 - [ ] One Quick look run of a few `cibench-*` jobs on hosted and Mayfly, recorded in `bench/results`
-- [ ] Recommendation between the Go build cache and per-repository layers written up from the breakdown
+- [ ] Recommendation written up from the breakdown: build #216 or not, with the compile share of each workload
 
 ### [bench] Final benchmark: every workload, bursts and CPU sweep (#220)
 Benchmark runs are slow and cost GitHub minutes, so M8 and M9 build the tools and this issue runs everything once, at the end of M9, from `bench serve`: the demo and the eleven real-project jobs at the Publishable preset on hosted, classic and the final Mayfly release, the release before it as a reference, bursts of 5, 10 and 20 jobs (#207) and the worker CPU sweep (#208). Two runs (A and B) of the main comparison, as before, so the numbers can be repeated.
 - [ ] Main comparison A and B recorded in `bench/results`, listed in `runs.json`
 - [ ] Bursts and CPU sweep recorded, with their limits stated
 - [ ] Hosted times checked against runner-benchmark's published GitHub-hosted numbers (CC BY 4.0, credited)
-- [ ] `docs/benchmarks.md` and the README results updated; decision 026 option B revisited against the burst results
+- [ ] `docs/benchmarks.md` and the README results updated; decision 026 updated with the miss rate before and after (#215)
 - [ ] 0 failed jobs, or each failure explained
 
 ### [docs] SemVer contract for 1.x (#212)
-v1.0.0 promises stable settings, but nothing lists what counts as a breaking change. Write down the public contract: `MAYFLY_*` settings and their defaults, Terraform variables, metric names, `mayfly.*` labels and the `mayfly-` runner name prefix. Add the deprecation rule: keep the old name with a warning for one minor release, then remove it in the next major. Turning tmpfs on by default (#204) is a breaking change under this contract.
+v1.0.0 promises stable settings, but nothing lists what counts as a breaking change. Write down the public contract: `MAYFLY_*` settings and their defaults, Terraform variables, metric names, `mayfly.*` labels and the `mayfly-` runner name prefix. Add the deprecation rule: keep the old name with a warning for one minor release, then remove it in the next major. Apply it to what is already on `dev`: tmpfs on by default (#240) changes a default, so it is a breaking change under this contract; decide the next version number (2.0.0, or tmpfs behind a setting).
 - [ ] Decision recorded, decision 010 updated
 - [ ] Contract and deprecation rule in the docs
-- [ ] #204 checked against it: shipped as 2.0.0, or kept behind a setting
+- [ ] What is on `dev` checked against it, and the next version number decided
 
-### [ci] Release candidates from `dev` (#213)
-Images are only published from `main` (decision 023), so testing an unreleased image on Azure needs a manual workaround. Add a `workflow_dispatch` that publishes `X.Y.Z-rc.N` images from `dev`, never tagged `latest`.
-- [ ] RC images published from `dev` on demand, never tagged `latest`
-- [ ] Release docs explain when to cut an RC
+### [ci] Pre-release images for testing on Azure (#213)
+Images are only published from `main` (decision 023), so testing an unreleased image on Azure, such as the next 1.x candidate before it is tagged, needs a manual workaround. Add a `workflow_dispatch` that publishes `X.Y.Z-rc.N` images from `dev`, never tagged `latest`.
+- [ ] Pre-release images published from `dev` on demand, never tagged `latest`
+- [ ] Release docs explain when to cut one
 - [ ] Decision 023's open point closed
 
-### [provisioner] One memory budget for cold and warm workers (#214)
-The host can run `MAYFLY_WORKERS` cold workers plus up to `MAYFLY_POOL_MAX` warm runners per repository, and nothing caps the total memory. This is option C of decision 026, set aside at the time. Add a host-wide budget: a job that would go over it waits in the queue instead of starting a worker the host cannot hold. Off by default, so it ships as a minor release.
-- [ ] Decision recorded
-- [ ] Budget enforced across cold and warm workers, with a metric for jobs waiting on it
-- [ ] The #207 burst run repeated with the budget on: no OOM, no failed jobs
+### [provisioner] Startup guard for the host's memory (#214)
+The host can run `MAYFLY_WORKERS` cold workers plus up to `MAYFLY_POOL_MAX` warm runners per repository, each capped at 2g (decision 032), and nothing checks that the total fits the host. This is the small version of option C of decision 026: at startup, compare the worst case with the host's memory and refuse to start or warn clearly. No change to scheduling and no new metric; a runtime budget stays out unless #220 shows an OOM.
+- [ ] The check refuses or warns on a configuration that cannot fit, with tests
+- [ ] The message names the setting to lower
+- [ ] One line in decision 026 and in the configuration docs
 
 ### [provisioner] Pool sized from demand (#215)
-Only if #207 shows repeated misses. Option B of decision 026: each miss raises a repository's idle target by one, up to `MAYFLY_POOL_MAX`, and runners above the minimum that stay idle are retired. A small planner sets the pool's targets from above, so `pool.go` keeps its current job.
+Starting a Docker container takes seconds, so a burst above the idle pool will miss it; `MAYFLY_POOL_SIZE` and `MAYFLY_POOL_MAX` are fixed numbers, and this lets the pool adapt to the traffic it sees. Option B of decision 026: each miss raises a repository's idle target by one, up to `MAYFLY_POOL_MAX`, and runners above the minimum that stay idle are retired. A small planner sets the pool's targets from above, so `pool.go` keeps its current job. Built before the final benchmark, so #220 shows the miss rate before and after.
 - [ ] Decision 026 updated
 - [ ] Target rises on misses and decays when idle, with tests
-- [ ] Burst benchmark shows the miss rate before and after
+- [ ] A small burst run shows the miss rate before and after
 
 ### [infra] Go build cache through `GOCACHEPROG` (#216)
-Pick this if the real-repository benchmark shows compilation is the main cost. Go can send its compile and test cache to an external program. Mayfly sets it through a worker environment variable, as it sets `GOPROXY`, so workflows do not change. Results are shared per compile step, not as whole tarballs, and across branches. Only default-branch runs may write; any job in the same repository may read.
+Build this only if the real-repository benchmark (#211) shows compilation is a main cost; otherwise close it as not planned. Go can send its compile and test cache to an external program. Mayfly sets it through a worker environment variable, as it sets `GOPROXY`, so workflows do not change. Results are shared per compile step, not as whole tarballs, and across branches. Only default-branch runs may write; any job in the same repository may read.
 - [ ] Decision recorded: Go version required, existing tool or a small server in a third `cmd/`, how writes are scoped
 - [ ] Off by default, with a Compose profile and a Terraform switch
 - [ ] A job on a feature branch cannot write entries the default branch reads
 - [ ] Measured on the real repository and on `go-build`, on and off
 
-### [worker] Per-repository environment layers (#217)
-Pick this if the real-repository benchmark shows setup and dependency installs are the main cost. Decision 036 learns one image for the whole host. Add a per-repository layer on top of it, built from a recipe (the learned list, plus an optional declared file on the default branch). It is never a copy of a job's files, so nothing one job writes can reach another job.
-- [ ] Decision recorded
-- [ ] Each pooled repository's warm runners boot from its own layer; other repositories fall back to the host image
-- [ ] No file written by a job reaches a layer
-- [ ] Disk use and build time recorded next to the gain
+### **dropped** [worker] Per-repository environment layers (#217)
+Closed as already done: #238 (decisions 036 and 042) builds one learned image per repository, which is what this issue planned. The remaining idea, an optional recipe file declared on the default branch, would be a new trust decision rather than a layer, and is not planned.
