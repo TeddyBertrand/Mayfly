@@ -318,6 +318,7 @@ Each entry records one decision, the options considered and the consequences. En
   - Rotation bounds how long an idle registration lives and keeps idle time far below the worker timeout, at the cost of one registration and container start per idle slot per timeout.
   - A burst larger than `max`, such as a wide matrix, still runs partly cold, and the pool keeps no memory of it. The retire path relies on GitHub refusing to delete a busy runner, to be confirmed against the real API.
   - Revisit with option B if the #31 benchmark or the pool-miss metric (#30) shows repeated bursts above the minimum.
+- **Update (2026-12-11), M9 scope:** option B is planned without waiting for burst data (#215), since a container start is slow enough that a burst above the idle pool will miss; #220 measures the miss rate before and after. Option C is cut down to a startup check that the worst case fits the host's memory (#214); a runtime budget is built only if #220 shows an OOM.
 
 ## 027. Pool metrics: claim time apart from boot time, size read at scrape
 - **Date:** 2026-11-26
