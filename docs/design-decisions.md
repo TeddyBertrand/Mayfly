@@ -255,6 +255,7 @@ Each entry records one decision, the options considered and the consequences. En
   - Cost: the image is large (Rust and C++ toolchains), so size, build time and first-pull time are part of the result and are recorded in the benchmark next to the gain. The first pull on a fresh host is slower; the harness warm-up runs absorb it. Every baked toolchain must also be rebuilt and re-pinned when it ages.
   - The demo workloads only use Go and Node, so they cannot show a gain for Rust or C/C++. Proving that needs a Rust or C++ workload in `bench/demo`, which is a separate change.
   - Revisit if the image grows past what the host disk or pull time tolerates, or if the benchmark shows the download was not the main cost of the slow steps.
+- **Update (2026-12-12), C compiler added (#244):** `build-essential`, `pkg-config` and `zstd` were in the starting list or on hosted runners but never installed, so `go test -race`, cgo and Rust linking failed on a worker while they passed hosted. The local image grows from 2.83 GB to 3.2 GB.
 
 ## 023. Worker image released with Mayfly, same version, contents in labels
 - **Date:** 2026-11-25
