@@ -660,5 +660,11 @@ Build this only if the real-repository benchmark (#211) shows compilation is a m
 - [ ] A job on a feature branch cannot write entries the default branch reads
 - [ ] Measured on the real repository and on `go-build`, on and off
 
+### **done** [worker] Add a C compiler to the worker image (#244)
+Jobs that need a C compiler (`go test -race`, cgo, Rust and C/C++ builds) failed on a worker while they passed on hosted runners; #211's real-project jobs need it. Decision 022 listed `gcc` and `g++`, but they were never installed.
+- [x] `gcc`, `g++`, `make` and `pkg-config` in the worker image
+- [x] `zstd` in the worker image, as on hosted runners, for `actions/cache`
+- [x] Decision 022 updated with the image size before and after
+
 ### **dropped** [worker] Per-repository environment layers (#217)
 Closed as already done: #238 (decisions 036 and 042) builds one learned image per repository, which is what this issue planned. The remaining idea, an optional recipe file declared on the default branch, would be a new trust decision rather than a layer, and is not planned.
