@@ -59,9 +59,20 @@
         {"name": "B", "csv": "2026-11-29-azure-final-b.csv"},
         {"name": "proxies off", "csv": "2026-11-29-azure-final-noproxy.csv"}
       ]
+    },
+    {
+      "heading": "Step breakdown of real projects, 2026-12-13 (local, not Azure)",
+      "setup": "The owner's machine (i7-13700H, WSL2), 2 CPUs per worker as on hosted runners, local cache server, worker image with a C compiler. Few tries on a laptop: a step breakdown, not publishable timings.",
+      "runs": [
+        {"name": "hosted and Mayfly", "csv": "2026-12-13-step-breakdown-1037.csv"},
+        {"name": "warm pool", "csv": "2026-12-13-warm-pool.csv"},
+        {"name": "cli", "csv": "2026-12-13-cli-warm.csv"}
+      ]
     }
   ],
   "excluded": [
-    {"csv": "2026-11-29-azure-full-a.csv", "reason": "measured two Mayfly hosts at once; kept as evidence, left out of every table"}
+    {"csv": "2026-11-29-azure-full-a.csv", "reason": "measured two Mayfly hosts at once; kept as evidence, left out of every table"},
+    {"csv": "2026-12-12-step-breakdown.csv", "reason": "stopped after the warm-ups, so it has no measured try"},
+    {"csv": "2026-12-14-cli-defaults.csv", "reason": "checks #249 with the default worker limits and no local cache, so it is compared with no table"}
   ]
 }

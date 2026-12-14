@@ -1,4 +1,4 @@
-// Package benchui serves bench serve: a local web UI that starts a benchmark and shows each job as it lands.
+// Package benchui serves bench serve, a local web UI that runs a benchmark and shows it live.
 package benchui
 
 import (
@@ -151,6 +151,17 @@ func (m *Manager) Start(name string, cfg bench.Config, plan Plan) error {
 		return err
 	}
 
+	sf, err := os.OpenFile(filepath.Join(m.dir, bench.StepsFile(csvName)), os.O_WRONLY|os.O_CREATE|os.O_EXCL, resultsPerm)
+	if err != nil {
+		_ = f.Close()
+		return err
+	}
+	sw, err := bench.NewStepWriter(sf)
+	if err != nil {
+		_ = errors.Join(f.Close(), sf.Close())
+		return err
+	}
+
 	var (
 		bf *os.File
 		bw *burstWriter
@@ -160,7 +171,7 @@ func (m *Manager) Start(name string, cfg bench.Config, plan Plan) error {
 			bw, err = newBurstWriter(bf)
 		}
 		if err != nil {
-			_ = f.Close()
+			_ = errors.Join(f.Close(), sf.Close())
 			return err
 		}
 	}
@@ -182,7 +193,7 @@ func (m *Manager) Start(name string, cfg bench.Config, plan Plan) error {
 		defer close(m.done)
 		defer cancel()
 		emit := func(r bench.Record) error {
-			if err := w.Write(r); err != nil {
+			if err := errors.Join(w.Write(r), sw.Write(r)); err != nil {
 				return err
 			}
 			m.update(func(s *State) { s.Records = append(s.Records, r); s.Done++ })
@@ -209,7 +220,7 @@ func (m *Manager) Start(name string, cfg bench.Config, plan Plan) error {
 		if prepared {
 			restoreErr = m.restore(ctx, plan.Restore)
 		}
-		closeErr := f.Close()
+		closeErr := errors.Join(f.Close(), sf.Close())
 		if bf != nil {
 			closeErr = errors.Join(closeErr, bf.Close())
 		}
@@ -288,7 +299,7 @@ func (m *Manager) writeSummary(csvName string) error {
 	if err != nil {
 		return err
 	}
-	if err := bench.WriteSummary(f, bench.Summaries(recs)); err != nil {
+	if err := errors.Join(bench.WriteSummary(f, bench.Summaries(recs)), bench.WritePhases(f, recs)); err != nil {
 		_ = f.Close()
 		return err
 	}

@@ -1,0 +1,17 @@
+dispatched_at,workflow,runner,iteration,warmup,run_id,job_id,runner_name,conclusion,queue_s,first_step_s,total_s
+2026-12-13T10:37:00Z,cibench-cli,hosted,0,true,49099190901,151033160651,GitHub Actions 1000003536,success,3,7,652
+2026-12-13T10:48:03Z,cibench-cli,mayfly,0,true,49100196026,151036322533,mayfly-151036322533-139454,success,9,13,944
+2026-12-13T11:03:59Z,cibench-fd,hosted,0,true,49101645753,151040899149,GitHub Actions 1000003537,success,2,6,89
+2026-12-13T11:05:41Z,cibench-fd,mayfly,0,true,49101804680,151041406265,mayfly-151041406265-cb04db,success,8,13,109
+2026-12-13T11:07:44Z,cibench-vue,hosted,0,true,49101993574,151042013253,GitHub Actions 1000003538,success,3,6,92
+2026-12-13T11:09:26Z,cibench-vue,mayfly,0,true,49102146919,151042513172,mayfly-151042513172-a82a1d,success,8,13,112
+2026-12-13T11:11:29Z,cibench-pydantic,hosted,0,true,49102343221,151043120700,GitHub Actions 1000003539,success,3,6,187
+2026-12-13T11:14:46Z,cibench-pydantic,mayfly,0,true,49102649407,151044078084,mayfly-151044078084-168b86,success,8,12,220
+2026-12-13T11:18:36Z,cibench-cli,hosted,1,false,49103013963,151045214330,GitHub Actions 1000003540,success,3,6,554
+2026-12-13T11:28:00Z,cibench-cli,mayfly,1,false,49103895863,151047999441,mayfly-151047999441-354f58,failure,0,0,0
+2026-12-13T11:28:33Z,cibench-fd,hosted,1,false,49103945924,151048158253,GitHub Actions 1000003541,success,2,5,80
+2026-12-13T11:30:04Z,cibench-fd,mayfly,1,false,49104080893,151048599983,mayfly-151048599983-b93ed3,success,7,11,85
+2026-12-13T11:31:41Z,cibench-vue,hosted,1,false,49104244799,151049086008,GitHub Actions 1000003542,success,2,5,87
+2026-12-13T11:33:18Z,cibench-vue,mayfly,1,false,49104393011,151049559560,mayfly-151049559560-617f21,success,8,13,96
+2026-12-13T11:35:05Z,cibench-pydantic,hosted,1,false,49104555736,151050080044,GitHub Actions 1000003543,success,3,5,169
+2026-12-13T11:38:07Z,cibench-pydantic,mayfly,1,false,49104835592,151050962064,mayfly-151050962064-cbec62,success,9,13,176

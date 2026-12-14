@@ -1,11 +1,12 @@
-# Workload "cli": cli/cli@v2.102.0 (fc4b137cdef0a6bd28fd461b7cf9c84a5812a8cd)
+# Workload "cli": cli/cli@v2.102.0 (fc4b137cdef0a6bd28fd461b7cf9c84a5812a8cd).
 # Adapted from upstream .github/workflows/go.yml, job "build (ubuntu-latest)". Changes from upstream are marked "PORTABILITY" and are
 # identical for every provider. See suite/cli/README.md.
 # mayfly-bench-title: Build and test GitHub CLI (Go)
 # mayfly-bench-description: The real build job of GitHub's command-line tool: downloads, race-checked tests. Up to 45 minutes.
 # mayfly-bench-group: Full benchmark
 # From vitko-inc/runner-benchmark@c324412, Apache-2.0 (see bench/demo/LICENSE-runner-benchmark). Mayfly's changes:
-# these header lines, runs_on as a JSON label list for fromJSON, tag optional. Their optional steps stay off by default.
+# these header lines, runs_on as a JSON label list for fromJSON, tag optional, a "Compile tests" step (#211).
+# Their optional steps stay off by default.
 name: cibench-cli
 run-name: cibench-cli on ${{ inputs.runs_on }}
 on:
@@ -71,6 +72,9 @@ jobs:
       - name: Checkpoint (warm starts)
         if: ${{ inputs.checkpoint }}
         uses: vitko-inc/checkpoint@8fcc0f65bf4e270f9e7de0e3a4cd9ad622723b74 # v1.0.4
+      # Mayfly: builds and links every test binary without running one, so compile time shows apart from test time.
+      - name: Compile tests
+        run: go test -race -tags=integration -run '^$' ./...
       - name: Run unit and integration tests
         if: ${{ !inputs.split }}
         run: go test -race -tags=integration ./...

@@ -14,11 +14,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `CLAUDE.md` (89): Mayfly: working rules
 - `Dockerfile` (24): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
 - `LICENSE` (21)
-- `Makefile` (89): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
+- `Makefile` (93): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
 - `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
-- `compose.yaml` (347): Mayfly deploy unit (issue #80, decisions 014 and 015).
+- `compose.yaml` (349): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
 - `issues-draft.md` (677): Mayfly: issue drafts
 
@@ -57,7 +57,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## bench/demo/.github/workflows/
 
 - `cibench-black.yml` (72): Workload "black": psf/black@26.5.1 (87928e6d6761a4a6d22250e1fee5601b3998086e) Adapted from upstream .github/workflows...
-- `cibench-cli.yml` (89): Workload "cli": cli/cli@v2.102.0 (fc4b137cdef0a6bd28fd461b7cf9c84a5812a8cd) Adapted from upstream .github/workflows/g...
+- `cibench-cli.yml` (93): Workload "cli": cli/cli@v2.102.0 (fc4b137cdef0a6bd28fd461b7cf9c84a5812a8cd).
 - `cibench-codex-lint.yml` (294): Workload "codex-lint": openai/codex@rust-v0.159.3 (01fc69f4026735edfdf6789820549727a4867b11) Adapted from upstream .g...
 - `cibench-fd.yml` (85): Workload "fd": sharkdp/fd@v10.5.0 (4f81778774463bf414a184cbe6d5219ad2229646) Adapted from upstream .github/workflows/...
 - `cibench-flask.yml` (78): Workload "flask": pallets/flask@3.1.3 (22d924701a6ae2e4cd01e9a15bbaf3946094af65) Adapted from upstream .github/workfl...
@@ -98,7 +98,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## cmd/bench/
 
-- `main.go` (397): Command bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
+- `main.go` (435): Command bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
 - `main_test.go` (159): Tests the bench command: compare verdicts, summary rows and argument validation.
 
 ## cmd/mayfly/
@@ -121,7 +121,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## docs/
 
 - `architecture.md` (401): Architecture, file by file
-- `benchmarks.md` (533): Benchmarks
+- `benchmarks.md` (585): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
 - `design-decisions.md` (664): Design decisions
@@ -184,13 +184,14 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `chart.go` (129): The geometry of a run's bar chart: axis ticks and a bar per cell, for the SVG templates.
 - `chart_test.go` (67): Tests the chart axis step and the bar, whisker and row layout.
-- `harness.go` (345): The benchmark harness: dispatches workflow runs one at a time and records each job's timing.
+- `harness.go` (346): The benchmark harness: dispatches workflow runs one at a time and records each job's timing.
 - `harness_test.go` (348): Tests the harness against a fake GitHub API: dispatching, polling and failures.
 - `history.go` (67): Builds the history table: the Mayfly median of each workflow at each marked step.
 - `history_test.go` (63): Tests the history table's columns, workflow order, empty steps and relative widths.
-- `manifest.go` (139): The manifest of published benchmark runs, grouped as in docs/benchmarks.md.
+- `manifest.go` (146): The manifest of published benchmark runs, grouped as in docs/benchmarks.md.
 - `manifest_test.go` (104): Tests the manifest against the committed CSVs and the problems its check reports.
-- `record.go` (130): One measured job as a CSV row, with the writer and reader for those files.
+- `phases.go` (124): Groups a job's steps into phases by name and writes the time each phase took.
+- `record.go` (132): One measured job as a CSV row, with the writer and reader for those files.
 - `record_test.go` (78): Tests that records round-trip through CSV and which of them count in summaries.
 - `report.go` (135): Groups records into cells, summarizes them, writes the summary and compares two runs.
 - `report_test.go` (99): Tests grouping, summary rows and the comparison tolerance.
@@ -200,21 +201,23 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `schedule_test.go` (39): Tests the round-robin schedule and which iterations are warm-up.
 - `stats.go` (60): Package bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
 - `stats_test.go` (70): Tests the median, p90, min, max and relative difference statistics.
+- `steps.go` (104): Records how long each step of a measured job took, in a CSV next to the run's results.
+- `steps_test.go` (103): Tests step durations, their CSV round trip and their grouping into phases.
 - `timing.go` (56): Measures the three durations of a completed job from GitHub's timestamps.
 - `timing_test.go` (53): Tests the job duration measurements and their error cases.
 
 ## internal/benchui/
 
-- `burst.go` (264): Bursts of identical jobs: their times and what Mayfly did to serve them.
+- `burst.go` (262): Bursts of identical jobs: their times and what Mayfly did to serve them.
 - `jobs.go` (276): The demo repository's benchmark workflows: listing them, job templates and saving new ones.
 - `jobs_test.go` (186): Tests listing and saving benchmark workflows against a fake repository.
-- `manager.go` (359): Package benchui serves bench serve: a local web UI that starts a benchmark and shows each job as it lands.
+- `manager.go` (370): Package benchui serves bench serve, a local web UI that runs a benchmark and shows it live.
 - `manager_test.go` (339): Tests the manager's runs: state, results, refusing a second start and stopping.
 - `mayfly.go` (363): Swaps the Mayfly instance that receives the webhooks for a chosen release, and back.
 - `mayfly_test.go` (228): Tests switching the Mayfly instance against a fake Docker.
 - `server.go` (599): The benchmark UI's HTTP server: pages, live updates and the host and origin checks.
 - `server_test.go` (462): Tests the benchmark UI server: its host and origin guard, pages and forms.
-- `view.go` (632): Builds what the benchmark pages show: the start form, estimates, findings and past runs.
+- `view.go` (634): Builds what the benchmark pages show: the start form, estimates, findings and past runs.
 - `view_test.go` (94): Tests the page wording: sweep names, findings against GitHub's computers and run names.
 
 ## internal/benchui/jobs/
@@ -405,6 +408,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## scripts/
 
+- `bench-phases.sh` (48): Start Mayfly with the cache and large workers, then run the step breakdown from the bench page.
 - `build-release.sh` (34): Build release archives of mayfly for every target into OUT_DIR (default dist/).
 - `classic-runner.sh` (71): Register and start, or stop and unregister, the stock self-hosted runner used as a benchmark baseline.
 - `compose-dev.sh` (54): Start the Compose deploy with the cloudflared tunnel and point the App webhook at it.

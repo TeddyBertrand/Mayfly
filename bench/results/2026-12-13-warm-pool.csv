@@ -1,0 +1,10 @@
+dispatched_at,workflow,runner,iteration,warmup,run_id,job_id,runner_name,conclusion,queue_s,first_step_s,total_s
+2026-12-13T12:32:40Z,cibench-fd,mayfly,0,false,49109962906,151067198994,mayfly-warm-c89726,success,3,7,84
+2026-12-13T12:34:17Z,cibench-vue,mayfly,0,false,49110116445,151067690155,mayfly-warm-5541bf,success,2,6,94
+2026-12-13T12:36:04Z,cibench-pydantic,mayfly,0,false,49110290499,151068243784,mayfly-warm-e3254a,success,2,6,161
+2026-12-13T12:38:55Z,cibench-fd,mayfly,1,false,49110559930,151069104052,mayfly-warm-c27e76,success,2,6,80
+2026-12-13T12:40:26Z,cibench-vue,mayfly,1,false,49110709484,151069585776,mayfly-warm-2ed1f7,success,2,6,91
+2026-12-13T12:42:08Z,cibench-pydantic,mayfly,1,false,49110878704,151070109873,mayfly-warm-50b746,success,2,6,184
+2026-12-13T12:45:25Z,cibench-fd,mayfly,2,false,49111199520,151071132195,mayfly-warm-5b1ea8,success,2,6,86
+2026-12-13T12:47:02Z,cibench-vue,mayfly,2,false,49111353792,151071630921,mayfly-warm-9da797,success,3,7,104
+2026-12-13T12:49:00Z,cibench-pydantic,mayfly,2,false,49111540161,151072233559,mayfly-warm-32400e,success,2,6,177

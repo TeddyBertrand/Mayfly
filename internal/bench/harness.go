@@ -282,6 +282,7 @@ func (h *Harness) await(ctx context.Context, cfg Config, rec Record) (Record, er
 	if run.Conclusion != ConclusionSuccess {
 		return rec, nil
 	}
+	rec.Steps = StepTimes(job.Steps)
 	if rec.Timing, err = Measure(job); err != nil {
 		return rec, err
 	}

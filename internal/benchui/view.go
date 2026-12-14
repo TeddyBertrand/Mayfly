@@ -597,7 +597,9 @@ func csvFiles(dir string) ([]string, error) {
 	}
 	names := make([]string, 0, len(paths))
 	for _, p := range paths {
-		names = append(names, filepath.Base(p))
+		if name := filepath.Base(p); !bench.IsSideFile(name) {
+			names = append(names, name)
+		}
 	}
 	slices.Sort(names)
 	return names, nil

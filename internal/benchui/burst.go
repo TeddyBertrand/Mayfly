@@ -25,8 +25,6 @@ const (
 	// resultHit and missPrefix are the values of the result label on metricPoolRequests.
 	resultHit  = `result="hit"`
 	missPrefix = `result="miss`
-	// burstsSuffix replaces ".csv" in the name of a run's burst file.
-	burstsSuffix = ".bursts.csv"
 	// memoryEvery is how often worker memory is sampled during a burst.
 	memoryEvery = 2 * time.Second
 	// unknown marks a count that could not be read, e.g. a release without the metric.
@@ -260,5 +258,5 @@ func (w *burstWriter) write(b Burst) error {
 
 // BurstsFile returns the name of the burst file that goes with a run's CSV.
 func BurstsFile(csvName string) string {
-	return strings.TrimSuffix(csvName, csvExt) + burstsSuffix
+	return strings.TrimSuffix(csvName, csvExt) + bench.BurstsSuffix
 }

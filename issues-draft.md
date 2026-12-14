@@ -615,11 +615,11 @@ A benchmark run lasts up to 1h30 and only shows log lines in a terminal, and set
 
 M8 measures Mayfly beyond the demo workloads. M9 uses those numbers: it sets the release rules for 1.x, protects the host under load, then makes one bet on speed, chosen from the data. Mayfly stays a focused single-host system: one repository, one version, no test splitting, no core/agent split. Suggested order: #211 first, then #212 and #213, #214, #215, and #216 only if #211's breakdown shows compilation is a main cost; the final benchmark (#220) closes the milestone and is the only full benchmark run. #215 is built before the final benchmark, which measures its miss rate before and after. Per-repository environment layers (#217) are already covered by the learned image per repository (#238).
 
-### [bench] Real-repository benchmark with a step breakdown (#211)
+### **done** [bench] Real-repository benchmark with a step breakdown (#211)
 The brief sets the 30-50% target "on a real repo", but every published number comes from demo jobs of about 13 s, where only about 8 s of work is left to save. The eleven `cibench-*` real-project jobs (added in #210) are the workloads. Show how long each step takes on hosted and Mayfly, from one Quick look run of a few of them: the breakdown decides whether the Go build cache (#216) is worth building, so it comes early in M9. The publishable numbers come from the final benchmark (#220).
-- [ ] Step breakdown (setup and toolchains, dependency install, compile, tests) shown for a run, on the page or in its summary
-- [ ] One Quick look run of a few `cibench-*` jobs on hosted and Mayfly, recorded in `bench/results`
-- [ ] Recommendation written up from the breakdown: build #216 or not, with the compile share of each workload
+- [x] Step breakdown (setup and toolchains, dependency install, compile, tests) shown for a run, on the page or in its summary
+- [x] One Quick look run of a few `cibench-*` jobs on hosted and Mayfly, recorded in `bench/results`
+- [x] Recommendation written up from the breakdown: build #216 or not, with the compile share of each workload
 
 ### [bench] Final benchmark: every workload, bursts and CPU sweep (#220)
 Benchmark runs are slow and cost GitHub minutes, so M8 and M9 build the tools and this issue runs everything once, at the end of M9, from `bench serve`: the demo and the eleven real-project jobs at the Publishable preset on hosted, classic and the final Mayfly release, the release before it as a reference, bursts of 5, 10 and 20 jobs (#207) and the worker CPU sweep (#208). Two runs (A and B) of the main comparison, as before, so the numbers can be repeated.
