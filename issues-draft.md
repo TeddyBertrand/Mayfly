@@ -635,6 +635,12 @@ v1.0.0 promises stable settings, but nothing lists what counts as a breaking cha
 - [x] Contract and deprecation rule in the docs
 - [x] What is on `dev` checked against it, and the next version number decided
 
+### [ci] Release 1.1.0 (#253)
+First release under the 1.x contract: learned worker images, the optional PyPI proxy, a C compiler in the worker image and the fixes since 1.0.0.
+- [x] `VERSION` and the Terraform default are 1.1.0
+- [ ] `dev` merged into `main` and v1.1.0 published
+- [ ] Published archives and images checked
+
 ### [ci] Pre-release images for testing on Azure (#213)
 Images are only published from `main` (decision 023), so testing an unreleased image on Azure, such as the next 1.x candidate before it is tagged, needs a manual workaround. Add a `workflow_dispatch` that publishes `X.Y.Z-rc.N` images from `dev`, never tagged `latest`.
 - [ ] Pre-release images published from `dev` on demand, never tagged `latest`
