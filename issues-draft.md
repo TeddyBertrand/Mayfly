@@ -629,11 +629,11 @@ Benchmark runs are slow and cost GitHub minutes, so M8 and M9 build the tools an
 - [ ] `docs/benchmarks.md` and the README results updated; decision 026 updated with the miss rate before and after (#215)
 - [ ] 0 failed jobs, or each failure explained
 
-### [docs] SemVer contract for 1.x (#212)
+### **done** [docs] SemVer contract for 1.x (#212)
 v1.0.0 promises stable settings, but nothing lists what counts as a breaking change. Write down the public contract: `MAYFLY_*` settings and their defaults, Terraform variables, metric names, `mayfly.*` labels and the `mayfly-` runner name prefix. Add the deprecation rule: keep the old name with a warning for one minor release, then remove it in the next major. Apply it to what is already on `dev`: tmpfs on by default (#240) changes a default, so it is a breaking change under this contract; decide the next version number (2.0.0, or tmpfs behind a setting).
-- [ ] Decision recorded, decision 010 updated
-- [ ] Contract and deprecation rule in the docs
-- [ ] What is on `dev` checked against it, and the next version number decided
+- [x] Decision recorded, decision 010 updated
+- [x] Contract and deprecation rule in the docs
+- [x] What is on `dev` checked against it, and the next version number decided
 
 ### [ci] Pre-release images for testing on Azure (#213)
 Images are only published from `main` (decision 023), so testing an unreleased image on Azure, such as the next 1.x candidate before it is tagged, needs a manual workaround. Add a `workflow_dispatch` that publishes `X.Y.Z-rc.N` images from `dev`, never tagged `latest`.

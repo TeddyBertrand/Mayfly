@@ -71,6 +71,7 @@ About 3 minutes, then cloud-init needs 3-5 more. The webhook URL is stable, so t
 | [docs/threat-model.md](docs/threat-model.md) | What an attacker could do and what stops them |
 | [docs/design-decisions.md](docs/design-decisions.md) | Every decision with its options and consequences |
 | [docs/benchmarks.md](docs/benchmarks.md) | How the benchmarks run and every result |
+| [docs/versioning.md](docs/versioning.md) | What 1.x keeps stable, and when a release is made |
 | [docs/metrics.md](docs/metrics.md) | Prometheus metrics and the Grafana dashboard |
 | [docs/local-dev.md](docs/local-dev.md), [infra/README.md](infra/README.md) | Running it locally and on Azure |
 | [brief.md](brief.md) | The original goals and scope |
