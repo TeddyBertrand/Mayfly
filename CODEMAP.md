@@ -121,7 +121,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## docs/
 
 - `architecture.md` (401): Architecture, file by file
-- `benchmarks.md` (533): Benchmarks
+- `benchmarks.md` (585): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
 - `design-decisions.md` (662): Design decisions

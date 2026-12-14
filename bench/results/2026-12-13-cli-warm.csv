@@ -1,0 +1,3 @@
+dispatched_at,workflow,runner,iteration,warmup,run_id,job_id,runner_name,conclusion,queue_s,first_step_s,total_s
+2026-12-13T12:54:22Z,cibench-cli,mayfly,0,false,49112066173,151073913870,mayfly-warm-914631,success,2,6,549
+2026-12-13T13:03:40Z,cibench-cli,mayfly,1,false,49112977258,151076788859,mayfly-warm-ee104e,success,2,6,534

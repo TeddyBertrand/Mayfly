@@ -1,0 +1,217 @@
+run_id,workflow,runner,iteration,warmup,number,step,seconds
+49099190901,cibench-cli,hosted,0,true,1,Set up job,3
+49099190901,cibench-cli,hosted,0,true,2,rb-probe,0
+49099190901,cibench-cli,hosted,0,true,3,RunsOn cache sidecar,0
+49099190901,cibench-cli,hosted,0,true,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,3
+49099190901,cibench-cli,hosted,0,true,5,Set up Go,25
+49099190901,cibench-cli,hosted,0,true,6,Download dependencies,1
+49099190901,cibench-cli,hosted,0,true,7,Checkpoint (warm starts),0
+49099190901,cibench-cli,hosted,0,true,8,Compile tests,266
+49099190901,cibench-cli,hosted,0,true,9,Run unit and integration tests,343
+49099190901,cibench-cli,hosted,0,true,10,Run unit and integration tests (split),0
+49099190901,cibench-cli,hosted,0,true,11,"Run the network-dependent attestation tests (split arm, unsplit)",0
+49099190901,cibench-cli,hosted,0,true,12,Build,3
+49099190901,cibench-cli,hosted,0,true,23,Post Set up Go,0
+49099190901,cibench-cli,hosted,0,true,24,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,0
+49099190901,cibench-cli,hosted,0,true,25,Complete job,0
+49100196026,cibench-cli,mayfly,0,true,1,Set up job,1
+49100196026,cibench-cli,mayfly,0,true,2,rb-probe,0
+49100196026,cibench-cli,mayfly,0,true,3,RunsOn cache sidecar,0
+49100196026,cibench-cli,mayfly,0,true,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,2
+49100196026,cibench-cli,mayfly,0,true,5,Set up Go,1
+49100196026,cibench-cli,mayfly,0,true,6,Download dependencies,15
+49100196026,cibench-cli,mayfly,0,true,7,Checkpoint (warm starts),0
+49100196026,cibench-cli,mayfly,0,true,8,Compile tests,415
+49100196026,cibench-cli,mayfly,0,true,9,Run unit and integration tests,377
+49100196026,cibench-cli,mayfly,0,true,10,Run unit and integration tests (split),0
+49100196026,cibench-cli,mayfly,0,true,11,"Run the network-dependent attestation tests (split arm, unsplit)",0
+49100196026,cibench-cli,mayfly,0,true,12,Build,101
+49100196026,cibench-cli,mayfly,0,true,22,Post Set up Go,18
+49100196026,cibench-cli,mayfly,0,true,23,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,1
+49100196026,cibench-cli,mayfly,0,true,24,Complete runner,0
+49100196026,cibench-cli,mayfly,0,true,25,Complete job,0
+49101645753,cibench-fd,hosted,0,true,1,Set up job,3
+49101645753,cibench-fd,hosted,0,true,2,rb-probe,0
+49101645753,cibench-fd,hosted,0,true,3,RunsOn cache sidecar,0
+49101645753,cibench-fd,hosted,0,true,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,2
+49101645753,cibench-fd,hosted,0,true,5,Install Rust toolchain,1
+49101645753,cibench-fd,hosted,0,true,6,Checkpoint (warm starts),0
+49101645753,cibench-fd,hosted,0,true,7,"Show version information (Rust, cargo, GCC)",1
+49101645753,cibench-fd,hosted,0,true,8,Build,54
+49101645753,cibench-fd,hosted,0,true,9,Run tests,22
+49101645753,cibench-fd,hosted,0,true,18,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,0
+49101645753,cibench-fd,hosted,0,true,19,Complete job,0
+49101804680,cibench-fd,mayfly,0,true,1,Set up job,1
+49101804680,cibench-fd,mayfly,0,true,2,rb-probe,0
+49101804680,cibench-fd,mayfly,0,true,3,RunsOn cache sidecar,0
+49101804680,cibench-fd,mayfly,0,true,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,1
+49101804680,cibench-fd,mayfly,0,true,5,Install Rust toolchain,14
+49101804680,cibench-fd,mayfly,0,true,6,Checkpoint (warm starts),0
+49101804680,cibench-fd,mayfly,0,true,7,"Show version information (Rust, cargo, GCC)",0
+49101804680,cibench-fd,mayfly,0,true,8,Build,65
+49101804680,cibench-fd,mayfly,0,true,9,Run tests,15
+49101804680,cibench-fd,mayfly,0,true,17,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,0
+49101804680,cibench-fd,mayfly,0,true,18,Complete runner,0
+49101804680,cibench-fd,mayfly,0,true,19,Complete job,0
+49101993574,cibench-vue,hosted,0,true,1,Set up job,2
+49101993574,cibench-vue,hosted,0,true,2,rb-probe,0
+49101993574,cibench-vue,hosted,0,true,3,RunsOn cache sidecar,0
+49101993574,cibench-vue,hosted,0,true,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,2
+49101993574,cibench-vue,hosted,0,true,5,Run actions/setup-node@820762786026740c76f36085b0efc47a31fe5020,1
+49101993574,cibench-vue,hosted,0,true,6,Install pnpm,4
+49101993574,cibench-vue,hosted,0,true,7,Install Node.js,4
+49101993574,cibench-vue,hosted,0,true,8,Run pnpm install,9
+49101993574,cibench-vue,hosted,0,true,9,Checkpoint (warm starts),0
+49101993574,cibench-vue,hosted,0,true,10,Run unit tests,63
+49101993574,cibench-vue,hosted,0,true,11,Run unit tests (split),0
+49101993574,cibench-vue,hosted,0,true,19,Post Install Node.js,1
+49101993574,cibench-vue,hosted,0,true,20,Post Install pnpm,0
+49101993574,cibench-vue,hosted,0,true,21,Post Run actions/setup-node@820762786026740c76f36085b0efc47a31fe5020,0
+49101993574,cibench-vue,hosted,0,true,22,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,0
+49101993574,cibench-vue,hosted,0,true,23,Complete job,0
+49102146919,cibench-vue,mayfly,0,true,1,Set up job,2
+49102146919,cibench-vue,mayfly,0,true,2,rb-probe,0
+49102146919,cibench-vue,mayfly,0,true,3,RunsOn cache sidecar,0
+49102146919,cibench-vue,mayfly,0,true,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,1
+49102146919,cibench-vue,mayfly,0,true,5,Run actions/setup-node@820762786026740c76f36085b0efc47a31fe5020,2
+49102146919,cibench-vue,mayfly,0,true,6,Install pnpm,5
+49102146919,cibench-vue,mayfly,0,true,7,Install Node.js,1
+49102146919,cibench-vue,mayfly,0,true,8,Run pnpm install,17
+49102146919,cibench-vue,mayfly,0,true,9,Checkpoint (warm starts),0
+49102146919,cibench-vue,mayfly,0,true,10,Run unit tests,68
+49102146919,cibench-vue,mayfly,0,true,11,Run unit tests (split),0
+49102146919,cibench-vue,mayfly,0,true,18,Post Install Node.js,2
+49102146919,cibench-vue,mayfly,0,true,19,Post Install pnpm,0
+49102146919,cibench-vue,mayfly,0,true,20,Post Run actions/setup-node@820762786026740c76f36085b0efc47a31fe5020,0
+49102146919,cibench-vue,mayfly,0,true,21,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,1
+49102146919,cibench-vue,mayfly,0,true,22,Complete runner,0
+49102146919,cibench-vue,mayfly,0,true,23,Complete job,0
+49102343221,cibench-pydantic,hosted,0,true,1,Set up job,2
+49102343221,cibench-pydantic,hosted,0,true,2,rb-probe,0
+49102343221,cibench-pydantic,hosted,0,true,3,RunsOn cache sidecar,0
+49102343221,cibench-pydantic,hosted,0,true,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,2
+49102343221,cibench-pydantic,hosted,0,true,5,Run astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57,1
+49102343221,cibench-pydantic,hosted,0,true,6,Install dependencies,57
+49102343221,cibench-pydantic,hosted,0,true,7,Checkpoint (warm starts),0
+49102343221,cibench-pydantic,hosted,0,true,8,"Run uv run python -c ""import pydantic.version; print(pydantic.version.version_info())""",20
+49102343221,cibench-pydantic,hosted,0,true,9,Run mkdir coverage,0
+49102343221,cibench-pydantic,hosted,0,true,10,Run pytest,98
+49102343221,cibench-pydantic,hosted,0,true,11,Run pytest (split),0
+49102343221,cibench-pydantic,hosted,0,true,21,Post Run astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57,1
+49102343221,cibench-pydantic,hosted,0,true,22,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,0
+49102343221,cibench-pydantic,hosted,0,true,23,Complete job,0
+49102649407,cibench-pydantic,mayfly,0,true,1,Set up job,1
+49102649407,cibench-pydantic,mayfly,0,true,2,rb-probe,0
+49102649407,cibench-pydantic,mayfly,0,true,3,RunsOn cache sidecar,0
+49102649407,cibench-pydantic,mayfly,0,true,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,1
+49102649407,cibench-pydantic,mayfly,0,true,5,Run astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57,2
+49102649407,cibench-pydantic,mayfly,0,true,6,Install dependencies,60
+49102649407,cibench-pydantic,mayfly,0,true,7,Checkpoint (warm starts),0
+49102649407,cibench-pydantic,mayfly,0,true,8,"Run uv run python -c ""import pydantic.version; print(pydantic.version.version_info())""",25
+49102649407,cibench-pydantic,mayfly,0,true,9,Run mkdir coverage,0
+49102649407,cibench-pydantic,mayfly,0,true,10,Run pytest,116
+49102649407,cibench-pydantic,mayfly,0,true,11,Run pytest (split),0
+49102649407,cibench-pydantic,mayfly,0,true,20,Post Run astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57,1
+49102649407,cibench-pydantic,mayfly,0,true,21,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,0
+49102649407,cibench-pydantic,mayfly,0,true,22,Complete runner,0
+49102649407,cibench-pydantic,mayfly,0,true,23,Complete job,0
+49103013963,cibench-cli,hosted,1,false,1,Set up job,3
+49103013963,cibench-cli,hosted,1,false,2,rb-probe,0
+49103013963,cibench-cli,hosted,1,false,3,RunsOn cache sidecar,0
+49103013963,cibench-cli,hosted,1,false,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,5
+49103013963,cibench-cli,hosted,1,false,5,Set up Go,24
+49103013963,cibench-cli,hosted,1,false,6,Download dependencies,0
+49103013963,cibench-cli,hosted,1,false,7,Checkpoint (warm starts),0
+49103013963,cibench-cli,hosted,1,false,8,Compile tests,225
+49103013963,cibench-cli,hosted,1,false,9,Run unit and integration tests,290
+49103013963,cibench-cli,hosted,1,false,10,Run unit and integration tests (split),0
+49103013963,cibench-cli,hosted,1,false,11,"Run the network-dependent attestation tests (split arm, unsplit)",0
+49103013963,cibench-cli,hosted,1,false,12,Build,2
+49103013963,cibench-cli,hosted,1,false,23,Post Set up Go,1
+49103013963,cibench-cli,hosted,1,false,24,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,0
+49103013963,cibench-cli,hosted,1,false,25,Complete job,0
+49103945924,cibench-fd,hosted,1,false,1,Set up job,2
+49103945924,cibench-fd,hosted,1,false,2,rb-probe,0
+49103945924,cibench-fd,hosted,1,false,3,RunsOn cache sidecar,0
+49103945924,cibench-fd,hosted,1,false,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,1
+49103945924,cibench-fd,hosted,1,false,5,Install Rust toolchain,1
+49103945924,cibench-fd,hosted,1,false,6,Checkpoint (warm starts),0
+49103945924,cibench-fd,hosted,1,false,7,"Show version information (Rust, cargo, GCC)",0
+49103945924,cibench-fd,hosted,1,false,8,Build,50
+49103945924,cibench-fd,hosted,1,false,9,Run tests,21
+49103945924,cibench-fd,hosted,1,false,18,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,0
+49103945924,cibench-fd,hosted,1,false,19,Complete job,0
+49104080893,cibench-fd,mayfly,1,false,1,Set up job,1
+49104080893,cibench-fd,mayfly,1,false,2,rb-probe,0
+49104080893,cibench-fd,mayfly,1,false,3,RunsOn cache sidecar,0
+49104080893,cibench-fd,mayfly,1,false,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,1
+49104080893,cibench-fd,mayfly,1,false,5,Install Rust toolchain,12
+49104080893,cibench-fd,mayfly,1,false,6,Checkpoint (warm starts),0
+49104080893,cibench-fd,mayfly,1,false,7,"Show version information (Rust, cargo, GCC)",0
+49104080893,cibench-fd,mayfly,1,false,8,Build,45
+49104080893,cibench-fd,mayfly,1,false,9,Run tests,15
+49104080893,cibench-fd,mayfly,1,false,17,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,0
+49104080893,cibench-fd,mayfly,1,false,18,Complete runner,0
+49104080893,cibench-fd,mayfly,1,false,19,Complete job,0
+49104244799,cibench-vue,hosted,1,false,1,Set up job,2
+49104244799,cibench-vue,hosted,1,false,2,rb-probe,0
+49104244799,cibench-vue,hosted,1,false,3,RunsOn cache sidecar,0
+49104244799,cibench-vue,hosted,1,false,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,2
+49104244799,cibench-vue,hosted,1,false,5,Run actions/setup-node@820762786026740c76f36085b0efc47a31fe5020,1
+49104244799,cibench-vue,hosted,1,false,6,Install pnpm,5
+49104244799,cibench-vue,hosted,1,false,7,Install Node.js,3
+49104244799,cibench-vue,hosted,1,false,8,Run pnpm install,9
+49104244799,cibench-vue,hosted,1,false,9,Checkpoint (warm starts),0
+49104244799,cibench-vue,hosted,1,false,10,Run unit tests,59
+49104244799,cibench-vue,hosted,1,false,11,Run unit tests (split),0
+49104244799,cibench-vue,hosted,1,false,19,Post Install Node.js,0
+49104244799,cibench-vue,hosted,1,false,20,Post Install pnpm,0
+49104244799,cibench-vue,hosted,1,false,21,Post Run actions/setup-node@820762786026740c76f36085b0efc47a31fe5020,0
+49104244799,cibench-vue,hosted,1,false,22,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,0
+49104244799,cibench-vue,hosted,1,false,23,Complete job,1
+49104393011,cibench-vue,mayfly,1,false,1,Set up job,2
+49104393011,cibench-vue,mayfly,1,false,2,rb-probe,0
+49104393011,cibench-vue,mayfly,1,false,3,RunsOn cache sidecar,0
+49104393011,cibench-vue,mayfly,1,false,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,1
+49104393011,cibench-vue,mayfly,1,false,5,Run actions/setup-node@820762786026740c76f36085b0efc47a31fe5020,1
+49104393011,cibench-vue,mayfly,1,false,6,Install pnpm,4
+49104393011,cibench-vue,mayfly,1,false,7,Install Node.js,2
+49104393011,cibench-vue,mayfly,1,false,8,Run pnpm install,9
+49104393011,cibench-vue,mayfly,1,false,9,Checkpoint (warm starts),0
+49104393011,cibench-vue,mayfly,1,false,10,Run unit tests,63
+49104393011,cibench-vue,mayfly,1,false,11,Run unit tests (split),0
+49104393011,cibench-vue,mayfly,1,false,18,Post Install Node.js,0
+49104393011,cibench-vue,mayfly,1,false,19,Post Install pnpm,0
+49104393011,cibench-vue,mayfly,1,false,20,Post Run actions/setup-node@820762786026740c76f36085b0efc47a31fe5020,0
+49104393011,cibench-vue,mayfly,1,false,21,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,0
+49104393011,cibench-vue,mayfly,1,false,22,Complete runner,0
+49104393011,cibench-vue,mayfly,1,false,23,Complete job,0
+49104555736,cibench-pydantic,hosted,1,false,1,Set up job,2
+49104555736,cibench-pydantic,hosted,1,false,2,rb-probe,0
+49104555736,cibench-pydantic,hosted,1,false,3,RunsOn cache sidecar,0
+49104555736,cibench-pydantic,hosted,1,false,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,2
+49104555736,cibench-pydantic,hosted,1,false,5,Run astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57,2
+49104555736,cibench-pydantic,hosted,1,false,6,Install dependencies,55
+49104555736,cibench-pydantic,hosted,1,false,7,Checkpoint (warm starts),0
+49104555736,cibench-pydantic,hosted,1,false,8,"Run uv run python -c ""import pydantic.version; print(pydantic.version.version_info())""",18
+49104555736,cibench-pydantic,hosted,1,false,9,Run mkdir coverage,0
+49104555736,cibench-pydantic,hosted,1,false,10,Run pytest,84
+49104555736,cibench-pydantic,hosted,1,false,11,Run pytest (split),0
+49104555736,cibench-pydantic,hosted,1,false,21,Post Run astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57,1
+49104555736,cibench-pydantic,hosted,1,false,22,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,0
+49104555736,cibench-pydantic,hosted,1,false,23,Complete job,0
+49104835592,cibench-pydantic,mayfly,1,false,1,Set up job,1
+49104835592,cibench-pydantic,mayfly,1,false,2,rb-probe,0
+49104835592,cibench-pydantic,mayfly,1,false,3,RunsOn cache sidecar,0
+49104835592,cibench-pydantic,mayfly,1,false,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,1
+49104835592,cibench-pydantic,mayfly,1,false,5,Run astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57,3
+49104835592,cibench-pydantic,mayfly,1,false,6,Install dependencies,51
+49104835592,cibench-pydantic,mayfly,1,false,7,Checkpoint (warm starts),0
+49104835592,cibench-pydantic,mayfly,1,false,8,"Run uv run python -c ""import pydantic.version; print(pydantic.version.version_info())""",16
+49104835592,cibench-pydantic,mayfly,1,false,9,Run mkdir coverage,0
+49104835592,cibench-pydantic,mayfly,1,false,10,Run pytest,90
+49104835592,cibench-pydantic,mayfly,1,false,11,Run pytest (split),0
+49104835592,cibench-pydantic,mayfly,1,false,20,Post Run astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57,0
+49104835592,cibench-pydantic,mayfly,1,false,21,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,0
+49104835592,cibench-pydantic,mayfly,1,false,22,Complete runner,0
+49104835592,cibench-pydantic,mayfly,1,false,23,Complete job,0

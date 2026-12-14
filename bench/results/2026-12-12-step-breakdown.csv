@@ -1,0 +1,8 @@
+dispatched_at,workflow,runner,iteration,warmup,run_id,job_id,runner_name,conclusion,queue_s,first_step_s,total_s
+2026-12-12T20:49:09Z,cibench-cli,hosted,0,true,49024531081,150793830054,GitHub Actions 1000003531,success,3,7,566
+2026-12-12T20:58:47Z,cibench-cli,mayfly,0,true,49025488554,150796927182,mayfly-150796927182-f37c3f,success,9,12,745
+2026-12-12T21:11:26Z,cibench-fd,hosted,0,true,49026785105,150801083741,GitHub Actions 1000003532,success,2,5,75
+2026-12-12T21:12:52Z,cibench-fd,mayfly,0,true,49026929348,150801551573,mayfly-150801551573-a63ece,success,8,11,91
+2026-12-12T21:14:35Z,cibench-vue,hosted,0,true,49027095790,150802098815,GitHub Actions 1000003533,success,3,6,115
+2026-12-12T21:16:44Z,cibench-vue,mayfly,0,true,49027320069,150802821101,mayfly-150802821101-1f3760,success,8,13,102
+2026-12-12T21:18:36Z,cibench-pydantic,hosted,0,true,49027507703,150803436662,GitHub Actions 1000003534,success,3,6,179

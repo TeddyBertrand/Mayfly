@@ -438,6 +438,50 @@ Sizing of the proxy of decision 044, measured on the owner's PC with Docker, not
 - **pip needs `PIP_TRUSTED_HOST`.** With only `PIP_INDEX_URL` on a plain-HTTP address, pip ignored the proxy ("not a trusted or secure host") and found no package, so Mayfly sets both.
 - Not measured: `uv` (set through `UV_DEFAULT_INDEX`, tested only as an environment variable of the worker), and Python jobs on a real Mayfly host, which wait for the final benchmark (#220).
 
+## Step breakdown of real projects, 2026-12-13 (local, not Azure)
+
+Where the time goes in four real CI jobs (#211), to decide whether a Go build cache (#216) is worth building. These are not publishable timings: one or a few tries each, on a laptop. #220 measures those.
+
+| | |
+|---|---|
+| Host | the owner's machine: i7-13700H, WSL2, 20 CPUs seen by a job. Hosted runners had 2 vCPUs and 8 GB |
+| Mayfly | built from the #211 branch, worker image with a C compiler (#244), local cache server, 2 CPUs per worker, `MAYFLY_WORKERS=2`, tmpfs on |
+| Jobs | `cibench-cli` (Go), `cibench-fd` (Rust), `cibench-vue` (Node), `cibench-pydantic` (Python) |
+| Runs | [hosted and Mayfly](../bench/results/2026-12-13-step-breakdown-1037.md) ([CSV](../bench/results/2026-12-13-step-breakdown-1037.csv), [steps](../bench/results/2026-12-13-step-breakdown-1037.steps.csv)): 1 warm-up and 1 try, 10 GB per worker, 8 GB of tmpfs, no warm pool. [warm pool](../bench/results/2026-12-13-warm-pool.md) ([CSV](../bench/results/2026-12-13-warm-pool.csv), [steps](../bench/results/2026-12-13-warm-pool.steps.csv)): Mayfly only, `fd`, `vue` and `pydantic`, 3 tries, same sizes. [cli](../bench/results/2026-12-13-cli-warm.md) ([CSV](../bench/results/2026-12-13-cli-warm.csv), [steps](../bench/results/2026-12-13-cli-warm.steps.csv)): Mayfly only, warm pool, 2 tries, 14 GB per worker, 13 GB of tmpfs |
+
+### Results
+
+Median total time, with the range when there was more than one try.
+
+| job | hosted (1 try) | Mayfly, no pool (1 try) | Mayfly, warm pool |
+|---|---|---|---|
+| `cli` | 554s | failed, cache folder full | 541.5s (534-549s, 2 tries) |
+| `fd` | 80s | 85s | 84s (80-86s, 3 tries) |
+| `vue` | 87s | 96s | 94s (91-104s, 3 tries) |
+| `pydantic` | 169s | 176s | 177s (161-184s, 3 tries) |
+
+- **Mayfly is level with hosted on the same 2 CPUs.** No gap is larger than the spread between tries: `pytest` alone ranged from 83s to 106s on the same job.
+- **The warm pool fixes most of the start.** The first step starts after 6s, against 11-13s without it and 5s on hosted.
+- **`fd` pays for Rust.** Installing the toolchain takes 12-14s on Mayfly and 1s hosted, where it is preinstalled (#246).
+- **The default worker limits do not fit a real Go project.** With 2 GB per worker and 1500 MB of tmpfs, `go mod download` in `cli` filled its 250 MB share. With 8 GB of tmpfs the Go build cache filled its 1.3 GB share. It passed with 13 GB.
+- **A full cache folder also saves an incomplete cache, silently.** The `cli` warm-up with 8 GB of tmpfs succeeded, but its 1.3 GB Go cache share was full (1310 MiB of files were saved), so later jobs restored a cache missing what was compiled last: `Build` recompiled 199 packages on Mayfly and none hosted, 10-11s against 2s. The entry's key does not change, so it is never saved again. The `cli` times above include this.
+
+### Compile share
+
+Median time of the compile steps over all steps. A test step that also compiles counts as tests.
+
+| job | hosted | Mayfly |
+|---|---|---|
+| `cli` | 227s, 41% | 229s, 43% |
+| `fd` | 50s, 67% | 47s, 61% |
+| `vue`, `pydantic` | 0% | 0% |
+
+### Should #216 be built?
+
+**No, not on this evidence.** #216 is a Go build cache, so only `cli` counts. Its compile share is large, but those 227-229s were measured with the Go cache already restored by `setup-go`, hosted and on Mayfly. With no cache, compiling on Mayfly took 344-415s, so the cache already saves about 2-3 minutes without #216.
+
+What is left is most likely linking the test binaries, which a Go build cache does not store. This is inferred, not measured. A `GOCACHEPROG` cache could still help where `actions/cache` misses: a changed `go.sum`, or a workflow without caching. These runs rebuild one commit, so they do not show that case.
+
 ## Running it
 
 The harness dispatches workflows, which needs a token with Actions write on the demo repo. Your `gh` login has it; the GitHub App deliberately does not (read only), so the harness never uses App credentials.
@@ -525,6 +569,14 @@ One row per job, in the order run:
 `dispatched_at, workflow, runner, iteration, warmup, run_id, job_id, runner_name, conclusion, queue_s, first_step_s, total_s`
 
 `runner_name` is what GitHub reports (`GitHub Actions …`, `mayfly-<job id>-…`, `classic-runner`), so every row can be checked against the runner that really ran it, and `run_id` links it to the run on GitHub. In a CPU sweep, `runner` carries the setting (`mayfly-cpu2`), so each row says which one it ran under.
+
+`make bench-phases` does it in one command: it starts Mayfly with the local cache and workers of 14 GB, 13 GB of tmpfs (what `cli` needs) and 2 CPUs, rebuilds the bench page and starts `cli`, `fd`, `vue` and `pydantic` on hosted and Mayfly, one warm-up and one measured try each. `START=0 make bench-phases` only sets up. It needs the bench page's token ([live UI](#live-ui)).
+
+Every run also writes `<date>-<name>.steps.csv`, one row per step of each successful job:
+
+`run_id, workflow, runner, iteration, warmup, number, step, seconds`
+
+The summary groups them into phases by step name ([`internal/bench/phases.go`](../internal/bench/phases.go)): setup and toolchains, dependencies, compile, tests and other, with the median of each over the measured runs and the compile share of all steps. GitHub's step times have a resolution of one second, and a step that compiles and tests at once counts as tests. The raw names are kept, so a wrong grouping can be fixed and `bench summary` run again without new jobs.
 
 A run with bursts adds `<date>-<name>.bursts.csv`, one row per burst:
 
