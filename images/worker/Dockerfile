@@ -46,9 +46,9 @@ ENV RUNNER_TOOL_CACHE=${TOOL_CACHE} AGENT_TOOLSDIRECTORY=${TOOL_CACHE}
 # The runner also reads action archives from the archive cache, where the learned image puts them (decision 036).
 COPY --chmod=0755 job-completed.sh /opt/mayfly/job-completed.sh
 ENV ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/opt/mayfly/job-completed.sh ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE=/opt/actionarchivecache
-# make is on hosted runners and in decision 022's list; Mayfly's own CI runs make targets (#43).
+# Hosted runners have these (decision 022): a C/C++ compiler for cgo, -race and Rust linking, and zstd for actions/cache.
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends make && rm -rf /var/lib/apt/lists/* \
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential pkg-config zstd && rm -rf /var/lib/apt/lists/* \
 	&& mkdir -p /var/lib/mayfly /opt/actionarchivecache && chown runner:runner /var/lib/mayfly
 USER runner
 # Rename the variable the runner overwrites (UTF-16LE, same length), so ACTIONS_RESULTS_URL set by Mayfly
