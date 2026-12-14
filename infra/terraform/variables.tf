@@ -66,7 +66,7 @@ variable "app_id" {
 variable "mayfly_version" {
   description = "Release of ghcr.io/teddybertrand/mayfly to run; pinned so every rebuild runs the same code."
   type        = string
-  default     = "1.0.0"
+  default     = "1.1.0"
 
   validation {
     condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.mayfly_version))
@@ -111,7 +111,7 @@ variable "package_proxy_enabled" {
 }
 
 variable "pypi_proxy_enabled" {
-  description = "Run the PyPI proxy and point pip and uv in workers at it (decision 044); needs the mayfly_version that ships decision 044."
+  description = "Run the PyPI proxy and point pip and uv in workers at it (decision 044); needs mayfly_version 1.1.0 or later."
   type        = bool
   default     = false
 }
