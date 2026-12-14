@@ -32,6 +32,8 @@ type Record struct {
 	RunnerName string
 	Conclusion string
 	Timing
+	// Steps is kept in the run's step file, not in the results CSV.
+	Steps []StepTime
 }
 
 // Counts reports whether the record belongs in a summary: a measured run that succeeded.

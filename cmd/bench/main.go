@@ -170,11 +170,21 @@ func runBench(ctx context.Context, args []string, out io.Writer, logger *slog.Lo
 		return err
 	}
 
+	sf, err := os.OpenFile(bench.StepsFile(outPath), os.O_WRONLY|os.O_CREATE|os.O_EXCL, resultsPerm)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = sf.Close() }()
+	sw, err := bench.NewStepWriter(sf)
+	if err != nil {
+		return err
+	}
+
 	var recs []bench.Record
 	h := &bench.Harness{API: github.NewTokenClient(apiURL, token), Logger: logger, Now: time.Now, Sleep: bench.SleepContext}
 	runErr := h.Run(ctx, cfg, func(r bench.Record) error {
 		recs = append(recs, r)
-		return w.Write(r)
+		return errors.Join(w.Write(r), sw.Write(r))
 	})
 	if err := bench.WriteSummary(out, bench.Summaries(recs)); err != nil {
 		return err

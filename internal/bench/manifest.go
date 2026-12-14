@@ -20,6 +20,8 @@ const (
 	csvExt = ".csv"
 	// summaryExt is the extension of the Markdown summary written next to each CSV.
 	summaryExt = ".md"
+	// BurstsSuffix replaces ".csv" in the name of a run's burst file.
+	BurstsSuffix = ".bursts.csv"
 )
 
 // Manifest lists the published benchmark runs, grouped as in docs/benchmarks.md, and the CSVs left out.
@@ -98,7 +100,7 @@ func (m Manifest) Check(dir string) error {
 		return err
 	}
 	for _, p := range csvs {
-		if name := filepath.Base(p); !seen[name] {
+		if name := filepath.Base(p); !seen[name] && !IsSideFile(name) {
 			errs = append(errs, fmt.Errorf("%s is neither published nor excluded in %s", name, ManifestFile))
 		}
 	}
@@ -121,6 +123,11 @@ func (m Manifest) HistoryRuns() []Run {
 // SummaryFile returns the name of the Markdown summary written next to a CSV.
 func SummaryFile(csv string) string {
 	return strings.TrimSuffix(csv, csvExt) + summaryExt
+}
+
+// IsSideFile reports whether name is a run's step or burst file rather than a results CSV.
+func IsSideFile(name string) bool {
+	return strings.HasSuffix(name, stepsSuffix) || strings.HasSuffix(name, BurstsSuffix)
 }
 
 // Anchor returns the fragment GitHub gives a Markdown heading: lowercase, spaces as dashes,

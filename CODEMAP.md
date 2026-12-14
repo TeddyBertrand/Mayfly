@@ -98,7 +98,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## cmd/bench/
 
-- `main.go` (397): Command bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
+- `main.go` (407): Command bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
 - `main_test.go` (159): Tests the bench command: compare verdicts, summary rows and argument validation.
 
 ## cmd/mayfly/
@@ -184,13 +184,13 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `chart.go` (129): The geometry of a run's bar chart: axis ticks and a bar per cell, for the SVG templates.
 - `chart_test.go` (67): Tests the chart axis step and the bar, whisker and row layout.
-- `harness.go` (345): The benchmark harness: dispatches workflow runs one at a time and records each job's timing.
+- `harness.go` (346): The benchmark harness: dispatches workflow runs one at a time and records each job's timing.
 - `harness_test.go` (348): Tests the harness against a fake GitHub API: dispatching, polling and failures.
 - `history.go` (67): Builds the history table: the Mayfly median of each workflow at each marked step.
 - `history_test.go` (63): Tests the history table's columns, workflow order, empty steps and relative widths.
-- `manifest.go` (139): The manifest of published benchmark runs, grouped as in docs/benchmarks.md.
+- `manifest.go` (146): The manifest of published benchmark runs, grouped as in docs/benchmarks.md.
 - `manifest_test.go` (104): Tests the manifest against the committed CSVs and the problems its check reports.
-- `record.go` (130): One measured job as a CSV row, with the writer and reader for those files.
+- `record.go` (132): One measured job as a CSV row, with the writer and reader for those files.
 - `record_test.go` (78): Tests that records round-trip through CSV and which of them count in summaries.
 - `report.go` (135): Groups records into cells, summarizes them, writes the summary and compares two runs.
 - `report_test.go` (99): Tests grouping, summary rows and the comparison tolerance.
@@ -200,21 +200,23 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `schedule_test.go` (39): Tests the round-robin schedule and which iterations are warm-up.
 - `stats.go` (60): Package bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
 - `stats_test.go` (70): Tests the median, p90, min, max and relative difference statistics.
+- `steps.go` (104): Records how long each step of a measured job took, in a CSV next to the run's results.
+- `steps_test.go` (63): Tests step durations and their CSV round trip.
 - `timing.go` (56): Measures the three durations of a completed job from GitHub's timestamps.
 - `timing_test.go` (53): Tests the job duration measurements and their error cases.
 
 ## internal/benchui/
 
-- `burst.go` (264): Bursts of identical jobs: their times and what Mayfly did to serve them.
+- `burst.go` (262): Bursts of identical jobs: their times and what Mayfly did to serve them.
 - `jobs.go` (276): The demo repository's benchmark workflows: listing them, job templates and saving new ones.
 - `jobs_test.go` (186): Tests listing and saving benchmark workflows against a fake repository.
-- `manager.go` (359): Package benchui serves bench serve: a local web UI that starts a benchmark and shows each job as it lands.
+- `manager.go` (370): Package benchui serves bench serve, a local web UI that runs a benchmark and shows it live.
 - `manager_test.go` (339): Tests the manager's runs: state, results, refusing a second start and stopping.
 - `mayfly.go` (363): Swaps the Mayfly instance that receives the webhooks for a chosen release, and back.
 - `mayfly_test.go` (228): Tests switching the Mayfly instance against a fake Docker.
 - `server.go` (599): The benchmark UI's HTTP server: pages, live updates and the host and origin checks.
 - `server_test.go` (462): Tests the benchmark UI server: its host and origin guard, pages and forms.
-- `view.go` (632): Builds what the benchmark pages show: the start form, estimates, findings and past runs.
+- `view.go` (634): Builds what the benchmark pages show: the start form, estimates, findings and past runs.
 - `view_test.go` (94): Tests the page wording: sweep names, findings against GitHub's computers and run names.
 
 ## internal/benchui/jobs/
