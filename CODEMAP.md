@@ -11,11 +11,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `.env.example` (31): Copy to .env (gitignored) and fill in.
 - `.gitignore` (16): Build output, secrets and local state kept out of Git.
 - `.golangci.yml` (25): Lint settings: vet, staticcheck, errcheck and the no-magic-values checks (docs/go-conventions.md).
-- `CLAUDE.md` (89): Mayfly: working rules
+- `CLAUDE.md` (98): Mayfly: working rules
 - `Dockerfile` (24): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
 - `LICENSE` (21)
 - `Makefile` (93): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
-- `README.md` (110): Results
+- `README.md` (111): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
 - `compose.yaml` (349): Mayfly deploy unit (issue #80, decisions 014 and 015).
@@ -124,7 +124,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `benchmarks.md` (585): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (664): Design decisions
+- `design-decisions.md` (665): Design decisions
 - `design-overview.md` (82): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
@@ -133,6 +133,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `metrics.md` (135): Metrics
 - `state-machine.md` (40): Worker state machine
 - `threat-model.md` (109): Threat model
+- `versioning.md` (38): Versions and releases: what 1.x keeps stable
 
 ## docs/assets/
 
