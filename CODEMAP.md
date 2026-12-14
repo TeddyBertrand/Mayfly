@@ -139,6 +139,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `mayfly-hero-dark.svg` (18)
 - `mayfly-hero-light.svg` (18)
+- `mayfly-logo-dark.svg` (36)
+- `mayfly-logo.svg` (36)
 
 ## images/worker/
 
