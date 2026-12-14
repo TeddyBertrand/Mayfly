@@ -299,7 +299,7 @@ func (m *Manager) writeSummary(csvName string) error {
 	if err != nil {
 		return err
 	}
-	if err := bench.WriteSummary(f, bench.Summaries(recs)); err != nil {
+	if err := errors.Join(bench.WriteSummary(f, bench.Summaries(recs)), bench.WritePhases(f, recs)); err != nil {
 		_ = f.Close()
 		return err
 	}

@@ -1,4 +1,4 @@
-// Tests step durations and their CSV round trip.
+// Tests step durations, their CSV round trip and their grouping into phases.
 
 package bench
 
@@ -50,6 +50,46 @@ func TestStepsRoundTrip(t *testing.T) {
 	}
 	if err := ReadSteps(strings.NewReader("a,b,c,d,e,f,g,h\n"), got); err == nil {
 		t.Error("want an error for a wrong header")
+	}
+}
+
+// TestPhaseOf checks the phase of step names taken from the benchmark workflows.
+func TestPhaseOf(t *testing.T) {
+	tests := map[phase][]string{
+		phaseSetup: {
+			"Set up Go", "Install Rust toolchain", "Run actions/checkout@3d3c42e", "Run astral-sh/setup-uv@61cb8a9",
+			"Install pnpm", "Install Node.js", "Check out repository",
+		},
+		phaseDeps:    {"Download dependencies", "Install dependencies", "Run pnpm install", "Run npm ci", "Install"},
+		phaseCompile: {"Compile tests", "Build", "Build tests"},
+		phaseTests:   {"Run unit and integration tests", "Run tests", "Run pytest", "Test", "Run unit tests"},
+		phaseOther:   {"Set up job", "Complete job", "rb-probe", "Post Run actions/checkout@3d3c42e", "Show version information (Rust, cargo, GCC)"},
+	}
+	for want, names := range tests {
+		for _, name := range names {
+			if got := phaseOf(name); got != want {
+				t.Errorf("phaseOf(%q) = %d, want %d", name, got, want)
+			}
+		}
+	}
+}
+
+// TestWritePhases checks the phase medians and compile share, and that records without steps write nothing.
+func TestWritePhases(t *testing.T) {
+	item := Item{Workflow: "cli", Runner: "mayfly"}
+	recs := []Record{{Item: item, Conclusion: ConclusionSuccess, Steps: []StepTime{
+		{1, "Compile tests", 30 * time.Second}, {2, "Run tests", 60 * time.Second}, {3, "Build", 10 * time.Second},
+	}}}
+	var buf bytes.Buffer
+	if err := WritePhases(&buf, recs); err != nil {
+		t.Fatal(err)
+	}
+	if want := "| cli | mayfly | 1 | 0s | 0s | 40s | 60s | 0s | 100s | 40% |"; !strings.Contains(buf.String(), want) {
+		t.Errorf("phases:\n%s\nwant a row %s", buf.String(), want)
+	}
+	buf.Reset()
+	if err := WritePhases(&buf, []Record{{Item: item, Conclusion: ConclusionSuccess}}); err != nil || buf.Len() != 0 {
+		t.Errorf("without steps: %q, err = %v", buf.String(), err)
 	}
 }
 

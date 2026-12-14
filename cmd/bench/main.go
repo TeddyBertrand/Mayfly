@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -186,7 +187,7 @@ func runBench(ctx context.Context, args []string, out io.Writer, logger *slog.Lo
 		recs = append(recs, r)
 		return errors.Join(w.Write(r), sw.Write(r))
 	})
-	if err := bench.WriteSummary(out, bench.Summaries(recs)); err != nil {
+	if err := writeTables(out, recs); err != nil {
 		return err
 	}
 	return runErr
@@ -201,7 +202,34 @@ func runSummary(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return bench.WriteSummary(out, bench.Summaries(recs))
+	if err := readStepsFile(bench.StepsFile(args[0]), recs); err != nil {
+		return err
+	}
+	return writeTables(out, recs)
+}
+
+// writeTables writes the summary of recs, followed by the phase table when they have steps.
+func writeTables(out io.Writer, recs []bench.Record) error {
+	if err := bench.WriteSummary(out, bench.Summaries(recs)); err != nil {
+		return err
+	}
+	return bench.WritePhases(out, recs)
+}
+
+// readStepsFile adds the steps in the file at path to recs; runs from before step files have none.
+func readStepsFile(path string, recs []bench.Record) error {
+	f, err := os.Open(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	if err := bench.ReadSteps(f, recs); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
 }
 
 // runCompare prints how each cell's median total moved between two CSV files and fails outside the tolerance.

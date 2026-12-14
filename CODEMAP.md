@@ -98,7 +98,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## cmd/bench/
 
-- `main.go` (407): Command bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
+- `main.go` (435): Command bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
 - `main_test.go` (159): Tests the bench command: compare verdicts, summary rows and argument validation.
 
 ## cmd/mayfly/
@@ -190,6 +190,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `history_test.go` (63): Tests the history table's columns, workflow order, empty steps and relative widths.
 - `manifest.go` (146): The manifest of published benchmark runs, grouped as in docs/benchmarks.md.
 - `manifest_test.go` (104): Tests the manifest against the committed CSVs and the problems its check reports.
+- `phases.go` (124): Groups a job's steps into phases by name and writes the time each phase took.
 - `record.go` (132): One measured job as a CSV row, with the writer and reader for those files.
 - `record_test.go` (78): Tests that records round-trip through CSV and which of them count in summaries.
 - `report.go` (135): Groups records into cells, summarizes them, writes the summary and compares two runs.
@@ -201,7 +202,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `stats.go` (60): Package bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
 - `stats_test.go` (70): Tests the median, p90, min, max and relative difference statistics.
 - `steps.go` (104): Records how long each step of a measured job took, in a CSV next to the run's results.
-- `steps_test.go` (63): Tests step durations and their CSV round trip.
+- `steps_test.go` (103): Tests step durations, their CSV round trip and their grouping into phases.
 - `timing.go` (56): Measures the three durations of a completed job from GitHub's timestamps.
 - `timing_test.go` (53): Tests the job duration measurements and their error cases.
 
