@@ -364,7 +364,7 @@ Medians, with the range of total time. Work is total minus first step.
 - **The gain is about 1s per job, at the limit of what the timestamps resolve.** Every cell moved down by 0-1.5s, mostly in the work, but timestamps have 1s resolution, so the claim is "up to about 1s", not a percentage.
 - **The page cache was already doing most of the work.** Without tmpfs, the files a job writes stay in memory too, and are counted in the container's memory, which is why the total peak barely changes. The disk was not the bottleneck on these workloads.
 - **What tmpfs changes is that the memory is pinned.** Page cache can be reclaimed under pressure; tmpfs pages cannot while the job runs. With tmpfs, up to 247 MB per job was held that way, within a 1.5 GB cap.
-- **Decision:** tmpfs stayed off by default at first. Every cell was faster with it and no job failed, so decision 043 turned it on by default at 1500m, the size measured here; `MAYFLY_WORKER_TMPFS_SIZE=0` keeps workers on disk.
+- **Decision:** tmpfs stayed off by default at first. Every cell was faster with it and no job failed, so decision 043 turned it on by default at 1500m, the size measured here. It was turned off again before any release (#249): a real Go project overflows its share of that size. `MAYFLY_WORKER_TMPFS_SIZE` turns it on.
 
 ### What this does not show
 

@@ -25,10 +25,6 @@ const (
 	defaultPoolMaxFactor = 2
 	// DefaultWorkerMemory caps each worker's memory, tmpfs included: three times the heaviest demo job (decision 032).
 	DefaultWorkerMemory = 2 * kib * kib * kib
-	// DefaultWorkerTmpfs is the memory budget of each worker's tmpfs mounts, the size benchmarked on 2026-11-27 (decision 043).
-	DefaultWorkerTmpfs = 1500 * kib * kib
-	// defaultTmpfsMemoryPercent caps the default budget to a share of MAYFLY_WORKER_MEMORY, so the job keeps the rest.
-	defaultTmpfsMemoryPercent = 75
 	// tmpfsOff is the MAYFLY_WORKER_TMPFS_SIZE value that keeps workers on disk.
 	tmpfsOff = "0"
 	// DefaultWorkerPids caps each worker's processes: far above a build's needs, far below a fork bomb's (decision 032).
@@ -170,7 +166,7 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	if cfg.WorkerMemoryBytes == 0 {
 		cfg.WorkerMemoryBytes = DefaultWorkerMemory
 	}
-	if cfg.TmpfsBytes, err = parseTmpfsSize(getenv("MAYFLY_WORKER_TMPFS_SIZE"), cfg.WorkerMemoryBytes); err != nil {
+	if cfg.TmpfsBytes, err = parseTmpfsSize(getenv("MAYFLY_WORKER_TMPFS_SIZE")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_TMPFS_SIZE: %w", err)
 	}
 	// tmpfs pages count against the container's memory, so a budget that reaches the limit leaves the job nothing.
@@ -231,13 +227,9 @@ func parseHostTag(v string) (string, error) {
 	return v, nil
 }
 
-// parseTmpfsSize reads MAYFLY_WORKER_TMPFS_SIZE: empty gives the default budget, capped to a share of
-// the worker's memory so a lowered limit still starts; "0" keeps workers on disk (decision 043).
-func parseTmpfsSize(v string, memory int64) (int64, error) {
-	switch v {
-	case "":
-		return min(DefaultWorkerTmpfs, memory/100*defaultTmpfsMemoryPercent), nil
-	case tmpfsOff:
+// parseTmpfsSize reads MAYFLY_WORKER_TMPFS_SIZE: empty or "0" keeps workers on disk (decision 043).
+func parseTmpfsSize(v string) (int64, error) {
+	if v == tmpfsOff {
 		return 0, nil
 	}
 	return parseByteSize(v)

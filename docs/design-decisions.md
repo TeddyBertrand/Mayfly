@@ -628,7 +628,7 @@ Each entry records one decision, the options considered and the consequences. En
 
 ## 043. Worker tmpfs on by default, at the benchmarked 1500m
 - **Date:** 2026-12-10
-- **Status:** accepted; supersedes the off-by-default choice of 029
+- **Status:** superseded by the update below: tmpfs is off by default, as in 029
 - **Context:** The tmpfs benchmark of 2026-11-27/28 (96 jobs, none failed once `exec` was added) moved every cell down by up to about 1 s on 12-14 s jobs, part of it in `Set up job` where the runner extracts actions into `_work`. 029 kept it off because the gain was at the timestamps' resolution. The conflict that made 036 lose action learning on tmpfs is gone: 039 reads action names from a hook that writes to disk.
 - **Options considered:**
   - **Size.** A: 1500m, the size measured (up to 247 MB pinned per job); leaves 500 MB of the 2g worker limit for the job's processes. B: 1g, which leaves more for the job but was never measured and gives `_work` about 340 MB.
@@ -640,6 +640,7 @@ Each entry records one decision, the options considered and the consequences. En
   - Turning it on by default is a behaviour change for existing hosts: they get tmpfs after upgrading. A hosted-runner-like gain of about 1 s per job, not measured again with the learned image.
   - Action learning keeps working because of 039, but only on a worker image that has the hook; the image released with this version has it, 1.0.0 does not.
   - Revisit the size if a workload hits "no space left on device" or the host's memory is tight.
+- **Update (2026-12-13), off by default again (#249):** `cli/cli`, run for #211, broke it: at 1500m `go mod download` fills its 250 MB share, and at 8 GB a job succeeded while the Go build cache folder was full, so `actions/cache` saved an incomplete cache that was never replaced. Options weighed with the owner: **A.** off by default; **B.** Go cache folders on disk and the rest in memory, keeping part of the gain while other tools could still overflow; **C.** one shared budget, which a large project can still exceed. Chosen: A, since the gain was about 1 s per demo job. An empty `MAYFLY_WORKER_TMPFS_SIZE` means off again, and the 75% cap on an unset budget is gone. No release shipped the on-by-default behaviour.
 
 ## 044. proxpi as the PyPI proxy for workers, behind its own switch
 - **Date:** 2026-12-10

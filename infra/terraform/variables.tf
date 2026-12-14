@@ -145,7 +145,7 @@ variable "host_tag" {
 }
 
 variable "worker_tmpfs_size" {
-  description = "Memory budget for each worker's tmpfs mounts (MAYFLY_WORKER_TMPFS_SIZE, decisions 029 and 043), e.g. 1g; empty uses Mayfly's default of 1500m, \"0\" keeps them on disk. Needs mayfly_version 0.4.3 or later; the default needs the release that ships decision 043."
+  description = "Memory budget for each worker's tmpfs mounts (MAYFLY_WORKER_TMPFS_SIZE, decisions 029 and 043), e.g. 1g; empty or \"0\" keeps them on disk. Needs mayfly_version 0.4.3 or later."
   type        = string
   default     = ""
 

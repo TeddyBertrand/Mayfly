@@ -641,6 +641,13 @@ Images are only published from `main` (decision 023), so testing an unreleased i
 - [ ] Release docs explain when to cut one
 - [ ] Decision 023's open point closed
 
+### [worker] Default tmpfs is too small for real projects (#249)
+With tmpfs on by default, `cli/cli` failed for lack of space, and with a larger budget it saved an incomplete Go cache without any error (#211). tmpfs goes back to off by default.
+- [x] Decision recorded, decision 043 updated
+- [ ] The `cli` job passes with the default settings
+- [ ] A default install cannot save an incomplete Go cache because a folder was full
+- [ ] Demo workloads measured before and after
+
 ### [provisioner] Startup guard for the host's memory (#214)
 The host can run `MAYFLY_WORKERS` cold workers plus up to `MAYFLY_POOL_MAX` warm runners per repository, each capped at 2g (decision 032), and nothing checks that the total fits the host. This is the small version of option C of decision 026: at startup, compare the worst case with the host's memory and refuse to start or warn clearly. No change to scheduling and no new metric; a runtime budget stays out unless #220 shows an OOM.
 - [ ] The check refuses or warns on a configuration that cannot fit, with tests
