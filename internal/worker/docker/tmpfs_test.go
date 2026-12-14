@@ -1,3 +1,5 @@
+// Tests the tmpfs budget split, the off switch and that the baked toolchain cache is never hidden.
+
 package docker
 
 import (

@@ -1,4 +1,5 @@
-.PHONY: build test fmt-check lint dev compose-dev compose-down reaper smoke long workers runners check-clean crash classic-up classic-down
+# Shortcuts for building, testing, running Mayfly locally and benchmarking it.
+.PHONY: build test fmt-check lint dev compose-dev compose-down reaper smoke long workers runners check-clean crash classic-up classic-down bench-phases codemap codemap-check hooks
 
 # Same defaults as scripts/dev.sh; set the variables in the environment to override them.
 MAYFLY_APP_ID ?= 5714458
@@ -58,6 +59,10 @@ check-clean:
 	echo "worker containers: $$n, runner registrations: $$r"; \
 	[ "$$n" -eq 0 ] && [ "$$r" -eq 0 ]
 
+# bench-phases starts Mayfly and the bench page, then runs the step breakdown (#211); START=0 only sets up.
+bench-phases:
+	./scripts/bench-phases.sh
+
 # classic-up registers and starts the stock self-hosted runner for benchmarks; classic-down removes it.
 classic-up:
 	DEMO_REPO=$(DEMO_REPO) ./scripts/classic-runner.sh up
@@ -68,3 +73,21 @@ classic-down:
 # crash kills the mayfly started by make dev with SIGKILL, so it cannot clean up: its workers become orphans.
 crash:
 	pkill -9 -f 'mayfly-dev\.[A-Za-z0-9]+/mayfly$$'
+
+# codemap is a separate tool (github.com/TeddyBertrand/codemap), pinned here; bump the version to upgrade it.
+CODEMAP_VERSION ?= v0.2.0
+CODEMAP ?= go run github.com/TeddyBertrand/codemap/cmd/codemap@$(CODEMAP_VERSION)
+# The pre-commit hook passes -require, which refuses staged files that lack a short description.
+CODEMAP_FLAGS ?=
+
+# codemap writes CODEMAP.md from the staged files, so git add first; the pre-commit hook does both.
+codemap:
+	$(CODEMAP) $(CODEMAP_FLAGS) -cmd "make codemap"
+
+# codemap-check fails, and changes nothing, when the committed CODEMAP.md is stale. CI runs it.
+codemap-check:
+	$(CODEMAP) -check -cmd "make codemap"
+
+# hooks makes git run the scripts in .githooks, once per clone.
+hooks:
+	git config core.hooksPath .githooks

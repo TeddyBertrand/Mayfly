@@ -1,3 +1,5 @@
+// Tests every state transition and the cancel cases of the worker state machine.
+
 package provisioner
 
 import (

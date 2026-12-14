@@ -4,9 +4,9 @@ How Mayfly is compared with other runners: what is measured, how, and how much t
 
 ## Runner types
 
-Each demo workflow takes a `runner` input, so the same job runs on any of three runner types:
+Each demo workflow takes a `runs_on` input with the runner labels as JSON, so the same job runs on any runner type. `bench` fills it from the catalog [`bench/runners.json`](../bench/runners.json), which starts with three types:
 
-| `runner` | Labels | What it is |
+| Runner type | Labels | What it is |
 |---|---|---|
 | `hosted` | `ubuntu-24.04` | GitHub-hosted runner: a fresh VM per job, 2 vCPU and 7 GB for a private repo |
 | `mayfly` | `[self-hosted, mayfly]` | A Mayfly worker: a fresh container per job, started from a JIT config |
@@ -364,7 +364,7 @@ Medians, with the range of total time. Work is total minus first step.
 - **The gain is about 1s per job, at the limit of what the timestamps resolve.** Every cell moved down by 0-1.5s, mostly in the work, but timestamps have 1s resolution, so the claim is "up to about 1s", not a percentage.
 - **The page cache was already doing most of the work.** Without tmpfs, the files a job writes stay in memory too, and are counted in the container's memory, which is why the total peak barely changes. The disk was not the bottleneck on these workloads.
 - **What tmpfs changes is that the memory is pinned.** Page cache can be reclaimed under pressure; tmpfs pages cannot while the job runs. With tmpfs, up to 247 MB per job was held that way, within a 1.5 GB cap.
-- **Decision:** tmpfs stays an off-by-default option. It may pay on jobs that write much more, or on a slower disk, which these runs do not cover.
+- **Decision:** tmpfs stayed off by default at first. Every cell was faster with it and no job failed, so decision 043 turned it on by default at 1500m, the size measured here. It was turned off again before any release (#249): a real Go project overflows its share of that size. `MAYFLY_WORKER_TMPFS_SIZE` turns it on.
 
 ### What this does not show
 
@@ -422,6 +422,66 @@ Medians of run A of each earlier section. Cold jobs went from about twice hosted
 - **Concurrency.** Jobs run one at a time with `MAYFLY_WORKERS=1`, as in every run so far.
 - **The 1s resolution.** Differences of 1s or less between cells, such as `npm-test-cached`, are within the noise of GitHub's timestamps.
 
+## PyPI proxy of 2026-12-10 (local, not Azure)
+
+Sizing of the proxy of decision 044, measured on the owner's PC with Docker, not on the Azure host and not through Mayfly workers. One `pip install` of nine packages (`requests numpy pandas flask pydantic black pytest django scipy`, 78 MB of files) in a clean `python:3.12-slim` container, with proxpi 1.3.1 on the same Docker network. Two repetitions each, on a home connection, so the absolute times only say how the three cases compare.
+
+| Case | Run 1 | Run 2 |
+|---|---|---|
+| No proxy, straight from PyPI | 60 s | 75 s |
+| Proxy, empty cache | 111 s | 106 s |
+| Proxy, warm cache | 19 s | 19 s |
+
+- **A warm proxy is 3-4 times faster than PyPI**, which is the gain for a job whose `actions/cache` entry misses but whose packages another job already fetched.
+- **A cold proxy is slower than no proxy** (about 45-50 s more here): proxpi downloads a file into its cache before it serves it. Only the first job to need a package pays it, so a host that runs a workflow once pays the penalty and gets nothing back.
+- **Memory is not the constraint.** Process memory stayed at about 55 MB while a 590 MB wheel (`torch`, no dependencies) went through and into the cache; the 585 MiB the container's peak reported was page cache, which the kernel reclaims under a limit. The limit is 256m, more than four times that, after the Verdaccio OOM of #176 at the same value. The cache cap is 2 GiB.
+- **pip needs `PIP_TRUSTED_HOST`.** With only `PIP_INDEX_URL` on a plain-HTTP address, pip ignored the proxy ("not a trusted or secure host") and found no package, so Mayfly sets both.
+- Not measured: `uv` (set through `UV_DEFAULT_INDEX`, tested only as an environment variable of the worker), and Python jobs on a real Mayfly host, which wait for the final benchmark (#220).
+
+## Step breakdown of real projects, 2026-12-13 (local, not Azure)
+
+Where the time goes in four real CI jobs (#211), to decide whether a Go build cache (#216) is worth building. These are not publishable timings: one or a few tries each, on a laptop. #220 measures those.
+
+| | |
+|---|---|
+| Host | the owner's machine: i7-13700H, WSL2, 20 CPUs seen by a job. Hosted runners had 2 vCPUs and 8 GB |
+| Mayfly | built from the #211 branch, worker image with a C compiler (#244), local cache server, 2 CPUs per worker, `MAYFLY_WORKERS=2`, tmpfs on |
+| Jobs | `cibench-cli` (Go), `cibench-fd` (Rust), `cibench-vue` (Node), `cibench-pydantic` (Python) |
+| Runs | [hosted and Mayfly](../bench/results/2026-12-13-step-breakdown-1037.md) ([CSV](../bench/results/2026-12-13-step-breakdown-1037.csv), [steps](../bench/results/2026-12-13-step-breakdown-1037.steps.csv)): 1 warm-up and 1 try, 10 GB per worker, 8 GB of tmpfs, no warm pool. [warm pool](../bench/results/2026-12-13-warm-pool.md) ([CSV](../bench/results/2026-12-13-warm-pool.csv), [steps](../bench/results/2026-12-13-warm-pool.steps.csv)): Mayfly only, `fd`, `vue` and `pydantic`, 3 tries, same sizes. [cli](../bench/results/2026-12-13-cli-warm.md) ([CSV](../bench/results/2026-12-13-cli-warm.csv), [steps](../bench/results/2026-12-13-cli-warm.steps.csv)): Mayfly only, warm pool, 2 tries, 14 GB per worker, 13 GB of tmpfs |
+
+### Results
+
+Median total time, with the range when there was more than one try.
+
+| job | hosted (1 try) | Mayfly, no pool (1 try) | Mayfly, warm pool |
+|---|---|---|---|
+| `cli` | 554s | failed, cache folder full | 541.5s (534-549s, 2 tries) |
+| `fd` | 80s | 85s | 84s (80-86s, 3 tries) |
+| `vue` | 87s | 96s | 94s (91-104s, 3 tries) |
+| `pydantic` | 169s | 176s | 177s (161-184s, 3 tries) |
+
+- **Mayfly is level with hosted on the same 2 CPUs.** No gap is larger than the spread between tries: `pytest` alone ranged from 83s to 106s on the same job.
+- **The warm pool fixes most of the start.** The first step starts after 6s, against 11-13s without it and 5s on hosted.
+- **`fd` pays for Rust.** Installing the toolchain takes 12-14s on Mayfly and 1s hosted, where it is preinstalled (#246).
+- **The default worker limits do not fit a real Go project.** With 2 GB per worker and 1500 MB of tmpfs, `go mod download` in `cli` filled its 250 MB share. With 8 GB of tmpfs the Go build cache filled its 1.3 GB share. It passed with 13 GB.
+- **A full cache folder also saves an incomplete cache, silently.** The `cli` warm-up with 8 GB of tmpfs succeeded, but its 1.3 GB Go cache share was full (1310 MiB of files were saved), so later jobs restored a cache missing what was compiled last: `Build` recompiled 199 packages on Mayfly and none hosted, 10-11s against 2s. The entry's key does not change, so it is never saved again. The `cli` times above include this.
+
+### Compile share
+
+Median time of the compile steps over all steps. A test step that also compiles counts as tests.
+
+| job | hosted | Mayfly |
+|---|---|---|
+| `cli` | 227s, 41% | 229s, 43% |
+| `fd` | 50s, 67% | 47s, 61% |
+| `vue`, `pydantic` | 0% | 0% |
+
+### Should #216 be built?
+
+**No, not on this evidence.** #216 is a Go build cache, so only `cli` counts. Its compile share is large, but those 227-229s were measured with the Go cache already restored by `setup-go`, hosted and on Mayfly. With no cache, compiling on Mayfly took 344-415s, so the cache already saves about 2-3 minutes without #216.
+
+What is left is most likely linking the test binaries, which a Go build cache does not store. This is inferred, not measured. A `GOCACHEPROG` cache could still help where `actions/cache` misses: a changed `go.sum`, or a workflow without caching. These runs rebuild one commit, so they do not show that case.
+
 ## Running it
 
 The harness dispatches workflows, which needs a token with Actions write on the demo repo. Your `gh` login has it; the GitHub App deliberately does not (read only), so the harness never uses App credentials.
@@ -438,7 +498,8 @@ go run ./cmd/bench compare bench/results/$(date -u +%F)-a.csv bench/results/$(da
 |---|---|---|
 | `-repo` | `TeddyBertrand/mayfly-demo` | Repository with the workflows |
 | `-workflows` | `go-build,npm-test` | Workflow file names without `.yml` |
-| `-runners` | `hosted,mayfly,classic` | Values of the `runner` input |
+| `-runners` | `hosted,mayfly,classic` | Runner types from the catalog |
+| `-catalog` | `bench/runners.json` | Runner catalog giving each type's labels |
 | `-warmup` | `2` | Warm-up iterations per cell |
 | `-runs` | `10` | Measured iterations per cell |
 | `-poll` | `5s` | Status check interval |
@@ -450,10 +511,75 @@ go run ./cmd/bench compare bench/results/$(date -u +%F)-a.csv bench/results/$(da
 
 Hosted runs on a private repo use GitHub Actions minutes, billed per job rounded up to the minute: about 24 per default benchmark.
 
+Stopping `bench run` with Ctrl-C also cancels the workflow run in flight on GitHub, so no job is left behind.
+
+### Live UI
+
+```bash
+GH_TOKEN=$(gh auth token) go run ./cmd/bench serve    # then open http://127.0.0.1:8090
+```
+
+`bench serve` runs the same harness from a browser ([decision 038](design-decisions.md)), for people who do not write CI too. The page first checks that everything is ready (GitHub token, which Mayfly gets jobs, self-hosted runners online), then asks three questions:
+
+1. **Which computers to compare.** Cards from [`bench/runners.json`](../bench/runners.json). The Mayfly card has a version picker: your usual Mayfly, or any release from 0.2.0. Picking a release makes the page start that image in place of the usual container for the length of the run, re-point the webhook, and put everything back afterwards. "+ Add a computer" saves another self-hosted runner (a name and its labels) to the catalog.
+2. **Which jobs.** Cards for every workflow of the demo repository that starts with `# mayfly-bench-title:`. The eleven real-project jobs of the full benchmark ([demo-repo.md](demo-repo.md#the-full-benchmark-cibench-)) sit in their own section, with a button that picks only them; they are kept for the final M9 run. "+ Add a job" starts from a built-in template (say hello, Python packages, system packages, a Rust build) or pasted steps, and commits the workflow to the demo repository.
+3. **How careful.** Quick look (each job once), Normal (one warm-up, three tries), Publishable (two warm-ups, ten tries, as the published results), or custom counts under Advanced, with an optional file name.
+
+Under "Put Mayfly under pressure" sit the two tests kept for the final M9 benchmark (#220):
+
+- **Bursts.** "Send each job 5, 10 or 20 times at once" dispatches every copy together and polls them together, at most one check per job per second, so a burst of 20 stays within GitHub's API rate. Each copy waits up to the run timeout times the burst size, since a host that runs one job at a time finishes the last copy after all the others. Every burst becomes one row of `<date>-<name>.bursts.csv` and of the "Jobs sent together" table: copies finished, average and longest wait for a computer, slowest job, and for Mayfly what it did to serve them, read from its ops `/metrics` before and after the burst: warm-pool hits and misses (`mayfly_pool_requests_total`, from 0.3.9) and cold boots (`mayfly_worker_boot_seconds_count`, which only counts jobs that waited for a worker to start). Peak worker memory is sampled through Docker every 2 s while the burst runs, without the page cache, as `docker stats` counts it. A release without a metric, or a page without Docker access, leaves those cells empty.
+- **CPU sweep.** Ticking several of 1, 2, 4 and 8 CPUs per job (`MAYFLY_WORKER_CPUS`) makes each value its own computer, `mayfly-cpu2` in the CSV and "Mayfly, 2 CPUs per job" on the page, with the Mayfly runner's labels. The run is split into stages: the other computers and the first value, then one stage per further value, each starting a Mayfly copy with that setting before its jobs, so Mayfly restarts once per value instead of once per job. A sweep needs no release: without one, the copy keeps the usual image. "Jobs Mayfly runs at the same time" sets `MAYFLY_WORKERS` the same way, for bursts. A CPU limit is a Docker quota on the same machine, not a bigger or smaller machine: it shows how much the CPUs Mayfly hands out matter, not what another Azure size would do.
+
+Above Start, the page counts the jobs, the rough time and the GitHub minutes they use. Start writes `bench/results/<date>-<name>.csv` row by row and its `.md` summary at the end, as `bench run` does; the name is made from the choices (e.g. `mayfly-0-4-6-vs-hosted`) unless one is typed. While it runs, the page shows each setup step, the job in flight, how many are done, the median and range chart, and the findings as sentences ("Mayfly 0.4.6 ran "Build a Go program" in 13 s, 3 s faster than GitHub's computers (16 s)."), updated as each job finishes. Stop cancels the run in flight on GitHub and keeps what was measured. One run at a time.
+
+The home page also lists every CSV in `bench/results`, grouped by its [`runs.json`](../bench/results/runs.json) section, with the history table of [What M5 changed, step by step](#what-m5-changed-step-by-step). A run started from the UI shows under "Not in runs.json yet" until it gets an entry; a test fails while a CSV is in neither list of `runs.json`.
+
+To keep it running, start it with Compose instead, on http://127.0.0.1:3004. It restarts with Docker and writes into the repo's `bench/` folder (results and runner catalog) through a bind mount. It gets the Docker socket to switch Mayfly versions, so it needs the usual stack (`make compose-dev`, with the tunnel) running on the same machine. Run it on your own machine rather than on the host under test, so it does not share the CPUs it measures.
+
+```bash
+gh auth refresh -s workflow    # once: lets the page save new jobs under .github/workflows
+gh auth token > ~/.config/mayfly/bench-token && chmod 600 ~/.config/mayfly/bench-token
+echo "BENCH_TOKEN_PATH=$HOME/.config/mayfly/bench-token" >> .env
+docker compose --profile bench up -d --build bench
+```
+
+The token reaches the container as a Compose secret (`GH_TOKEN_FILE`), never as an environment value. Inside the container the server listens on all interfaces, which Docker needs to forward the port; the port is published on the host's loopback only (`BENCH_PUBLISH`), and `-hosts` (`BENCH_HOSTS`) lists the `Host` values browsers send. Change both together, or every request is refused with 421. Rebuild with `--build` after pulling changes, and stop it with `docker compose --profile bench stop bench`.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `-addr` | `127.0.0.1:8090` | Listen address; must be a loopback IP unless `-hosts` is set |
+| `-hosts` | (empty) | Comma-separated `host:port` values browsers use; empty means the loopback `-addr` and `localhost` on its port |
+| `-results` | `bench/results` | Directory runs are written to and read from |
+| `-catalog` | `bench/runners.json` | Runner catalog; the page adds runners to it |
+| `-workflows`, `-runners` | as `bench run` | Jobs and computers picked when the page opens |
+| `-host-tag` | (empty) | `MAYFLY_HOST_TAG` of the usual Mayfly; a picked release gets `bench` from 0.4.6 |
+| `-docker-socket` | `/var/run/docker.sock` | Used to switch Mayfly versions; empty or missing turns the picker off |
+| `-mayfly-container`, `-tunnel-container` | `mayfly-mayfly-1`, `mayfly-tunnel-1` | The usual containers, as Compose names them |
+| `-tunnel-metrics` | `http://127.0.0.1:20241/quicktunnel` | Where cloudflared tells its public address |
+| `-mayfly-metrics` | `http://127.0.0.1:8081/metrics` | Mayfly's ops `/metrics`, read before and after each burst; Compose uses `http://mayfly:8081/metrics` |
+| `-mayfly-repo` | `TeddyBertrand/Mayfly` | Repository whose releases the picker lists |
+| `-repo`, `-ref`, `-poll`, `-run-timeout`, `-api` | as `bench run` | Fixed for every run of the session; new jobs are committed to `-repo` on `-ref` |
+
+How it works: the harness calls back before each job and after it; the server keeps the run's state and wakes every open page through Server-Sent Events, one long HTTP response per tab that carries the re-rendered panel. htmx, vendored in [`internal/benchui/static`](../internal/benchui/static/VENDORED.md), swaps it into the page; the charts are SVG drawn by Go. The server answers only requests addressed to its own loopback address, and refuses posts from other sites, since it holds the token.
+
 ## CSV format
 
 One row per job, in the order run:
 
 `dispatched_at, workflow, runner, iteration, warmup, run_id, job_id, runner_name, conclusion, queue_s, first_step_s, total_s`
 
-`runner_name` is what GitHub reports (`GitHub Actions …`, `mayfly-<job id>-…`, `classic-runner`), so every row can be checked against the runner that really ran it, and `run_id` links it to the run on GitHub.
+`runner_name` is what GitHub reports (`GitHub Actions …`, `mayfly-<job id>-…`, `classic-runner`), so every row can be checked against the runner that really ran it, and `run_id` links it to the run on GitHub. In a CPU sweep, `runner` carries the setting (`mayfly-cpu2`), so each row says which one it ran under.
+
+`make bench-phases` does it in one command: it starts Mayfly with the local cache and workers of 14 GB, 13 GB of tmpfs (what `cli` needs) and 2 CPUs, rebuilds the bench page and starts `cli`, `fd`, `vue` and `pydantic` on hosted and Mayfly, one warm-up and one measured try each. `START=0 make bench-phases` only sets up. It needs the bench page's token ([live UI](#live-ui)).
+
+Every run also writes `<date>-<name>.steps.csv`, one row per step of each successful job:
+
+`run_id, workflow, runner, iteration, warmup, number, step, seconds`
+
+The summary groups them into phases by step name ([`internal/bench/phases.go`](../internal/bench/phases.go)): setup and toolchains, dependencies, compile, tests and other, with the median of each over the measured runs and the compile share of all steps. GitHub's step times have a resolution of one second, and a step that compiles and tests at once counts as tests. The raw names are kept, so a wrong grouping can be fixed and `bench summary` run again without new jobs.
+
+A run with bursts adds `<date>-<name>.bursts.csv`, one row per burst:
+
+`workflow, runner, iteration, warmup, size, succeeded, queue_mean_s, queue_max_s, total_max_s, pool_hits, pool_misses, cold_boots, peak_memory_mb`
+
+The last four are empty for other runners and when Mayfly does not report them. The copies of a burst are also ordinary rows of the main CSV, with the same iteration.

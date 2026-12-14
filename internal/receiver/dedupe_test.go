@@ -1,3 +1,5 @@
+// Tests the delivery deduper: repeats, expiry and concurrent calls.
+
 package receiver
 
 import (

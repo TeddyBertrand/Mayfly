@@ -46,7 +46,7 @@ services:
       MAYFLY_POOL_IDLE_TIMEOUT: ${MAYFLY_POOL_IDLE_TIMEOUT:-30m}
       # Set to http://cache:3000/ with the cache profile on; empty keeps GitHub's cache.
       MAYFLY_CACHE_URL: ${MAYFLY_CACHE_URL:-}
-      # Memory budget for each worker's tmpfs mounts (decision 029), e.g. 1500m; empty keeps them on disk.
+      # Memory budget for each worker's tmpfs mounts (decisions 029 and 043), e.g. 1500m; empty or 0 keeps them on disk, the default.
       MAYFLY_WORKER_TMPFS_SIZE: ${MAYFLY_WORKER_TMPFS_SIZE:-}
       # Per-worker caps (decision 032); empty keeps the defaults: 2g memory with no swap, 4096 processes, CPU uncapped.
       MAYFLY_WORKER_MEMORY: ${MAYFLY_WORKER_MEMORY:-}
@@ -55,12 +55,26 @@ services:
       # Set to http://goproxy:3000/ and http://npm-proxy:4873/ with the proxy profile on; empty keeps the public ones.
       MAYFLY_GO_PROXY_URL: ${MAYFLY_GO_PROXY_URL:-}
       MAYFLY_NPM_REGISTRY_URL: ${MAYFLY_NPM_REGISTRY_URL:-}
+      # Set to http://pypi-proxy:5000/index/ with the pypi profile on (decision 044); empty keeps the public index.
+      MAYFLY_PYPI_INDEX_URL: ${MAYFLY_PYPI_INDEX_URL:-}
       # What the host costs per hour in US dollars, for the dashboard's cost per job (decision 034); empty leaves it blank.
       MAYFLY_HOST_HOURLY_PRICE: ${MAYFLY_HOST_HOURLY_PRICE:-}
       # Public repositories served while they require approval for every outside contributor's workflow (decision 035).
       MAYFLY_TRUSTED_PUBLIC_REPOS: ${MAYFLY_TRUSTED_PUBLIC_REPOS:-}
       # Marks this host in runner names, e.g. mayfly-azure-warm-a3f9c1, for bench -host-tag (decision 031).
       MAYFLY_HOST_TAG: ${MAYFLY_HOST_TAG:-}
+      # Toolchains seen in jobs, for the learned worker image (decision 036); set it empty in .env to turn learning off.
+      MAYFLY_LEARNED_FILE: ${MAYFLY_LEARNED_FILE-/var/lib/mayfly/learned.json}
+      # How long no new toolchain must be learned before the learned image is rebuilt; 0 learns without rebuilding.
+      MAYFLY_LEARNED_QUIET: ${MAYFLY_LEARNED_QUIET:-}
+      # How long a learned toolchain or action may go unused before it is dropped from the image; 0 keeps them.
+      MAYFLY_LEARNED_EVICT_AFTER: ${MAYFLY_LEARNED_EVICT_AFTER:-}
+      # How many repositories keep their own learned image; the least recently used one is dropped beyond it.
+      MAYFLY_LEARNED_MAX_REPOS: ${MAYFLY_LEARNED_MAX_REPOS:-}
+    # Replaces the common list, so the socket is repeated.
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - mayfly_data:/var/lib/mayfly
     ports:
       - "${MAYFLY_PUBLISH:-127.0.0.1:8080}:8080"
     healthcheck:
@@ -79,6 +93,9 @@ services:
       <<: *env
       MAYFLY_HEALTH_URL: http://mayfly:8081/healthz
       MAYFLY_REAPER_INTERVAL: ${MAYFLY_REAPER_INTERVAL:-1m}
+      # Same values as mayfly: the reaper deletes only this host's runner registrations, and its max age covers the pool's idle wait.
+      MAYFLY_HOST_TAG: ${MAYFLY_HOST_TAG:-}
+      MAYFLY_POOL_IDLE_TIMEOUT: ${MAYFLY_POOL_IDLE_TIMEOUT:-30m}
       # The reaper's own /metrics for Prometheus over the Compose network; never published (decision 020).
       MAYFLY_REAPER_OPS_ADDR: ":8082"
     depends_on:
@@ -167,6 +184,27 @@ services:
     # 256m got it OOM-killed fetching large tarballs such as vite (#176).
     mem_limit: 512m
 
+  # PyPI proxy for workers (decision 044), reached as http://pypi-proxy:5000/index/; its own profile, off by default.
+  pypi-proxy:
+    profiles: [pypi]
+    image: epicwink/proxpi:1.3.1
+    restart: unless-stopped
+    environment:
+      PROXPI_CACHE_DIR: /var/cache/proxpi
+      # Oldest files are evicted past this size (2 GiB), so the cache cannot fill the host's disk.
+      PROXPI_CACHE_SIZE: "2147483648"
+    volumes:
+      - pypi_proxy_data:/var/cache/proxpi
+    networks: [workers]
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    # Measured 55 MB of process memory with a 590 MB wheel cached; the rest was page cache (decision 044).
+    mem_limit: 256m
+
   # Dashboards from the repo; loopback only, reached on the VM through an SSH tunnel (decision 021).
   grafana:
     image: grafana/grafana:13.3.0
@@ -219,6 +257,44 @@ services:
       - classic_runner:/home/runner
     networks: [workers]
 
+  # Live benchmark UI (decision 038). Run it on a dev machine, not on the host under test, so it does not share
+  # the CPUs it measures. Loopback only: it holds a token that can dispatch workflows.
+  bench:
+    profiles: [bench]
+    image: ghcr.io/teddybertrand/mayfly:${MAYFLY_VERSION:-dev}
+    build:
+      context: .
+      args:
+        VERSION: ${MAYFLY_VERSION:-dev}
+    entrypoint: ["/usr/local/bin/bench"]
+    # -hosts lists what browsers send as Host; it must match BENCH_PUBLISH, or every request gets a 421.
+    command: ["serve", "-addr", ":8090", "-results", "/bench/results", "-catalog", "/bench/runners.json",
+              "-tunnel-metrics", "http://tunnel:20241/quicktunnel", "-mayfly-metrics", "http://mayfly:8081/metrics", "-hosts", "${BENCH_HOSTS:-127.0.0.1:3004,localhost:3004}",
+              # The longest real-project jobs pass the 10 minute default.
+              "-run-timeout", "45m"]
+    restart: unless-stopped
+    # Host UID so the token file stays readable and new files belong to you; the docker GID lets the page
+    # switch Mayfly versions (decision 038), which is root-equivalent access, as for the mayfly service.
+    user: "${MAYFLY_UID:?set MAYFLY_UID in .env}:${MAYFLY_UID}"
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID in .env}"
+    environment:
+      GH_TOKEN_FILE: /run/secrets/bench_token
+    secrets: [bench_token]
+    volumes:
+      # The whole folder: the runner catalog is saved through a temporary file and a rename.
+      - ./bench:/bench
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "${BENCH_PUBLISH:-127.0.0.1:3004}:8090"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 128m
+    # Long enough to cancel the run in flight, write the summary and put the usual Mayfly back.
+    stop_grace_period: 2m
+
   tunnel:
     profiles: [tunnel]
     image: cloudflare/cloudflared:2025.11.1
@@ -247,6 +323,7 @@ services:
         condition: service_healthy
 
 volumes:
+  mayfly_data:
   caddy_data:
   prometheus_data:
   grafana_data:
@@ -254,6 +331,7 @@ volumes:
   cache_data:
   goproxy_data:
   npm_proxy_data:
+  pypi_proxy_data:
 
 networks:
   # Created by mayfly on first use, or by scripts/classic-runner.sh; external so Compose never deletes it.
@@ -266,3 +344,6 @@ secrets:
     file: ${MAYFLY_APP_KEY_PATH:?set MAYFLY_APP_KEY_PATH in .env}
   webhook_secret:
     file: ${MAYFLY_WEBHOOK_SECRET_PATH:?set MAYFLY_WEBHOOK_SECRET_PATH in .env}
+  # Not `:?`: only the bench profile needs it; an unset path gives bench a clear "empty token" error.
+  bench_token:
+    file: ${BENCH_TOKEN_PATH:-/dev/null}

@@ -1,3 +1,5 @@
+# Input variables of the host: region, size, access, names and the Mayfly settings it runs with.
+
 variable "location" {
   description = "Azure region; denmarkeast is the only allowed region with B-series quota (decision 016)."
   type        = string
@@ -64,7 +66,7 @@ variable "app_id" {
 variable "mayfly_version" {
   description = "Release of ghcr.io/teddybertrand/mayfly to run; pinned so every rebuild runs the same code."
   type        = string
-  default     = "1.0.0"
+  default     = "1.1.0"
 
   validation {
     condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.mayfly_version))
@@ -108,6 +110,12 @@ variable "package_proxy_enabled" {
   default     = false
 }
 
+variable "pypi_proxy_enabled" {
+  description = "Run the PyPI proxy and point pip and uv in workers at it (decision 044); needs mayfly_version 1.1.0 or later."
+  type        = bool
+  default     = false
+}
+
 variable "host_hourly_price" {
   description = "What the VM costs per hour in US dollars (MAYFLY_HOST_HOURLY_PRICE, decision 034), for the dashboard's cost per job; 0 leaves it blank. The default is Standard_B2als_v2 on Linux, pay as you go, about 0.039-0.043 in nearby European regions on 2026-11-29. Needs mayfly_version 1.0.0 or later."
   type        = number
@@ -137,13 +145,13 @@ variable "host_tag" {
 }
 
 variable "worker_tmpfs_size" {
-  description = "Memory budget for each worker's tmpfs mounts (MAYFLY_WORKER_TMPFS_SIZE, decision 029), e.g. 1500m; empty keeps them on disk. Needs mayfly_version 0.4.3 or later."
+  description = "Memory budget for each worker's tmpfs mounts (MAYFLY_WORKER_TMPFS_SIZE, decisions 029 and 043), e.g. 1g; empty or \"0\" keeps them on disk. Needs mayfly_version 0.4.3 or later."
   type        = string
   default     = ""
 
   validation {
-    condition     = can(regex("^([1-9][0-9]*[kmgKMG]?)?$", var.worker_tmpfs_size))
-    error_message = "worker_tmpfs_size must be empty or a size such as 1500m or 2g."
+    condition     = can(regex("^(0|[1-9][0-9]*[kmgKMG]?)?$", var.worker_tmpfs_size))
+    error_message = "worker_tmpfs_size must be empty, 0, or a size such as 1500m or 2g."
   }
 }
 

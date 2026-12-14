@@ -1,3 +1,4 @@
+# CI: lint, format check, tests, build and the code map check on pushes and pull requests.
 name: ci
 
 on:
@@ -29,3 +30,5 @@ jobs:
           version: v2.1.6
 
       - run: make fmt-check test build
+
+      - run: make codemap-check

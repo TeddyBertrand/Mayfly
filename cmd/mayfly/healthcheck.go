@@ -1,3 +1,5 @@
+// The --healthcheck flag: asks the running server's /healthz, for the container healthcheck.
+
 package main
 
 import (

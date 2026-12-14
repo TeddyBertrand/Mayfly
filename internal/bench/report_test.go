@@ -1,3 +1,5 @@
+// Tests grouping, summary rows and the comparison tolerance.
+
 package bench
 
 import (

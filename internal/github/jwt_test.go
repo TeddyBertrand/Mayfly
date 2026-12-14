@@ -1,3 +1,5 @@
+// Tests signing the App's JWT and parsing its private key.
+
 package github
 
 import (

@@ -1,3 +1,5 @@
+// A token-based GitHub client that dispatches workflows and reads their runs.
+
 package github
 
 import (

@@ -1,4 +1,4 @@
-// Package logkey names every structured log attribute key, so a typo fails to compile instead of breaking a log search.
+// Package logkey names every structured log attribute key, so a typo fails to compile.
 package logkey
 
 // Keys shared by several components.
@@ -58,6 +58,11 @@ const (
 	Image       = "image"
 	Network     = "network"
 	ExitCode    = "exit_code"
+	Changes     = "changes"
+	Toolchains  = "toolchains"
+	Packages    = "packages"
+	Actions     = "actions"
+	Evicted     = "evicted"
 )
 
 // Keys for the reaper.
@@ -85,6 +90,9 @@ const (
 	Iteration = "iteration"
 	Total     = "total"
 	Progress  = "progress"
+	File      = "file"
+	Host      = "host"
+	Origin    = "origin"
 )
 
 // Keys for redacted log values.

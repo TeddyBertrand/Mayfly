@@ -1,3 +1,5 @@
+// Builds the order of benchmark runs: every workflow on every runner, cycling through the runners.
+
 package bench
 
 // Item is one workflow run to dispatch.

@@ -1,3 +1,5 @@
+// Tests how the reaper treats stale runner registrations, including the stale window.
+
 package reaper
 
 import (

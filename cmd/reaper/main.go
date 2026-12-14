@@ -58,7 +58,7 @@ func run(logger *slog.Logger) error {
 		reaper.Options{
 			MaxAge: cfg.MaxAge, Grace: cfg.Grace, MissedProbes: cfg.MissedProbes,
 			StaleAfter: cfg.StaleAfter, StuckAfter: cfg.StuckAfter, Labels: cfg.RunnerLabels,
-			Metrics: metrics.NewReaper(reg),
+			HostTag: cfg.HostTag, Metrics: metrics.NewReaper(reg),
 		},
 		logger,
 	)

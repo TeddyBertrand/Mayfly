@@ -1,3 +1,5 @@
+// Tests loading the receiver settings: defaults, overrides, secrets and invalid values.
+
 package config
 
 import (

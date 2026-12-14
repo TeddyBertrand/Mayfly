@@ -1,3 +1,5 @@
+// Tests the job lifecycle: runner registration, worker start and failure handling.
+
 package provisioner
 
 import (

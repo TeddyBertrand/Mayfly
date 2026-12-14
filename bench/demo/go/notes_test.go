@@ -1,3 +1,5 @@
+// Tests the notes API: creating, reading back and the status codes for bad input.
+
 package notes
 
 import (

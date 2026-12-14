@@ -1,2 +1,3 @@
+# Build output of the demo workloads.
 node_modules/
 /go/notes

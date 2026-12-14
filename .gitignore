@@ -1,3 +1,4 @@
+# Build output, secrets and local state kept out of Git.
 /bin/
 /dist/
 *.exe

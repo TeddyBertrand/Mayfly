@@ -1,3 +1,5 @@
+// The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
+
 package docker
 
 import (
@@ -5,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -26,6 +30,11 @@ const (
 	// envGoProxy and envNPMRegistry point Go and npm at the package proxies (decision 030).
 	envGoProxy     = "GOPROXY"
 	envNPMRegistry = "npm_config_registry"
+	// envPipIndex, envPipTrustedHost and envUVIndex point pip and uv at the PyPI proxy (decision 044); pip ignores
+	// a plain-HTTP index unless its host is trusted.
+	envPipIndex       = "PIP_INDEX_URL"
+	envPipTrustedHost = "PIP_TRUSTED_HOST"
+	envUVIndex        = "UV_DEFAULT_INDEX"
 )
 
 const (
@@ -42,21 +51,25 @@ const (
 	removeTimeout = 30 * time.Second
 )
 
-// Backend runs each worker as a Docker container that is removed when its job ends.
+// Backend runs each worker as a Docker container that is read, then removed, when its job ends.
 type Backend struct {
+	observer Observer
 	eng      *engine
 	image    string
-	network  string
-	cacheURL string
-	tmpfs    int64
-	limits   Limits
-	proxyEnv []string
-	cmd      []string
-	timeout  time.Duration
-	logger   *slog.Logger
-	retry    retry.Policy
-	owner    string
-	retries  prometheus.Counter
+	// learned maps a lowercase owner/name to the learned image its workers run (decision 042).
+	learnedMu sync.RWMutex
+	learned   map[string]string
+	network   string
+	cacheURL  string
+	tmpfs     int64
+	limits    Limits
+	proxyEnv  []string
+	cmd       []string
+	timeout   time.Duration
+	logger    *slog.Logger
+	retry     retry.Policy
+	owner     string
+	retries   prometheus.Counter
 }
 
 var _ worker.Backend = (*Backend)(nil)
@@ -78,12 +91,16 @@ type Options struct {
 	// GoProxyURL and NPMRegistryURL are the package proxies workers use; empty keeps the public ones.
 	GoProxyURL     string
 	NPMRegistryURL string
+	// PyPIIndexURL is the PyPI proxy pip and uv use (decision 044); empty keeps the public index.
+	PyPIIndexURL string
 	// Timeout is how long a worker may run before it is killed.
 	Timeout time.Duration
 	// Owner is the instance ID of this process, set on every container so the reaper can spot orphans.
 	Owner string
 	// Metrics receives worker start retries; nil uses unregistered ones.
 	Metrics *metrics.Mayfly
+	// Observer receives each finished job's disk changes; nil skips reading them.
+	Observer Observer
 }
 
 // New returns a Backend that runs workers as configured by opts.
@@ -94,14 +111,17 @@ func New(opts Options, logger *slog.Logger) *Backend {
 	}
 	return &Backend{
 		eng: newSocketEngine(opts.Socket), image: opts.Image, network: opts.Network, cacheURL: opts.CacheURL, tmpfs: opts.TmpfsBytes, limits: opts.Limits, proxyEnv: proxyEnv(opts), cmd: []string{runnerCommand},
-		timeout: opts.Timeout, logger: logger, retry: retry.Default, owner: opts.Owner,
+		timeout: opts.Timeout, logger: logger, retry: retry.Default, owner: opts.Owner, observer: opts.Observer,
 		retries: m.Retries.WithLabelValues(metrics.OpWorkerStart),
 	}
 }
 
-// proxyEnv returns the variables that point Go and npm at the configured package proxies.
+// proxyEnv returns the variables that point Go, npm, pip and uv at the configured package proxies.
 func proxyEnv(opts Options) []string {
 	var env []string
+	if u, err := url.Parse(opts.PyPIIndexURL); err == nil && u.Host != "" {
+		env = append(env, envPipIndex+"="+opts.PyPIIndexURL, envPipTrustedHost+"="+u.Hostname(), envUVIndex+"="+opts.PyPIIndexURL)
+	}
 	if opts.GoProxyURL != "" {
 		env = append(env, envGoProxy+"="+opts.GoProxyURL)
 	}
@@ -111,18 +131,21 @@ func proxyEnv(opts Options) []string {
 	return env
 }
 
-// Run starts a runner container for spec, waits for it to finish, and always removes it.
+// Run starts a runner container for spec, waits for it to exit, hands its disk changes to the
+// Observer when the job ran to its end, and always removes it.
 func (b *Backend) Run(ctx context.Context, spec worker.Spec) error {
-	log := b.logger.With(logkey.JobID, spec.JobID, logkey.RunnerName, spec.RunnerName, logkey.Image, b.image)
+	started := time.Now()
 	ctx, cancel := context.WithTimeout(ctx, b.timeout)
 	defer cancel()
+	image := b.workerImage(ctx, spec.Repo, b.logger)
+	log := b.logger.With(logkey.JobID, spec.JobID, logkey.RunnerName, spec.RunnerName, logkey.Image, image)
 
 	var id string
 	var waitDone func() (int, error)
 	var stopWait context.CancelFunc
 	err := retry.Do(ctx, b.retry, func(ctx context.Context) error {
 		var err error
-		id, waitDone, stopWait, err = b.start(ctx, spec, log)
+		id, waitDone, stopWait, err = b.start(ctx, spec, image, log)
 		return err
 	}, func(attempt int, wait time.Duration, err error) {
 		b.retries.Inc()
@@ -152,6 +175,7 @@ func (b *Backend) Run(ctx context.Context, spec worker.Spec) error {
 	}
 	// The runner exits 0 even when it fails; the job result is reported to GitHub, not here.
 	log.Info("worker finished", logkey.ExitCode, exit)
+	b.observe(ctx, id, spec, started, log)
 	return nil
 }
 
@@ -178,17 +202,16 @@ func (b *Backend) containerSpec(spec worker.Spec) containerSpec {
 	cs.HostConfig.Tmpfs, tmpfsEnv = tmpfsSpec(b.tmpfs)
 	cs.Env = append(cs.Env, tmpfsEnv...)
 	cs.Env = append(cs.Env, b.proxyEnv...)
-	cs.HostConfig.AutoRemove = true
 	cs.HostConfig.NetworkMode = b.network
 	applyLimits(&cs, b.limits)
 	return cs
 }
 
 // start makes sure the image is present, then creates and starts the container, as one retryable attempt.
-// On success it returns the container ID, the wait for its removal, and the function that ends that wait.
+// On success it returns the container ID, the wait for its exit, and the function that ends that wait.
 // On failure it leaves nothing behind, so the next attempt starts clean.
-func (b *Backend) start(ctx context.Context, spec worker.Spec, log *slog.Logger) (string, func() (int, error), context.CancelFunc, error) {
-	if err := b.ensureImage(ctx, log); err != nil {
+func (b *Backend) start(ctx context.Context, spec worker.Spec, image string, log *slog.Logger) (string, func() (int, error), context.CancelFunc, error) {
+	if err := b.ensureImage(ctx, image, log); err != nil {
 		log.Error("worker image unavailable", logkey.Err, err)
 		return "", nil, nil, err
 	}
@@ -197,7 +220,18 @@ func (b *Backend) start(ctx context.Context, spec worker.Spec, log *slog.Logger)
 		return "", nil, nil, err
 	}
 
-	id, err := b.eng.createContainer(ctx, spec.RunnerName, b.containerSpec(spec))
+	create := func() containerSpec {
+		cs := b.containerSpec(spec)
+		cs.Image = image
+		return cs
+	}
+	id, err := b.eng.createContainer(ctx, spec.RunnerName, create())
+	if isConflict(err) {
+		// An earlier attempt created it but its reply was lost; the name is unique to this worker, so remove that one.
+		log.Warn("worker container name already taken, removing the earlier attempt", logkey.Err, err)
+		b.remove(spec.RunnerName, log)
+		id, err = b.eng.createContainer(ctx, spec.RunnerName, create())
+	}
 	if err != nil {
 		log.Error("worker create failed", logkey.Err, err)
 		return "", nil, nil, err
@@ -211,7 +245,7 @@ func (b *Backend) start(ctx context.Context, spec worker.Spec, log *slog.Logger)
 		b.remove(id, log)
 		return "", nil, nil, err
 	}
-	waitDone, err := b.eng.waitRemoved(wctx, id)
+	waitDone, err := b.eng.waitExit(wctx, id)
 	if err != nil {
 		return fail("worker wait failed", err)
 	}
@@ -221,14 +255,14 @@ func (b *Backend) start(ctx context.Context, spec worker.Spec, log *slog.Logger)
 	return id, waitDone, stopWait, nil
 }
 
-// ensureImage pulls the image when it is not present locally.
-func (b *Backend) ensureImage(ctx context.Context, log *slog.Logger) error {
-	ok, err := b.eng.imageExists(ctx, b.image)
+// ensureImage pulls image when it is not present locally.
+func (b *Backend) ensureImage(ctx context.Context, image string, log *slog.Logger) error {
+	ok, err := b.eng.imageExists(ctx, image)
 	if err != nil || ok {
 		return err
 	}
 	log.Info("pulling worker image")
-	return b.eng.pullImage(ctx, b.image)
+	return b.eng.pullImage(ctx, image)
 }
 
 // ensureNetwork creates the worker network when one is configured and missing. The bridge interface

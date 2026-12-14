@@ -1,0 +1,17 @@
+run_id,workflow,runner,iteration,warmup,number,step,seconds
+49247547364,cibench-cli,mayfly,0,false,1,Set up job,1
+49247547364,cibench-cli,mayfly,0,false,2,rb-probe,0
+49247547364,cibench-cli,mayfly,0,false,3,RunsOn cache sidecar,0
+49247547364,cibench-cli,mayfly,0,false,4,Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,3
+49247547364,cibench-cli,mayfly,0,false,5,Set up Go,0
+49247547364,cibench-cli,mayfly,0,false,6,Download dependencies,8
+49247547364,cibench-cli,mayfly,0,false,7,Checkpoint (warm starts),0
+49247547364,cibench-cli,mayfly,0,false,8,Compile tests,80
+49247547364,cibench-cli,mayfly,0,false,9,Run unit and integration tests,513
+49247547364,cibench-cli,mayfly,0,false,10,Run unit and integration tests (split),0
+49247547364,cibench-cli,mayfly,0,false,11,"Run the network-dependent attestation tests (split arm, unsplit)",0
+49247547364,cibench-cli,mayfly,0,false,12,Build,15
+49247547364,cibench-cli,mayfly,0,false,22,Post Set up Go,0
+49247547364,cibench-cli,mayfly,0,false,23,Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1,1
+49247547364,cibench-cli,mayfly,0,false,24,Complete runner,0
+49247547364,cibench-cli,mayfly,0,false,25,Complete job,0

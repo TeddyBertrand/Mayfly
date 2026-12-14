@@ -1,3 +1,5 @@
+// Generates the random instance ID that lets the reaper tell a process's workers from orphans.
+
 package main
 
 import (

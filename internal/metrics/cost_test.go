@@ -1,3 +1,5 @@
+// Tests exporting the host price metric, including a zero price and a nil registry.
+
 package metrics
 
 import (

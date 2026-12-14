@@ -1,3 +1,5 @@
+// Tests dispatching workflows and reading runs through the token client.
+
 package github
 
 import (

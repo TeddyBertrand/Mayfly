@@ -1,3 +1,5 @@
+// Exports the host's hourly price as a metric, for the cost panel (decision 034).
+
 package metrics
 
 import "github.com/prometheus/client_golang/prometheus"

@@ -1,13 +1,14 @@
+# mayfly-bench-title: Build a Go program
+# mayfly-bench-description: Downloads the modules of a small Go service, builds it, vets it and runs its tests. No cache.
 name: go-build
-run-name: go-build on ${{ inputs.runner }}
+run-name: go-build on ${{ inputs.runs_on }}
 on:
   workflow_dispatch:
     inputs:
-      runner:
-        description: Runner type to run on
-        type: choice
-        options: [hosted, mayfly, classic]
-        default: hosted
+      runs_on:
+        description: Runner labels as JSON, set by bench
+        type: string
+        default: '["ubuntu-24.04"]'
 
 permissions:
   contents: read
@@ -15,7 +16,7 @@ permissions:
 jobs:
   build:
     # The one switch between runner types; everything below is identical on all of them.
-    runs-on: ${{ fromJSON('{"hosted":"ubuntu-24.04","mayfly":["self-hosted","mayfly"],"classic":["self-hosted","classic"]}')[inputs.runner] }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 15
     defaults:
       run:

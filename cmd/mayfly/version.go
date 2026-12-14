@@ -1,3 +1,5 @@
+// The release version, set at build time, and the --version flag that prints it.
+
 package main
 
 import (

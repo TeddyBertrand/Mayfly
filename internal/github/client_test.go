@@ -1,3 +1,5 @@
+// Tests installation token caching and how GitHub API errors are reported.
+
 package github
 
 import (

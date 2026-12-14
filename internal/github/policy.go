@@ -1,3 +1,5 @@
+// Reads a repository's visibility and fork pull request setting (decision 033).
+
 package github
 
 import (

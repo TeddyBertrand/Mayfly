@@ -1,3 +1,5 @@
+// Groups records into cells, summarizes them, writes the summary and compares two runs.
+
 package bench
 
 import (

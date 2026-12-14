@@ -1,9 +1,12 @@
+// The provisioner's settings, their defaults and how they are read from the environment.
+
 package config
 
 import (
 	"fmt"
 	"math"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -22,12 +25,20 @@ const (
 	defaultPoolMaxFactor = 2
 	// DefaultWorkerMemory caps each worker's memory, tmpfs included: three times the heaviest demo job (decision 032).
 	DefaultWorkerMemory = 2 * kib * kib * kib
+	// tmpfsOff is the MAYFLY_WORKER_TMPFS_SIZE value that keeps workers on disk.
+	tmpfsOff = "0"
 	// DefaultWorkerPids caps each worker's processes: far above a build's needs, far below a fork bomb's (decision 032).
 	DefaultWorkerPids = 4096
 	// nanosPerCPU converts MAYFLY_WORKER_CPUS into Docker's NanoCpus.
 	nanosPerCPU = 1e9
 	// DefaultPoolIdleTimeout is how long a warm runner may wait for a job before it is retired (decision 026).
 	DefaultPoolIdleTimeout = 30 * time.Minute
+	// DefaultLearnedQuiet is how long no new toolchain must be learned before the learned image is rebuilt (decision 036).
+	DefaultLearnedQuiet = 5 * time.Minute
+	// DefaultLearnedEvictAfter is how long a learned toolchain or action may go unused before it is dropped (decision 036).
+	DefaultLearnedEvictAfter = 72 * time.Hour
+	// DefaultLearnedMaxRepos is how many repositories keep a learned image before the least recently used is dropped (decision 042).
+	DefaultLearnedMaxRepos = 10
 	// repoSeparator splits MAYFLY_POOL_REPOS; ownerSeparator splits "owner/name".
 	repoSeparator  = ","
 	ownerSeparator = "/"
@@ -70,7 +81,7 @@ type ProvisionerConfig struct {
 	PoolIdleTimeout time.Duration
 	// CacheURL is the cache server workers send actions/cache traffic to (decision 028); empty keeps GitHub's.
 	CacheURL string
-	// TmpfsBytes is the memory budget for the workers' tmpfs mounts (decision 029); 0 keeps them on disk.
+	// TmpfsBytes is the memory budget for the workers' tmpfs mounts (decisions 029 and 043); 0 keeps them on disk.
 	TmpfsBytes int64
 	// WorkerMemoryBytes, WorkerNanoCPUs and WorkerPids cap each worker (decision 032); a zero NanoCPUs leaves CPU uncapped.
 	WorkerMemoryBytes int64
@@ -79,11 +90,21 @@ type ProvisionerConfig struct {
 	// GoProxyURL and NPMRegistryURL are the package proxies workers download from (decision 030); empty keeps the public ones.
 	GoProxyURL     string
 	NPMRegistryURL string
+	// PyPIIndexURL is the PyPI proxy pip and uv download from (decision 044); empty keeps the public index.
+	PyPIIndexURL string
 	// TrustedPublicRepos are public repositories served while they require approval for every outside
 	// contributor's workflow (decision 035); every other public repository is refused.
 	TrustedPublicRepos []string
 	// HostTag marks this host in runner names, so a benchmark can spot jobs taken by another instance (decision 031).
 	HostTag string
+	// LearnedFile is where the toolchains jobs install are remembered (decision 036); empty turns learning off.
+	LearnedFile string
+	// LearnedQuiet is the wait after the last newly learned toolchain before the learned image is rebuilt; zero never rebuilds.
+	LearnedQuiet time.Duration
+	// LearnedEvictAfter is how long a learned toolchain or action may go unused before the next build drops it; zero keeps them.
+	LearnedEvictAfter time.Duration
+	// LearnedMaxRepos is how many repositories keep a learned image; beyond it the least recently used is dropped.
+	LearnedMaxRepos int
 }
 
 // LoadProvisioner reads the provisioner settings through getenv and readFile, applying defaults
@@ -121,7 +142,7 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	if cfg.PoolMax < cfg.PoolSize {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_POOL_MAX: must be at least MAYFLY_POOL_SIZE (%d), got %d", cfg.PoolSize, cfg.PoolMax)
 	}
-	if cfg.PoolIdleTimeout, err = parseDuration(getenv, "MAYFLY_POOL_IDLE_TIMEOUT", DefaultPoolIdleTimeout); err != nil {
+	if cfg.PoolIdleTimeout, err = loadPoolIdleTimeout(getenv); err != nil {
 		return ProvisionerConfig{}, err
 	}
 	if cfg.PoolIdleTimeout >= cfg.WorkerTimeout {
@@ -136,14 +157,17 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	if cfg.NPMRegistryURL, err = parseServiceURL(getenv("MAYFLY_NPM_REGISTRY_URL")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_NPM_REGISTRY_URL: %w", err)
 	}
-	if cfg.TmpfsBytes, err = parseByteSize(getenv("MAYFLY_WORKER_TMPFS_SIZE")); err != nil {
-		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_TMPFS_SIZE: %w", err)
+	if cfg.PyPIIndexURL, err = parseServiceURL(getenv("MAYFLY_PYPI_INDEX_URL")); err != nil {
+		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_PYPI_INDEX_URL: %w", err)
 	}
 	if cfg.WorkerMemoryBytes, err = parseByteSize(getenv("MAYFLY_WORKER_MEMORY")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_MEMORY: %w", err)
 	}
 	if cfg.WorkerMemoryBytes == 0 {
 		cfg.WorkerMemoryBytes = DefaultWorkerMemory
+	}
+	if cfg.TmpfsBytes, err = parseTmpfsSize(getenv("MAYFLY_WORKER_TMPFS_SIZE")); err != nil {
+		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_TMPFS_SIZE: %w", err)
 	}
 	// tmpfs pages count against the container's memory, so a budget that reaches the limit leaves the job nothing.
 	if cfg.TmpfsBytes >= cfg.WorkerMemoryBytes {
@@ -161,7 +185,38 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	if cfg.HostTag, err = parseHostTag(getenv("MAYFLY_HOST_TAG")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_HOST_TAG: %w", err)
 	}
+	cfg.LearnedFile = getenv("MAYFLY_LEARNED_FILE")
+	if cfg.LearnedFile != "" && !filepath.IsAbs(cfg.LearnedFile) {
+		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_LEARNED_FILE: must be an absolute path, got %q", cfg.LearnedFile)
+	}
+	if cfg.LearnedQuiet, err = loadLearnedQuiet(getenv); err != nil {
+		return ProvisionerConfig{}, err
+	}
+	if cfg.LearnedEvictAfter, err = loadLearnedEvictAfter(getenv); err != nil {
+		return ProvisionerConfig{}, err
+	}
+	if cfg.LearnedMaxRepos, err = parsePositiveInt(getenv, "MAYFLY_LEARNED_MAX_REPOS", DefaultLearnedMaxRepos); err != nil {
+		return ProvisionerConfig{}, err
+	}
 	return cfg, nil
+}
+
+// loadLearnedQuiet reads MAYFLY_LEARNED_QUIET: a positive duration, or 0 to learn without rebuilding the image.
+func loadLearnedQuiet(getenv func(string) string) (time.Duration, error) {
+	return parseDurationOrZero(getenv, "MAYFLY_LEARNED_QUIET", DefaultLearnedQuiet)
+}
+
+// loadLearnedEvictAfter reads MAYFLY_LEARNED_EVICT_AFTER: a positive duration, or 0 to never drop learned entries.
+func loadLearnedEvictAfter(getenv func(string) string) (time.Duration, error) {
+	return parseDurationOrZero(getenv, "MAYFLY_LEARNED_EVICT_AFTER", DefaultLearnedEvictAfter)
+}
+
+// parseDurationOrZero is parseDuration, except that the literal 0 is allowed and means "off".
+func parseDurationOrZero(getenv func(string) string, env string, def time.Duration) (time.Duration, error) {
+	if getenv(env) == "0" {
+		return 0, nil
+	}
+	return parseDuration(getenv, env, def)
 }
 
 // parseHostTag checks that v is a short lowercase tag such as "azure". An empty v returns "".
@@ -170,6 +225,14 @@ func parseHostTag(v string) (string, error) {
 		return "", fmt.Errorf("must be 1-%d lowercase letters, digits or inner dashes, got %q", maxHostTagLen, v)
 	}
 	return v, nil
+}
+
+// parseTmpfsSize reads MAYFLY_WORKER_TMPFS_SIZE: empty or "0" keeps workers on disk (decision 043).
+func parseTmpfsSize(v string) (int64, error) {
+	if v == tmpfsOff {
+		return 0, nil
+	}
+	return parseByteSize(v)
 }
 
 // parseByteSize reads a positive size such as 1500m or 2g, with binary units (k, m, g) as Docker uses.

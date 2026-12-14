@@ -1,3 +1,5 @@
+// Lists the App's repositories, a repository's runner registrations and its queued jobs.
+
 package github
 
 import (
@@ -56,8 +58,11 @@ func list[T, R any](ctx context.Context, c *Client, path, bearer string, items f
 		}
 		got := items(r)
 		all = append(all, got...)
-		if len(got) < perPage || page >= maxPages {
+		if len(got) < perPage {
 			return all, nil
+		}
+		if page >= maxPages {
+			return nil, fmt.Errorf("github GET %s: more than %d items, listing would be truncated", path, perPage*maxPages)
 		}
 	}
 }

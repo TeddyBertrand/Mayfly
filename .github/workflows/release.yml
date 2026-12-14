@@ -1,3 +1,4 @@
+# Builds and publishes a release from VERSION when it lands on main (decision 010).
 name: release
 
 # Publishes v<VERSION> on push to main when that tag does not exist yet (decision 010).

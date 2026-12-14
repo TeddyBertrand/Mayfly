@@ -1,3 +1,5 @@
+// Tests the median, p90, min, max and relative difference statistics.
+
 package bench
 
 import (

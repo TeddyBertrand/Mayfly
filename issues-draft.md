@@ -495,3 +495,189 @@ Feasibility check on the host (KVM available, kernel, rootfs).
 
 ### [stretch] Benchmark against the Docker backend
 - [ ] Results added to the table and the design-decisions doc
+
+## M8 - Beyond the demo: coverage and real load
+
+After 1.0.0, the benchmarks still flatter Mayfly: two workloads whose toolchains the worker image bakes, one job at a time, one host size. M8 keeps Mayfly fast beyond those workloads and measures it under real load. Suggested order: #209 first, so every later run is visible, then #203 with #204, #206, #208, #207. #210 can come at any point; the earlier it lands, the more of these runs are watched live.
+
+### **dropped** [bench] Python and apt workload in the demo repo (#205)
+Closed as not planned: the cibench workloads in `bench/demo` (black, flask, pydantic) already cover Python jobs, and all benchmark runs happen once in #220.
+
+Every benchmark so far uses Go and Node, the two toolchains the worker image bakes. Add a `python-test` workload in `bench/demo/python` that uses neither: `setup-python` on a version not in the image, `sudo apt-get install`, `pip install`, `pytest`, with the usual `runner` input. Measured on hosted and mayfly before #203 lands.
+- [ ] Workload and workflow in `bench/demo` and `mayfly-demo`
+- [ ] Baseline run recorded in `bench/results` and `docs/benchmarks.md`, before #203
+- [ ] Step breakdown shows the cost of `setup-python`, apt and pip on mayfly against hosted
+
+### **done** [worker] Learned worker image: toolchains, apt packages and actions (#203)
+A job on a toolchain the image does not bake downloads it in every job, as do its actions and apt packages. Mayfly reads the stopped container (tool cache markers, explicit apt installs, `_work/_actions`), learns names only, and rebakes a derived image on the host from official sources, debounced when idle. One image per repository from #236 (decision 042), public actions only: private actions are deliberately not baked. Decision 036.
+- [x] Decision 036 recorded
+- [x] A job's toolchains, explicit apt packages and public actions are learned after it ends
+- [x] The learned image is rebuilt when the host is idle and the warm pool moves to it
+- [x] No file written by a job reaches the learned image
+- [ ] A Python + apt workload in the demo repo measures the gain before and after (the after run is part of the final benchmark, #220)
+
+### **done** [worker] Build the learned worker image from the learned toolchains (#228)
+Third part of #203. A builder turns the learned toolchains into a worker image `FROM` the released one through `POST /build`: official URL and checksum per tool (one source file each), a generated Dockerfile with only validated values, a tag from the base version and a hash of the Dockerfile so the same list builds once. Not wired yet; the rebake trigger, pool switch, apt packages and actions are their own issues. Decision 036.
+- [x] A learned list builds into a tagged image with the toolchains in `/opt/hostedtoolcache`
+- [x] The same list gives the same tag and no second build
+- [x] A name outside the allowlist or format never reaches the Dockerfile
+- [x] A failed build is reported as an error
+- [x] Decision 036 updated with the download-in-build choice
+
+### **done** [worker] Rebuild the learned worker image when the learned list changes (#230)
+Fourth part of #203. A loop builds the learned image at startup and after a quiet period following a newly learned toolchain, new workers start from it (falling back to the configured image if it vanishes), and superseded learned images are removed once unused. `MAYFLY_LEARNED_QUIET` sets the wait; `0` turns rebuilding off. Dropping toolchains unused for some days is deferred until Mayfly can see that a baked toolchain is used. Decision 036.
+- [x] A newly learned toolchain leads to a rebuilt image after the quiet period, and not before
+- [x] An unchanged list builds nothing
+- [x] Workers started after a build use the learned image; a missing learned image falls back to the base
+- [x] The superseded learned image is removed once unused
+- [x] A failed build is logged and retried, and never stops jobs
+- [x] Decision 036 updated with the trigger choices
+
+### **done** [worker] Learn apt packages and actions (#232)
+Fifth part of #203. After a job, Mayfly learns the explicit apt packages (from apt's `history.log`, dependencies marked automatic are skipped) and the public actions it used (names written by a job-completed hook baked in the worker image, decision 039), and the learned image bakes them: apt packages from the base image's own signed sources, actions fetched by SHA into `ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE`. Names only, never job files. Decisions 036 and 039.
+- [x] Explicit apt packages of a finished job are learned
+- [x] Public actions of a finished job are learned, through the hook of decision 039, with tmpfs on or off
+- [x] The learned image installs the packages and holds the action archives; an unresolvable package or ref is skipped and logged
+- [x] A job writing odd names into the learned files teaches nothing unsafe
+- [x] No file written by a job reaches the learned image
+
+### **done** [worker] Evict learned entries that jobs stopped using (#233)
+Sixth part of #203. A learned image only grows. Mayfly notices when a learned entry is used, through the job-completed hook (toolchains from its `PATH`, actions from `_work/_actions`), and drops what is not used for a fixed time (3 days by default), so the image and the host disk stay bounded. apt packages have no use signal and are only capped. Decision 036.
+- [x] Mayfly records when each learned toolchain and action is used, even when it is already baked
+- [x] Something not used for the configured time (default 3 days) is evicted, and the next bake no longer holds it
+- [x] The time is configurable (`MAYFLY_LEARNED_EVICT_AFTER`), and `0` turns eviction off
+- [x] Open point settled in a decision update: a baked toolchain, package or action leaves no change when used, so per-entry use needs another signal than the image being started
+- [ ] The hook's `PATH` report is seen on a real job (checked in the final benchmark, #220)
+
+### **done** [worker] One learned image per repository (#236)
+Part of #203. Reverses scope A of decision 036 (decision 042). The learned image is built from the union of every repository's jobs and shared by all workers, so one repository's jobs can read, and influence, what another's carry. Learn, build and route per repository instead: each repository gets its own learned image, built from its own jobs' toolchains, packages and actions, and a repository without one runs on the base image.
+- [x] Decision 042 recorded
+- [x] The learned list is kept per repository (`owner/name`); a job only teaches its own repository's list; the old single-list file is ignored and relearned
+- [x] Each repository's list builds into its own image (tag with a repository hash, repository in a label), and a worker starts from the image of its job's repository
+- [x] A repository without an image, or whose image is gone, runs on the configured base image
+- [x] Each repository has its own quiet period; builds queue and run one at a time; at most `MAYFLY_LEARNED_MAX_REPOS` (default 10) repositories keep an image, the least recently used dropped
+- [x] Eviction (decision 036) works per repository, and a repository with nothing left has no image
+- [x] One repository's jobs cannot change or read another repository's list or image
+- [x] Config, local-dev and architecture docs updated
+
+### **done** [worker] Turn worker tmpfs on by default (#204)
+The tmpfs benchmark showed every cell about 1 s faster on 12-14 s jobs, so the default of decision 029 is reversed. The default budget stays below `MAYFLY_WORKER_MEMORY`, and `0` keeps workers on disk. Action learning (decision 036) no longer reads `_work/_actions`: the job-completed hook of decision 039 writes to disk.
+- [x] tmpfs is on by default in mayfly and Terraform, and can be turned off
+- [x] Decision recorded (043), decision 029 marked as superseded for the default
+- [x] Action learning (decision 036) still works with the default
+- [x] README, `docs/benchmarks.md` and config docs state the new default
+
+### **done** [infra] PyPI proxy for workers (#206)
+The learned image removes the `setup-python` download, but `pip install` still downloads every package in every job. Add a Python proxy with the shape of decision 030 (optional Compose profile, off by default, Terraform switch, `PIP_INDEX_URL` set by mayfly), chosen through a design decision and sized from a measured cold install.
+- [x] Decision recorded (044)
+- [x] Proxy in Compose and Terraform, off by default; workers use it when it is on
+- [x] Measured on a cold `pip install`, on and off (local, `docs/benchmarks.md`); the Python workloads of #220 will measure it through real workers
+
+### **done** [bench] Worker CPU sweep in the benchmark page (#208)
+Mayfly has only been measured on one Azure size. Let the benchmark page compare Mayfly at several `MAYFLY_WORKER_CPUS` values in one run: "Mayfly at 1, 2, 4 and 8 CPUs" show as separate computers on the same chart, and the page restarts the Mayfly under test with the next value between groups of jobs. This issue builds the tool only; the sweep itself runs in the final M9 benchmark (#220). A Docker CPU limit is not another machine, and the page says so next to the results.
+- [x] CPU values picked on the page, under "Put Mayfly under pressure"; each becomes its own computer in the run, chart and CSV (e.g. `mayfly-cpu2`)
+- [x] The schedule runs each Mayfly setting's jobs together, restarting Mayfly once per setting, and the usual Mayfly is restored afterwards
+- [x] The setting used is recorded with each row, so runs can be compared later
+- [x] Tests for the schedule and the restarts, with a fake Docker
+- [x] `docs/benchmarks.md` covers the sweep and its limits
+
+### **done** [bench] Burst jobs in the benchmark page (#207)
+Every published number comes from one job at a time with `MAYFLY_WORKERS=1`. Add a burst mode to the harness and the page: send N jobs at once (e.g. 5, 10, 20) with a chosen `MAYFLY_WORKERS`, and record each job's queue and total time plus what Mayfly did: pool hits and misses, cold boots, and peak worker memory. This issue builds the tool only; the bursts run in the final M9 benchmark (#220).
+- [x] "One at a time" or "N at once" chosen on the page; bursts dispatch together and are polled together
+- [x] Pool hits and misses and cold boots read from Mayfly's `/metrics` before and after each burst; peak worker memory sampled through Docker; missing metrics (older releases) leave those columns empty
+- [x] Burst results shown live (queue time per job, hits/misses) and written to the CSV or a side file
+- [x] Tests for burst dispatch, polling and the metric deltas
+- [x] `docs/benchmarks.md` covers burst mode
+
+### **dropped** [ci] Run the benchmark as a GitHub Actions workflow (#209)
+A benchmark run lasts up to 1h30 and runs as a local process, so only the person who started it can see its progress, and it stops if that session ends. Add a `workflow_dispatch` workflow in this repository that runs `cmd/bench run` on a GitHub-hosted runner, with the harness inputs (workflows, runners, iterations, host tag) as workflow inputs. The harness only dispatches and polls, so a hosted runner is enough, and minutes are free on a public repository. Progress is visible in the Actions tab, the summary is written to the job summary, and the CSV is kept as a run artifact. The token with Actions write on `mayfly-demo` is a repository secret, chosen through a design decision.
+- [ ] Decision recorded: token type and scope, how a run's CSV reaches `bench/results`
+- [ ] Workflow dispatchable with the harness inputs, timeout above the longest run
+- [ ] The job summary shows progress during the run and the summary table at the end
+- [ ] The CSV is uploaded as an artifact, even when the run fails or is cancelled
+- [ ] `docs/benchmarks.md` "Running it" covers the workflow next to the local command
+
+### **done** [bench] Live benchmark UI (#210)
+A benchmark run lasts up to 1h30 and only shows log lines in a terminal, and setting one up takes knowing the workflows, the runner labels and the flags. Add `bench serve`, a local web UI that someone who does not write CI can use: pick the computers to compare (any Mayfly release among them), the jobs, and how careful to be, press Start, and see each job as it finishes, with median and range charts and plain-sentence findings updating live. New runners and jobs are added from the page. Past runs from `bench/results` open in the same view. Server-Sent Events push each job, htmx swaps in charts rendered by Go, and the server listens on localhost only.
+- [x] Decision 038 recorded: SSE, htmx and Go SVG, localhost only with an Origin check, runner catalog, job catalog, version switch
+- [x] `bench serve` starts a run from the form, one at a time, and writes its CSV and summary as `bench run` does
+- [ ] Progress (jobs done of planned, failures) and charts update as each job finishes, without a reload
+- [x] A run can be stopped from the UI, and the CSV keeps what was measured
+- [x] Past runs listed in `runs.json` open in the same view
+- [x] Runner types come from `bench/runners.json`, sent as a `runs_on` labels input; the page adds self-hosted runners
+- [x] Jobs are the marked workflows of the demo repo; the page adds one from a template or pasted steps
+- [x] Any Mayfly release from 0.2.0 can be picked; the page swaps it in for the run and restores the usual one
+- [x] Readiness checks, a jobs/time/GitHub-minutes estimate, and findings as sentences
+- [x] Tests for the event stream, the handlers, the catalogs and the version switch
+- [x] `docs/benchmarks.md` "Running it" covers `bench serve`
+
+## M9 - Measured gains on real workloads
+
+M8 measures Mayfly beyond the demo workloads. M9 uses those numbers: it sets the release rules for 1.x, protects the host under load, then makes one bet on speed, chosen from the data. Mayfly stays a focused single-host system: one repository, one version, no test splitting, no core/agent split. Suggested order: #211 first, then #212 and #213, #214, #215, and #216 only if #211's breakdown shows compilation is a main cost; the final benchmark (#220) closes the milestone and is the only full benchmark run. #215 is built before the final benchmark, which measures its miss rate before and after. Per-repository environment layers (#217) are already covered by the learned image per repository (#238).
+
+### **done** [bench] Real-repository benchmark with a step breakdown (#211)
+The brief sets the 30-50% target "on a real repo", but every published number comes from demo jobs of about 13 s, where only about 8 s of work is left to save. The eleven `cibench-*` real-project jobs (added in #210) are the workloads. Show how long each step takes on hosted and Mayfly, from one Quick look run of a few of them: the breakdown decides whether the Go build cache (#216) is worth building, so it comes early in M9. The publishable numbers come from the final benchmark (#220).
+- [x] Step breakdown (setup and toolchains, dependency install, compile, tests) shown for a run, on the page or in its summary
+- [x] One Quick look run of a few `cibench-*` jobs on hosted and Mayfly, recorded in `bench/results`
+- [x] Recommendation written up from the breakdown: build #216 or not, with the compile share of each workload
+
+### [bench] Final benchmark: every workload, bursts and CPU sweep (#220)
+Benchmark runs are slow and cost GitHub minutes, so M8 and M9 build the tools and this issue runs everything once, at the end of M9, from `bench serve`: the demo and the eleven real-project jobs at the Publishable preset on hosted, classic and the final Mayfly release, the release before it as a reference, bursts of 5, 10 and 20 jobs (#207) and the worker CPU sweep (#208). Two runs (A and B) of the main comparison, as before, so the numbers can be repeated.
+- [ ] Main comparison A and B recorded in `bench/results`, listed in `runs.json`
+- [ ] Bursts and CPU sweep recorded, with their limits stated
+- [ ] Hosted times checked against runner-benchmark's published GitHub-hosted numbers (CC BY 4.0, credited)
+- [ ] `docs/benchmarks.md` and the README results updated; decision 026 updated with the miss rate before and after (#215)
+- [ ] 0 failed jobs, or each failure explained
+
+### **done** [docs] SemVer contract for 1.x (#212)
+v1.0.0 promises stable settings, but nothing lists what counts as a breaking change. Write down the public contract: `MAYFLY_*` settings and their defaults, Terraform variables, metric names, `mayfly.*` labels and the `mayfly-` runner name prefix. Add the deprecation rule: keep the old name with a warning for one minor release, then remove it in the next major. Apply it to what is already on `dev`: tmpfs on by default (#240) changes a default, so it is a breaking change under this contract; decide the next version number (2.0.0, or tmpfs behind a setting).
+- [x] Decision recorded, decision 010 updated
+- [x] Contract and deprecation rule in the docs
+- [x] What is on `dev` checked against it, and the next version number decided
+
+### [ci] Release 1.1.0 (#253)
+First release under the 1.x contract: learned worker images, the optional PyPI proxy, a C compiler in the worker image and the fixes since 1.0.0.
+- [x] `VERSION` and the Terraform default are 1.1.0
+- [ ] `dev` merged into `main` and v1.1.0 published
+- [ ] Published archives and images checked
+
+### [ci] Pre-release images for testing on Azure (#213)
+Images are only published from `main` (decision 023), so testing an unreleased image on Azure, such as the next 1.x candidate before it is tagged, needs a manual workaround. Add a `workflow_dispatch` that publishes `X.Y.Z-rc.N` images from `dev`, never tagged `latest`.
+- [ ] Pre-release images published from `dev` on demand, never tagged `latest`
+- [ ] Release docs explain when to cut one
+- [ ] Decision 023's open point closed
+
+### [worker] Default tmpfs is too small for real projects (#249)
+With tmpfs on by default, `cli/cli` failed for lack of space, and with a larger budget it saved an incomplete Go cache without any error (#211). tmpfs goes back to off by default.
+- [x] Decision recorded, decision 043 updated
+- [ ] The `cli` job passes with the default settings
+- [ ] A default install cannot save an incomplete Go cache because a folder was full
+- [ ] Demo workloads measured before and after
+
+### [provisioner] Startup guard for the host's memory (#214)
+The host can run `MAYFLY_WORKERS` cold workers plus up to `MAYFLY_POOL_MAX` warm runners per repository, each capped at 2g (decision 032), and nothing checks that the total fits the host. This is the small version of option C of decision 026: at startup, compare the worst case with the host's memory and refuse to start or warn clearly. No change to scheduling and no new metric; a runtime budget stays out unless #220 shows an OOM.
+- [ ] The check refuses or warns on a configuration that cannot fit, with tests
+- [ ] The message names the setting to lower
+- [ ] One line in decision 026 and in the configuration docs
+
+### [provisioner] Pool sized from demand (#215)
+Starting a Docker container takes seconds, so a burst above the idle pool will miss it; `MAYFLY_POOL_SIZE` and `MAYFLY_POOL_MAX` are fixed numbers, and this lets the pool adapt to the traffic it sees. Option B of decision 026: each miss raises a repository's idle target by one, up to `MAYFLY_POOL_MAX`, and runners above the minimum that stay idle are retired. A small planner sets the pool's targets from above, so `pool.go` keeps its current job. Built before the final benchmark, so #220 shows the miss rate before and after.
+- [ ] Decision 026 updated
+- [ ] Target rises on misses and decays when idle, with tests
+- [ ] A small burst run shows the miss rate before and after
+
+### [infra] Go build cache through `GOCACHEPROG` (#216)
+Build this only if the real-repository benchmark (#211) shows compilation is a main cost; otherwise close it as not planned. Go can send its compile and test cache to an external program. Mayfly sets it through a worker environment variable, as it sets `GOPROXY`, so workflows do not change. Results are shared per compile step, not as whole tarballs, and across branches. Only default-branch runs may write; any job in the same repository may read.
+- [ ] Decision recorded: Go version required, existing tool or a small server in a third `cmd/`, how writes are scoped
+- [ ] Off by default, with a Compose profile and a Terraform switch
+- [ ] A job on a feature branch cannot write entries the default branch reads
+- [ ] Measured on the real repository and on `go-build`, on and off
+
+### **done** [worker] Add a C compiler to the worker image (#244)
+Jobs that need a C compiler (`go test -race`, cgo, Rust and C/C++ builds) failed on a worker while they passed on hosted runners; #211's real-project jobs need it. Decision 022 listed `gcc` and `g++`, but they were never installed.
+- [x] `gcc`, `g++`, `make` and `pkg-config` in the worker image
+- [x] `zstd` in the worker image, as on hosted runners, for `actions/cache`
+- [x] Decision 022 updated with the image size before and after
+
+### **dropped** [worker] Per-repository environment layers (#217)
+Closed as already done: #238 (decisions 036 and 042) builds one learned image per repository, which is what this issue planned. The remaining idea, an optional recipe file declared on the default branch, would be a new trust decision rather than a layer, and is not planned.

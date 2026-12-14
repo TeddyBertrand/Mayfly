@@ -1,3 +1,5 @@
+// Tests the health URL built from the listen address and that only a 200 answer is healthy.
+
 package main
 
 import (

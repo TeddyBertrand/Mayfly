@@ -1,3 +1,5 @@
+// Tests reading and changing the App's webhook URL, including invalid URLs and API errors.
+
 package github
 
 import (

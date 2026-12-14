@@ -1,3 +1,5 @@
+// Metrics for the warm pool: how requests were served and how many runners it holds.
+
 package metrics
 
 import (

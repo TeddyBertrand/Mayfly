@@ -1,3 +1,5 @@
+// Tests the worker inventory: the label filter and parsing labels back into worker info.
+
 package docker
 
 import (

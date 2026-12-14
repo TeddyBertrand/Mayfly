@@ -1,3 +1,5 @@
+// Lists and removes worker containers by their mayfly labels, independently of the Backend.
+
 package docker
 
 import (

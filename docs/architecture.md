@@ -12,7 +12,7 @@ Read from the data that flows through the system toward the programs that assemb
 | 2 | `config` | Every setting and where it comes from (environment variables, secret files) |
 | 3 | `receiver` | The front door: signature, filtering, dedupe, handoff |
 | 4 | `provisioner` | The job loop and the per-job state machine ([state-machine.md](state-machine.md)) |
-| 5 | `worker`, then `worker/docker` | The `Backend` and `Inventory` interfaces, then their only implementation |
+| 5 | `worker`, then `worker/docker`, then `learn` | The `Backend` and `Inventory` interfaces, their only implementation, then what it learns from finished jobs |
 | 6 | `github`, `retry` | How Mayfly authenticates as an App and survives GitHub or Docker hiccups |
 | 7 | `reaper` | The safety net, which reads the same Docker labels the backend wrote |
 | 8 | `metrics`, `ops`, `httpserve`, `logkey` | Cross-cutting: metrics, health, servers, log keys |
@@ -57,8 +57,9 @@ GitHub                       mayfly process                                     
   | ... the job runs ...                                                                |
   | POST /webhook (completed)   --> Update --> tracker: RUNNING -> DONE                 |
   |                                                                                     |
-  |                          the runner exits after its job; AutoRemove deletes the container
-  |                          waitRemoved returns, defer remove() is a no-op safety net  |
+  |                          the runner exits after its job; waitExit returns           |
+  |                          observe() reads the stopped container's changes (036)      |
+  |                          defer remove() deletes the container                       |
   |                       handle returns, tracker.remove(job)  --> nothing left behind  |
 ```
 
@@ -210,8 +211,14 @@ All settings come from `MAYFLY_*` environment variables (decision 003). Secrets 
 
 **`internal/worker/docker/engine.go`**
 - Purpose: a minimal Docker Engine API client over the Unix socket (decision 008).
-- Key: `engine`, `containerSpec`, `createContainer`, `startContainer`, `waitRemoved`, `removeContainer`, `imageExists`/`pullImage`, `networkExists`/`createNetwork`, `call`/`send`.
+- Key: `engine`, `containerSpec`, `createContainer`, `startContainer`, `waitExit`, `containerChanges`, `removeContainer`, `imageExists`/`pullImage`, `networkExists`/`createNetwork`, `call`/`send`.
 - Failure: `engineError` (a non-2xx answer; 5xx counts as temporary) and `connError` (no answer, always temporary). Both feed `retry.Temporary`. A missing container on removal is not an error.
+
+**`internal/worker/docker/observe.go`**
+- Purpose: reads a stopped worker before it is removed (decision 036).
+- Key: `Observer`, `Change`, `observe`.
+- Called by: `Run`, only when the job ran to its end.
+- Failure: changes that cannot be read within 30s are logged and skipped; the job's result never changes.
 
 **`internal/worker/docker/limits.go`**
 - Purpose: confines each worker (decision 032), since the workflow's code runs as root inside it.
@@ -223,6 +230,15 @@ All settings come from `MAYFLY_*` environment variables (decision 003). Secrets 
 - Purpose: lets the reaper see workers without knowing how they were started.
 - Key: `Inventory`, `NewInventory`, `List` (every container with the `mayfly.job_id` label, running or not, rebuilt from its labels), `Remove`, `parseLabelInt`.
 - Failure: a missing or malformed numeric label becomes zero, which the reaper treats as "cannot look this up on GitHub".
+
+### `internal/learn`
+
+**`internal/learn/`** (`toolchain.go`, `apt.go`, `action.go`, `store.go`, `learner.go`, `resolver.go`, `dockerfile.go`, `builder.go`, `rebaker.go`) and **`internal/learn/source/`** (`golang.go`, `node.go`, `python.go`, `action.go`, `source.go`)
+- Purpose: remembers which toolchains, apt packages and actions jobs use, builds one learned worker image per repository from what that repository's jobs used, and keeps each up to date (decisions 036, 042).
+- Key: `Learner.Observe` (finds tool cache markers such as `/opt/hostedtoolcache/Python/3.12.8/x64.complete`), `Toolchain` (Go, Node and Python, stable versions, x64 and arm64), `Store` (the JSON file at `MAYFLY_LEARNED_FILE`, keyed by lowercase `owner/name`; each repository keeps at most 20 toolchains, 100 apt packages and 100 actions, the least recently seen dropped first, and a job only ever teaches its own repository). The same `Observe` reads `/var/log/apt/history.log` (`parseAptHistory`: explicit installs after the worker started) and `/var/lib/mayfly/actions` (`parseActions`, written by the worker image's `job-completed.sh` hook, decision 039) through `docker.FileReader`. The hook also writes `/var/lib/mayfly/toolchains`, the tool cache entries on its `PATH` (the runner puts there every directory a step added), which `parseToolchainReport` reads and `Store.ReportUse` uses to refresh `last_seen` of toolchains already learned, so a baked toolchain that jobs use is not mistaken for an idle one. `Builder.Build(repo)` looks each of that repository's toolchains up through `Resolver` (one `source` file per tool: official URL and checksum), renders a Dockerfile `FROM` the base worker image (toolchain layers, one apt layer that skips packages the base's sources lack, one layer per public action archive in `/opt/actionarchivecache`, each action pinned to the commit `source.Actions` resolves without a credential), and has `docker.Backend.BuildImage` build it as `mayfly-worker-learned:<repository hash>-<base tag>-<content hash>`, with the repository in the `io.mayfly.worker.learned-repo` label; an existing tag is not rebuilt. Toolchains come in a fixed order, so repositories sharing a first toolchain share its layers.
+- `Rebaker.Run` (`rebaker.go`) keeps a due time per repository. At startup every repository is due at once; afterwards `Store.TakeDirty` says which repositories learned something new, and each becomes due `MAYFLY_LEARNED_QUIET` later. A single timer fires at the earliest due time, and the repositories that are due are built one after another, never together. Each build calls `Builder.Build(repo)`, then `docker.Backend.SetImage(repo, tag)` points that repository's new workers at the tag (`workerImage` picks by the job's repository), and the `mayfly-worker-learned` images no repository uses are removed. At startup and every hour it also calls `Store.Evict` with `MAYFLY_LEARNED_EVICT_AFTER` (72h): actions and toolchains not used since then are dropped (toolchains only once a hook report has been seen, packages never), and the repositories that lost entries are scheduled again. `Store.TrimRepos` keeps at most `MAYFLY_LEARNED_MAX_REPOS` (10) repositories, forgetting those with the oldest activity; a forgotten or emptied repository builds no image, so its workers run the base image.
+- Called by: `docker.Backend` through `Observer`; `cmd/mayfly` starts the `Rebaker` when learning is on and the quiet period is not `0`.
+- Failure: the paths come from the job, so anything outside the strict format is logged and not learned. An unreadable list starts over empty, and a failed save is logged and retried at the next learned toolchain. A failed lookup or build returns an error and builds nothing for that repository, so its previous image stays in use and the build is retried after ten minutes, while the other repositories carry on; a version the source does not list is skipped. A learned image that disappears from the host makes that repository's new workers use the configured image.
 
 ### `internal/github`
 

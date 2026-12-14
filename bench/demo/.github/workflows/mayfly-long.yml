@@ -1,3 +1,4 @@
+# Demo job that sleeps for 10 minutes on a Mayfly runner, used to crash Mayfly mid-job.
 name: mayfly-long
 on: workflow_dispatch
 jobs:

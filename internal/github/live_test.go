@@ -1,3 +1,5 @@
+// Live test against the real GitHub API; it runs only when MAYFLY_LIVE_TEST=1 is set.
+
 package github
 
 import (

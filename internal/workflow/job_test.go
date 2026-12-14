@@ -1,3 +1,5 @@
+// Tests the label matching that decides whether a job is meant for Mayfly.
+
 package workflow
 
 import "testing"

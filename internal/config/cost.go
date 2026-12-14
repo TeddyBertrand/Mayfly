@@ -1,3 +1,5 @@
+// Reads the host's hourly price from the environment, for the cost panel (decision 034).
+
 package config
 
 import (

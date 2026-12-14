@@ -1,3 +1,5 @@
+// Defaults and loaders for settings shared by several processes, such as the GitHub App.
+
 package config
 
 import (
@@ -92,4 +94,10 @@ func loadDocker(getenv func(string) string) Docker {
 // loadWorkerTimeout reads how long a worker may run, which the provisioner enforces and the reaper must outlast.
 func loadWorkerTimeout(getenv func(string) string) (time.Duration, error) {
 	return parseDuration(getenv, "MAYFLY_WORKER_TIMEOUT", DefaultWorkerTimeout)
+}
+
+// loadPoolIdleTimeout reads how long a warm runner may wait for a job. The worker timeout starts when its container
+// does, so the provisioner and the reaper both add this wait to the time a worker may live.
+func loadPoolIdleTimeout(getenv func(string) string) (time.Duration, error) {
+	return parseDuration(getenv, "MAYFLY_POOL_IDLE_TIMEOUT", DefaultPoolIdleTimeout)
 }

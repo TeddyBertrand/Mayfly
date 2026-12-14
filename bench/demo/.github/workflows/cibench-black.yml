@@ -1,0 +1,72 @@
+# Workload "black": psf/black@26.5.1 (87928e6d6761a4a6d22250e1fee5601b3998086e)
+# Adapted from upstream .github/workflows/test.yml, job "test (3.13, ubuntu-latest)". Changes from upstream are marked "PORTABILITY" and are
+# identical for every provider. See suite/burst/README.md.
+# mayfly-bench-title: Test Black (Python)
+# mayfly-bench-description: The real test job of Black, a Python code formatter, at a fixed version. Up to 30 minutes.
+# mayfly-bench-group: Full benchmark
+# From vitko-inc/runner-benchmark@c324412, Apache-2.0 (see bench/demo/LICENSE-runner-benchmark). Mayfly's changes:
+# these header lines, runs_on as a JSON label list for fromJSON, tag optional. Their optional steps stay off by default.
+name: cibench-black
+run-name: cibench-black on ${{ inputs.runs_on }}
+on:
+  workflow_dispatch:
+    inputs:
+      runs_on:
+        description: Runner labels as JSON, set by bench
+        type: string
+        default: '["ubuntu-24.04"]'
+      tag:
+        description: run identifier assigned by the harness (shown as the run name)
+        type: string
+        default: ''
+      split:
+        description: Track B only - run the test step through vitko-inc/split-tests (on other runners it runs all tests in one part)
+        type: boolean
+        default: false
+      checkpoint:
+        description: Track B only - add the checkpoint step (warm starts) after the setup steps
+        type: boolean
+        default: false
+      accel:
+        description: Provider-recommended accelerator to enable (for example runson, blacksmith); empty for none
+        type: string
+        default: ''
+permissions:
+  contents: read
+jobs:
+  test:
+    name: black test (3.13)
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 30
+    steps:
+      - name: rb-probe
+        shell: bash
+        run: |
+          m=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)
+          case "$m" in *EPYC*) fam="AMD EPYC";; *Ryzen*) fam="AMD Ryzen";; *Xeon*|*XEON*) fam="Intel Xeon";; *Intel*) fam="Intel";; *AMD*) fam="AMD";; *) fam="other";; esac
+          ghz=$(awk -F: '/cpu MHz/{printf "%.1f", $2/1000; exit}' /proc/cpuinfo)
+          echo "rb-probe cpu=\"$fam\" ghz=${ghz:-unknown} nproc=$(nproc) mem_kib=$(awk '/MemTotal/{print $2}' /proc/meminfo) swap_kib=$(awk '/SwapTotal/{print $2}' /proc/meminfo)"
+      # Provider accelerator (RunsOn): its documented S3-backed cache sidecar. Runs only when asked.
+      - name: RunsOn cache sidecar
+        if: ${{ inputs.accel == 'runson' }}
+        uses: runs-on/action@17b59092eb37ebfdbb034460892887c09100eaa3 # v2.5.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: psf/black
+          ref: 87928e6d6761a4a6d22250e1fee5601b3998086e # 26.5.1
+          persist-credentials: false
+      - name: Set up Python 3.13
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.13'
+          allow-prereleases: true
+          pip-version: "25.3"
+          pip-install: --group tox
+      # Track B (warm starts): save the setup above from runs of the default branch; later jobs start
+      # with it in place. On other runners, and when the input is off, nothing happens.
+      - name: Checkpoint (warm starts)
+        if: ${{ inputs.checkpoint }}
+        uses: vitko-inc/checkpoint@8fcc0f65bf4e270f9e7de0e3a4cd9ad622723b74 # v1.0.4
+      # Not splittable: tox runs the suite as one command (Track B leaves this job unchanged).
+      - name: Unit tests
+        run: tox -e ci-py313 -- -v --color=yes

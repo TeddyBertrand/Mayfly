@@ -1,3 +1,5 @@
+// In-memory (tmpfs) worker directories: how a memory budget is split between them (decision 029).
+
 package docker
 
 import "fmt"

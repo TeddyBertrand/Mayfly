@@ -1,3 +1,5 @@
+// Tests the default worker image per version and the ops listener address.
+
 package config
 
 import "testing"

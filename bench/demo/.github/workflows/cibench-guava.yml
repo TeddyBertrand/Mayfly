@@ -1,0 +1,79 @@
+# Workload "guava": google/guava@v33.7.2 (666338cc49d5686c07e3e4d17f0aa1cec25a2be6)
+# Adapted from upstream .github/workflows/ci.yml, job "pom.xml on JDK 25 on ubuntu-latest". Changes from upstream are marked "PORTABILITY" and are
+# identical for every provider. See suite/guava/README.md.
+# mayfly-bench-title: Build and test Guava (Java)
+# mayfly-bench-description: The real Maven build and tests of Guava, Google's Java library, on JDK 25. Up to 90 minutes.
+# mayfly-bench-group: Full benchmark
+# From vitko-inc/runner-benchmark@c324412, Apache-2.0 (see bench/demo/LICENSE-runner-benchmark). Mayfly's changes:
+# these header lines, runs_on as a JSON label list for fromJSON, tag optional. Their optional steps stay off by default.
+name: cibench-guava
+run-name: cibench-guava on ${{ inputs.runs_on }}
+on:
+  workflow_dispatch:
+    inputs:
+      runs_on:
+        description: Runner labels as JSON, set by bench
+        type: string
+        default: '["ubuntu-24.04"]'
+      tag:
+        description: run identifier assigned by the harness (shown as the run name)
+        type: string
+        default: ''
+      checkpoint:
+        description: Track B only - add the checkpoint step (warm starts) after the setup steps
+        type: boolean
+        default: false
+      accel:
+        description: Provider-recommended accelerator to enable (for example runson, blacksmith); empty for none
+        type: string
+        default: ''
+permissions:
+  contents: read
+jobs:
+  test:
+    name: guava pom.xml on JDK 25
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 90
+    env:
+      ROOT_POM: pom.xml
+    steps:
+      - name: rb-probe
+        shell: bash
+        run: |
+          m=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)
+          case "$m" in *EPYC*) fam="AMD EPYC";; *Ryzen*) fam="AMD Ryzen";; *Xeon*|*XEON*) fam="Intel Xeon";; *Intel*) fam="Intel";; *AMD*) fam="AMD";; *) fam="other";; esac
+          ghz=$(awk -F: '/cpu MHz/{printf "%.1f", $2/1000; exit}' /proc/cpuinfo)
+          echo "rb-probe cpu=\"$fam\" ghz=${ghz:-unknown} nproc=$(nproc) mem_kib=$(awk '/MemTotal/{print $2}' /proc/meminfo) swap_kib=$(awk '/SwapTotal/{print $2}' /proc/meminfo)"
+      # Provider accelerator (RunsOn): its documented S3-backed cache sidecar. Runs only when asked.
+      - name: RunsOn cache sidecar
+        if: ${{ inputs.accel == 'runson' }}
+        uses: runs-on/action@17b59092eb37ebfdbb034460892887c09100eaa3 # v2.5.0
+      - name: 'Check out repository'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: google/guava
+          ref: 666338cc49d5686c07e3e4d17f0aa1cec25a2be6 # v33.7.2
+          persist-credentials: false
+      - name: 'Set up JDKs'
+        uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+        with:
+          java-version: |
+            25
+            26
+          distribution: 'temurin'
+          cache: 'maven'
+      - name: 'Install'
+        shell: bash
+        run: ./mvnw -B -ntp -Dtoolchain.skip install -U -DskipTests=true -f $ROOT_POM
+      # Track B (warm starts): save the setup above from runs of the default branch; later jobs start
+      # with it in place. On other runners, and when the input is off, nothing happens.
+      - name: Checkpoint (warm starts)
+        if: ${{ inputs.checkpoint }}
+        uses: vitko-inc/checkpoint@8fcc0f65bf4e270f9e7de0e3a4cd9ad622723b74 # v1.0.4
+      - name: 'Test'
+        shell: bash
+        run: ./mvnw -B -ntp -P!standard-with-extra-repos -Dtoolchain.skip verify -U -Dmaven.javadoc.skip=true -Dsurefire.toolchain.version=25 -f $ROOT_POM
+      - name: 'Print Surefire reports'
+        if: ${{ failure() }}
+        shell: bash
+        run: ./util/print_surefire_reports.sh

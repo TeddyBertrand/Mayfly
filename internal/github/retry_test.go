@@ -1,3 +1,5 @@
+// Tests which GitHub API errors are retried and how long each asks us to wait.
+
 package github
 
 import (
