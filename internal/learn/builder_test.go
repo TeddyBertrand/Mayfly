@@ -55,6 +55,32 @@ func TestRenderDockerfile(t *testing.T) {
 	}
 }
 
+// TestRenderDockerfileExact pins the whole Dockerfile byte for byte, since its hash is the learned image's tag.
+func TestRenderDockerfileExact(t *testing.T) {
+	got, err := renderDockerfile(testBase, testRepo, []Download{pythonDownload("3.12.8"), goDownload("1.27.4"), nodeDownload("24.22.3")}, nil, nil)
+	if err != nil {
+		t.Fatalf("renderDockerfile: %v", err)
+	}
+	want := "FROM " + testBase + "\nUSER root\n" +
+		"RUN set -eu; mkdir -p /tmp/py; cd /tmp/py; curl -fsSL -o py.tar.gz https://github.com/actions/python-versions/releases/download/3.12.8-1/python-3.12.8-linux-24.04-x64.tar.gz; tar -xzf py.tar.gz; " +
+		"AGENT_TOOLSDIRECTORY=/opt/hostedtoolcache bash ./setup.sh; cd /; rm -rf /tmp/py; " +
+		"chown -R runner:runner /opt/hostedtoolcache/Python/3.12.8; chown runner:runner /opt/hostedtoolcache/Python\n" +
+		"RUN set -eu; mkdir -p /opt/hostedtoolcache/go/1.27.4/x64; curl -fsSL -o /tmp/dl.tar.gz https://go.dev/dl/go1.27.4.linux-amd64.tar.gz; " +
+		"echo \"" + testSHA + "  /tmp/dl.tar.gz\" | sha256sum -c -; tar -xzf /tmp/dl.tar.gz -C /opt/hostedtoolcache/go/1.27.4/x64 --strip-components=1; " +
+		"rm /tmp/dl.tar.gz; touch /opt/hostedtoolcache/go/1.27.4/x64.complete; " +
+		"chown -R runner:runner /opt/hostedtoolcache/go/1.27.4; chown runner:runner /opt/hostedtoolcache/go\n" +
+		"RUN set -eu; mkdir -p /opt/hostedtoolcache/node/24.22.3/x64; curl -fsSL -o /tmp/dl.tar.gz https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.gz; " +
+		"echo \"" + testSHA + "  /tmp/dl.tar.gz\" | sha256sum -c -; tar -xzf /tmp/dl.tar.gz -C /opt/hostedtoolcache/node/24.22.3/x64 --strip-components=1; " +
+		"rm /tmp/dl.tar.gz; touch /opt/hostedtoolcache/node/24.22.3/x64.complete; " +
+		"chown -R runner:runner /opt/hostedtoolcache/node/24.22.3; chown runner:runner /opt/hostedtoolcache/node\n" +
+		"USER runner\nLABEL io.mayfly.worker.learned-base=\"" + testBase + "\" " +
+		"io.mayfly.worker.learned-toolchains=\"Python@3.12.8/x64,go@1.27.4/x64,node@24.22.3/x64\" " +
+		"io.mayfly.worker.learned-packages=\"\" io.mayfly.worker.learned-actions=\"\" io.mayfly.worker.learned-repo=\"" + testRepo + "\"\n"
+	if got != want {
+		t.Errorf("Dockerfile changed:\n got: %q\nwant: %q", got, want)
+	}
+}
+
 // TestRenderDockerfileRefusesUnsafeValues checks that nothing a job or a feed controls can reach the shell.
 func TestRenderDockerfileRefusesUnsafeValues(t *testing.T) {
 	bad := map[string]Download{

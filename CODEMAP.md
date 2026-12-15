@@ -286,7 +286,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `apt.go` (81): Reads the apt packages a job installed on purpose from apt's history log (decision 036).
 - `apt_test.go` (166): Tests learning explicit apt packages from the history log a job leaves behind.
 - `builder.go` (188): Builds the learned worker image from the learned toolchains (decision 036).
-- `builder_test.go` (415): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
+- `builder_test.go` (441): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
 - `dockerfile.go` (182): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
 - `evict_test.go` (198): Tests evicting learned entries that jobs stopped using, in the store and in the Rebaker's loop.
 - `hook_test.go` (122): Tests the job-completed hook script that lists a job's actions for Mayfly to learn.
