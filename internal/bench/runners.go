@@ -1,4 +1,4 @@
-// The catalog of runner types a benchmark can run on, read from and saved to JSON.
+// The catalog of runner types a benchmark can run on, read from JSON.
 
 package bench
 
@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 )
@@ -18,12 +17,10 @@ const (
 	RunnersFile = "runners.json"
 	// KindHosted is a GitHub-hosted runner: every job uses Actions minutes on a private repository.
 	KindHosted = "hosted"
-	// KindMayfly is a Mayfly instance, whose version bench serve can switch.
+	// KindMayfly is a Mayfly instance.
 	KindMayfly = "mayfly"
 	// KindSelfHosted is any other self-hosted runner, which must be online with the runner's labels.
 	KindSelfHosted = "self-hosted"
-	// catalogPerm lets others read the catalog; it holds names and labels, nothing secret.
-	catalogPerm = 0o644
 )
 
 var (
@@ -35,7 +32,7 @@ var (
 	kinds = []string{KindHosted, KindMayfly, KindSelfHosted}
 )
 
-// RunnerDef is one runner type a benchmark can run on: what the page shows, and the labels a job asks for.
+// RunnerDef is one runner type a benchmark can run on: its name and description, and the labels a job asks for.
 type RunnerDef struct {
 	Name        string   `json:"name"`
 	Title       string   `json:"title"`
@@ -44,7 +41,7 @@ type RunnerDef struct {
 	Kind        string   `json:"kind"`
 }
 
-// Catalog is the list of runner types, in the order the page shows them.
+// Catalog is the list of runner types a benchmark can pick from.
 type Catalog struct {
 	Runners []RunnerDef `json:"runners"`
 }
@@ -129,40 +126,4 @@ func (c Catalog) Labels(names []string) (map[string][]string, error) {
 		return nil, fmt.Errorf("runners %v are not in %s", missing, RunnersFile)
 	}
 	return out, nil
-}
-
-// Add appends d after checking it and that its name is free.
-func (c *Catalog) Add(d RunnerDef) error {
-	if err := d.Check(); err != nil {
-		return err
-	}
-	if _, ok := c.Find(d.Name); ok {
-		return fmt.Errorf("a runner called %q already exists", d.Name)
-	}
-	c.Runners = append(c.Runners, d)
-	return nil
-}
-
-// Save writes the catalog to path through a temporary file and a rename, so a crash never leaves half a file.
-func (c Catalog) Save(path string) error {
-	b, err := json.MarshalIndent(c, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+RunnersFile+"-*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	if _, err := tmp.Write(append(b, '\n')); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Chmod(tmp.Name(), catalogPerm); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
 }

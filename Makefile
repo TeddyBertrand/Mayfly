@@ -1,5 +1,5 @@
 # Shortcuts for building, testing, running Mayfly locally and benchmarking it.
-.PHONY: build test fmt-check lint dev compose-dev compose-down reaper smoke long workers runners check-clean crash classic-up classic-down bench-phases codemap codemap-check hooks
+.PHONY: build test fmt-check lint dev compose-dev compose-down reaper smoke long workers runners check-clean crash classic-up classic-down codemap codemap-check hooks
 
 # Same defaults as scripts/dev.sh; set the variables in the environment to override them.
 MAYFLY_APP_ID ?= 5714458
@@ -58,10 +58,6 @@ check-clean:
 	r=$$(gh api repos/$(DEMO_REPO)/actions/runners --jq '[.runners[] | select(.name | startswith("mayfly-"))] | length') || { echo "cannot reach GitHub"; exit 1; }; \
 	echo "worker containers: $$n, runner registrations: $$r"; \
 	[ "$$n" -eq 0 ] && [ "$$r" -eq 0 ]
-
-# bench-phases starts Mayfly and the bench page, then runs the step breakdown (#211); START=0 only sets up.
-bench-phases:
-	./scripts/bench-phases.sh
 
 # classic-up registers and starts the stock self-hosted runner for benchmarks; classic-down removes it.
 classic-up:

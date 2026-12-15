@@ -11,7 +11,7 @@ gh workflow run npm-test -f runs_on='["ubuntu-24.04"]'
 
 The `cibench-*` workflows are real CI jobs of open-source projects, copied from [vitko-inc/runner-benchmark](https://github.com/vitko-inc/runner-benchmark) under the Apache License 2.0 ([`LICENSE-runner-benchmark`](LICENSE-runner-benchmark)); each file's header lists what was changed.
 
-A workflow shows up in `bench serve` when it starts with a `# mayfly-bench-title:` line. Jobs added from that page are committed here with the same header.
+Each workflow starts with a `# mayfly-bench-title:` line, a short description of the job. It was read by the removed `bench serve` page and nothing reads it now.
 
 | Workflow | Work |
 |---|---|
