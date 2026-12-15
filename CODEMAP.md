@@ -315,6 +315,13 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `source.go` (88): Package source finds the official download of a toolchain version, one file per tool.
 - `source_test.go` (46): Shared test helpers for the source package: a fake download server and the lookup-failure check.
 
+## internal/learn/tool/
+
+- `go.go` (16): Defines how Go toolchains are downloaded, checked and installed.
+- `node.go` (16): Defines how Node toolchains are downloaded, checked and installed.
+- `python.go` (29): Defines how Python toolchains are downloaded and installed, without a checksum to check.
+- `tool.go` (85): Package tool defines each learned toolchain in one file and registers them all in one place.
+
 ## internal/logkey/
 
 - `logkey.go` (101): Package logkey names every structured log attribute key, so a typo fails to compile.
