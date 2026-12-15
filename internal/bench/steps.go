@@ -15,8 +15,12 @@ import (
 	"github.com/TeddyBertrand/Mayfly/internal/github"
 )
 
-// stepsSuffix replaces ".csv" in the name of a run's step file.
-const stepsSuffix = ".steps.csv"
+const (
+	// csvExt is the extension of a run's result file.
+	csvExt = ".csv"
+	// stepsSuffix replaces ".csv" in the name of a run's step file.
+	stepsSuffix = ".steps.csv"
+)
 
 // stepHeader is the header of a step file; StepWriter.Write and ReadSteps follow the same column order.
 var stepHeader = []string{"run_id", "workflow", "runner", "iteration", "warmup", "number", "step", "seconds"}

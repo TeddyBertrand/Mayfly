@@ -98,8 +98,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## cmd/bench/
 
-- `main.go` (435): Command bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
-- `main_test.go` (159): Tests the bench command: compare verdicts, summary rows and argument validation.
+- `main.go` (256): Command bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
+- `main_test.go` (112): Tests the bench command: compare verdicts, summary rows and argument validation.
 
 ## cmd/mayfly/
 
@@ -185,58 +185,23 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/bench/
 
-- `chart.go` (129): The geometry of a run's bar chart: axis ticks and a bar per cell, for the SVG templates.
-- `chart_test.go` (67): Tests the chart axis step and the bar, whisker and row layout.
 - `harness.go` (346): The benchmark harness: dispatches workflow runs one at a time and records each job's timing.
 - `harness_test.go` (348): Tests the harness against a fake GitHub API: dispatching, polling and failures.
-- `history.go` (67): Builds the history table: the Mayfly median of each workflow at each marked step.
-- `history_test.go` (63): Tests the history table's columns, workflow order, empty steps and relative widths.
-- `manifest.go` (146): The manifest of published benchmark runs, grouped as in docs/benchmarks.md.
-- `manifest_test.go` (104): Tests the manifest against the committed CSVs and the problems its check reports.
 - `phases.go` (124): Groups a job's steps into phases by name and writes the time each phase took.
 - `record.go` (132): One measured job as a CSV row, with the writer and reader for those files.
 - `record_test.go` (78): Tests that records round-trip through CSV and which of them count in summaries.
 - `report.go` (135): Groups records into cells, summarizes them, writes the summary and compares two runs.
 - `report_test.go` (99): Tests grouping, summary rows and the comparison tolerance.
-- `runners.go` (168): The catalog of runner types a benchmark can run on, read from and saved to JSON.
-- `runners_test.go` (69): Tests the runner catalog: the committed one, bad entries and adding a runner.
+- `runners.go` (129): The catalog of runner types a benchmark can run on, read from JSON.
+- `runners_test.go` (57): Tests the runner catalog: the committed one, bad entries and label lookup.
 - `schedule.go` (26): Builds the order of benchmark runs: every workflow on every runner, cycling through the runners.
 - `schedule_test.go` (39): Tests the round-robin schedule and which iterations are warm-up.
 - `stats.go` (60): Package bench runs the demo workflows on several runner types and summarizes GitHub's job timings.
 - `stats_test.go` (70): Tests the median, p90, min, max and relative difference statistics.
-- `steps.go` (104): Records how long each step of a measured job took, in a CSV next to the run's results.
-- `steps_test.go` (103): Tests step durations, their CSV round trip and their grouping into phases.
+- `steps.go` (108): Records how long each step of a measured job took, in a CSV next to the run's results.
+- `steps_test.go` (94): Tests step durations, their CSV round trip and their grouping into phases.
 - `timing.go` (56): Measures the three durations of a completed job from GitHub's timestamps.
 - `timing_test.go` (53): Tests the job duration measurements and their error cases.
-
-## internal/benchui/
-
-- `burst.go` (262): Bursts of identical jobs: their times and what Mayfly did to serve them.
-- `jobs.go` (276): The demo repository's benchmark workflows: listing them, job templates and saving new ones.
-- `jobs_test.go` (186): Tests listing and saving benchmark workflows against a fake repository.
-- `manager.go` (370): Package benchui serves bench serve, a local web UI that runs a benchmark and shows it live.
-- `manager_test.go` (339): Tests the manager's runs: state, results, refusing a second start and stopping.
-- `mayfly.go` (363): Swaps the Mayfly instance that receives the webhooks for a chosen release, and back.
-- `mayfly_test.go` (228): Tests switching the Mayfly instance against a fake Docker.
-- `server.go` (599): The benchmark UI's HTTP server: pages, live updates and the host and origin checks.
-- `server_test.go` (462): Tests the benchmark UI server: its host and origin guard, pages and forms.
-- `view.go` (634): Builds what the benchmark pages show: the start form, estimates, findings and past runs.
-- `view_test.go` (94): Tests the page wording: sweep names, findings against GitHub's computers and run names.
-
-## internal/benchui/jobs/
-
-- `apt-packages.yml` (7): mayfly-bench-title: Install system packages mayfly-bench-description: Installs a C compiler and a few libraries with...
-- `hello.yml` (3): mayfly-bench-title: Say hello mayfly-bench-description: Starts a runner and prints one line.
-- `python-packages.yml` (13): mayfly-bench-title: Install Python data packages mayfly-bench-description: Sets up Python 3.12, installs numpy, panda...
-- `rust-build.yml` (12): mayfly-bench-title: Build a Rust program mayfly-bench-description: Installs Rust if missing, then builds a small prog...
-
-## internal/benchui/static/
-
-- `VENDORED.md` (10): Vendored files
-
-## internal/benchui/templates/
-
-- `ui.html.tmpl` (322)
 
 ## internal/config/
 
@@ -387,8 +352,6 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `backend_test.go` (420): Tests the Docker backend's call order, container spec, resource limits and network setup.
 - `build.go` (108): Builds an image from a generated Dockerfile through the Engine API (decision 036).
 - `build_test.go` (112): Tests building an image from a generated Dockerfile, against a fake daemon and a real one.
-- `control.go` (226): Inspects, starts, stops and removes whole containers, for tools that restart Mayfly itself.
-- `control_test.go` (81): Tests the container control lifecycle: run, inspect, stop, restart, wait and remove.
 - `docker_test.go` (119): Tests the Docker backend against a real Docker daemon.
 - `engine.go` (294): Package docker runs Mayfly workers as containers through the Docker Engine API.
 - `files.go` (65): Reads single files out of a stopped worker through the Engine API's archive endpoint.

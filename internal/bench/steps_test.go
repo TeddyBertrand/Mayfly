@@ -92,12 +92,3 @@ func TestWritePhases(t *testing.T) {
 		t.Errorf("without steps: %q, err = %v", buf.String(), err)
 	}
 }
-
-// TestIsSideFile checks that step and burst files are not taken for results.
-func TestIsSideFile(t *testing.T) {
-	for name, want := range map[string]bool{"a.csv": false, "a.steps.csv": true, "a.bursts.csv": true} {
-		if got := IsSideFile(name); got != want {
-			t.Errorf("IsSideFile(%q) = %v, want %v", name, got, want)
-		}
-	}
-}
