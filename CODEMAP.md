@@ -287,7 +287,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `apt_test.go` (166): Tests learning explicit apt packages from the history log a job leaves behind.
 - `builder.go` (188): Builds the learned worker image from the learned toolchains (decision 036).
 - `builder_test.go` (441): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
-- `dockerfile.go` (182): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
+- `dockerfile.go` (164): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
 - `evict_test.go` (198): Tests evicting learned entries that jobs stopped using, in the store and in the Rebaker's loop.
 - `hook_test.go` (122): Tests the job-completed hook script that lists a job's actions for Mayfly to learn.
 - `learn_test.go` (192): Tests learning toolchains from the tool cache markers a job leaves behind.
@@ -297,7 +297,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `rebaker.go` (257): Rebuilds each repository's learned worker image after its list changes (decisions 036, 042).
 - `rebaker_test.go` (224): Tests the Rebaker's startup build, debounce, retry and removal of superseded images.
 - `repos_test.go` (290): Tests that learned lists are kept per repository and never leak from one repository to another.
-- `resolver.go` (65): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
+- `resolver.go` (67): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
 - `store.go` (501): Keeps each repository's learned toolchains, apt packages and actions in memory and in one JSON file.
 - `toolchain.go` (97): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
 - `usage_test.go` (117): Tests recording which learned toolchains a job used, from the report its hook wrote.

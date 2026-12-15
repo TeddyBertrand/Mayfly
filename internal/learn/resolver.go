@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/TeddyBertrand/Mayfly/internal/learn/source"
+	"github.com/TeddyBertrand/Mayfly/internal/learn/tool"
 )
 
 // ErrNotListed means the official source does not publish the requested version.
@@ -32,13 +33,14 @@ type Resolver struct {
 	actions *source.Actions
 }
 
-// NewResolver returns a Resolver that reads the official sources of Go, Node and Python and the GitHub API.
+// NewResolver returns a Resolver that reads the official source of every supported tool and the GitHub API.
 func NewResolver() *Resolver {
-	return &Resolver{sources: map[string]source.Source{
-		toolGo:     source.NewGo(),
-		toolNode:   source.NewNode(),
-		toolPython: source.NewPython(),
-	}, actions: source.NewActions()}
+	sources := map[string]source.Source{}
+	for _, name := range tool.Names() {
+		def, _ := tool.Lookup(name)
+		sources[name] = def.NewSource()
+	}
+	return &Resolver{sources: sources, actions: source.NewActions()}
 }
 
 // ResolveAction returns the archive of a at the commit its ref points to, or an error wrapping ErrNotListed
