@@ -12,12 +12,14 @@ import (
 // Python is the tool cache folder name of Python.
 const Python = "Python"
 
-// pythonTool downloads the builds setup-python uses. They publish no checksum.
-var pythonTool = Definition{
-	DownloadBase: source.PythonDownloadBase,
-	Checksummed:  false,
-	NewSource:    func() source.Source { return source.NewPython() },
-	Install:      installPythonSetup,
+// init registers Python, downloaded as the builds setup-python uses, which publish no checksum.
+func init() {
+	register(Python, Definition{
+		DownloadBase: source.PythonDownloadBase,
+		Checksummed:  false,
+		NewSource:    func() source.Source { return source.NewPython() },
+		Install:      installPythonSetup,
+	})
 }
 
 // installPythonSetup returns the RUN instruction that unpacks a Python build and runs its setup.sh, which lays

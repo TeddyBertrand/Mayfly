@@ -25,12 +25,8 @@ const (
 	maxToolchainsFileBytes = 64 << 10
 )
 
-// Tool cache folder names of the supported tools, and the architectures workers run on.
+// The architectures workers run on.
 const (
-	toolGo     = tool.Go
-	toolNode   = tool.Node
-	toolPython = tool.Python
-
 	archX64   = source.ArchX64
 	archARM64 = source.ArchARM64
 )

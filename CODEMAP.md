@@ -299,7 +299,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `repos_test.go` (290): Tests that learned lists are kept per repository and never leak from one repository to another.
 - `resolver.go` (67): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
 - `store.go` (501): Keeps each repository's learned toolchains, apt packages and actions in memory and in one JSON file.
-- `toolchain.go` (97): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
+- `toolchain.go` (93): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
+- `tools_test.go` (11): Gives the tests short names for the tools, so production code names none of them.
 - `usage_test.go` (117): Tests recording which learned toolchains a job used, from the report its hook wrote.
 
 ## internal/learn/source/
@@ -317,10 +318,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/learn/tool/
 
-- `go.go` (16): Defines how Go toolchains are downloaded, checked and installed.
-- `node.go` (16): Defines how Node toolchains are downloaded, checked and installed.
-- `python.go` (29): Defines how Python toolchains are downloaded and installed, without a checksum to check.
-- `tool.go` (85): Package tool defines each learned toolchain in one file and registers them all in one place.
+- `go.go` (18): Defines how Go toolchains are downloaded, checked and installed.
+- `node.go` (18): Defines how Node toolchains are downloaded, checked and installed.
+- `python.go` (31): Defines how Python toolchains are downloaded and installed, without a checksum to check.
+- `tool.go` (90): Package tool defines each learned toolchain in one file and registers them all in one place.
+- `tool_test.go` (35): Tests that every tool file registers itself and that a name cannot be taken twice.
 
 ## internal/logkey/
 

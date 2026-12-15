@@ -40,12 +40,17 @@ type Definition struct {
 	Install func(d Download) string
 }
 
-// registry holds the supported tools by tool cache name. Adding a tool is one file defining its Definition
-// and one line here.
-var registry = map[string]Definition{
-	Go:     goTool,
-	Node:   nodeTool,
-	Python: pythonTool,
+// registry holds the supported tools by tool cache name. Each tool's file adds itself from an init function,
+// so adding a tool is one new file and no edit anywhere else.
+var registry = map[string]Definition{}
+
+// register adds def under its tool cache name. It panics on a name taken twice, which is a coding mistake
+// caught at startup, not something a job can cause.
+func register(name string, def Definition) {
+	if _, taken := registry[name]; taken {
+		panic("tool: " + name + " is registered twice")
+	}
+	registry[name] = def
 }
 
 // Lookup returns the definition of the tool with this tool cache name.
