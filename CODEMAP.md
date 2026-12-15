@@ -8,17 +8,17 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `.codemapignore` (6)
 - `.dockerignore` (7): Keeps everything except the Go sources out of the Docker build context.
-- `.env.example` (31): Copy to .env (gitignored) and fill in.
+- `.env.example` (22): Copy to .env (gitignored) and fill in.
 - `.gitignore` (16): Build output, secrets and local state kept out of Git.
 - `.golangci.yml` (25): Lint settings: vet, staticcheck, errcheck and the no-magic-values checks (docs/go-conventions.md).
 - `CLAUDE.md` (98): Mayfly: working rules
 - `Dockerfile` (24): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
 - `LICENSE` (21)
-- `Makefile` (93): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
+- `Makefile` (89): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
 - `README.md` (111): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
-- `compose.yaml` (349): Mayfly deploy unit (issue #80, decisions 014 and 015).
+- `compose.yaml` (308): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
 - `issues-draft.md` (719): Mayfly: issue drafts
 
@@ -374,7 +374,6 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## scripts/
 
-- `bench-phases.sh` (48): Start Mayfly with the cache and large workers, then run the step breakdown from the bench page.
 - `build-release.sh` (34): Build release archives of mayfly for every target into OUT_DIR (default dist/).
 - `classic-runner.sh` (71): Register and start, or stop and unregister, the stock self-hosted runner used as a benchmark baseline.
 - `compose-dev.sh` (54): Start the Compose deploy with the cloudflared tunnel and point the App webhook at it.
