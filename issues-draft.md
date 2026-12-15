@@ -647,12 +647,8 @@ Images are only published from `main` (decision 023), so testing an unreleased i
 - [ ] Release docs explain when to cut one
 - [ ] Decision 023's open point closed
 
-### [worker] Default tmpfs is too small for real projects (#249)
-With tmpfs on by default, `cli/cli` failed for lack of space, and with a larger budget it saved an incomplete Go cache without any error (#211). tmpfs goes back to off by default.
-- [x] Decision recorded, decision 043 updated
-- [ ] The `cli` job passes with the default settings
-- [ ] A default install cannot save an incomplete Go cache because a folder was full
-- [ ] Demo workloads measured before and after
+### **dropped** [worker] Default tmpfs is too small for real projects (#249)
+Closed as not planned: #250 already turned tmpfs back off by default (decision 043 updated), and the `cli` job passed with the default settings in 634 s. Sizing tmpfs from what jobs use is #258.
 
 ### [provisioner] Startup guard for the host's memory (#214)
 The host can run `MAYFLY_WORKERS` cold workers plus up to `MAYFLY_POOL_MAX` warm runners per repository, each capped at 2g (decision 032), and nothing checks that the total fits the host. This is the small version of option C of decision 026: at startup, compare the worst case with the host's memory and refuse to start or warn clearly. No change to scheduling and no new metric; a runtime budget stays out unless #220 shows an OOM.
@@ -679,5 +675,45 @@ Jobs that need a C compiler (`go test -race`, cgo, Rust and C/C++ builds) failed
 - [x] `zstd` in the worker image, as on hosted runners, for `actions/cache`
 - [x] Decision 022 updated with the image size before and after
 
+### [refacto] One place per learned tool and per proxy (#248)
+Adding a learned toolchain means editing three tables (supported tools, download sources, allowed download bases) plus Python special cases in rendering and validating the image. Adding a proxy means wiring it by hand through the Go settings, the worker environment, `compose.yaml` and Terraform. Make each one a single definition before Rust adds another special case (#246, #247). No behaviour change.
+- [ ] One file per learned tool says how to download, check and install it, registered in one place
+- [ ] One Go list gives each proxy's setting and worker variables; Compose and Terraform still list their services
+- [ ] The rendered Dockerfile and worker environment are unchanged, checked by tests
+- [ ] Done before #246 and #247
+
+### [worker] Learn Rust toolchains (#246)
+Rust jobs download the compiler in every job (14 s on `fd` in a #211 run, about 1 s on a GitHub-hosted runner). Mayfly learns only Go, Node and Python (decision 036), and Rust is installed by `rustup` outside the tool cache. Learn which toolchain a repository's jobs use and bake it into that repository's learned image. Names only, downloaded from the official site, as for the other tools. The job-completed hook reports `rustup`'s default toolchain; stable and exact versions, no nightly; components and extra targets stay downloaded by the job. Known limit: a toolchain chosen only by a `rust-toolchain.toml` file is not learned.
+- [ ] A job using stable or an exact version is learned
+- [ ] The learned image installs it with `rustup` from the official site, checksum verified
+- [ ] A baked toolchain that jobs stop using is evicted
+- [ ] A new stable release is picked up at a later rebuild
+- [ ] Decision 036 updated; `fd` measured before and after
+
+### [infra] Rust crate proxy for workers (#247)
+Workers have proxies for Go (decision 030), npm and PyPI, but none for Rust, so every job downloads its crates from crates.io. Add an optional one, shaped like the others: a Compose profile on the `workers` network, a Terraform switch, off by default. To decide before building: which proxy software (a new dependency), and whether Cargo can be pointed at it by environment variables alone or needs a config file in the worker. The toolchain download itself is #246.
+- [ ] Decision recorded: proxy software and how workers are pointed at it
+- [ ] Off by default, with a Compose profile and a Terraform switch
+- [ ] A job cannot change what another job downloads through it
+- [ ] Measured on `fd`, on and off
+
+### [refacto] Link MayflyBench and remove the bench web UI (#256)
+[MayflyBench](https://github.com/TeddyBertrand/MayflyBench) now holds the benchmark website, so Mayfly's own web UI (`bench serve`, decision 038) is no longer needed. The bench tool is outside the 1.x contract, so removing it needs no major release. Remove `internal/benchui` with its templates and vendored scripts, the `bench serve` command, the Compose `bench` profile and `bench_token` secret, `bench/runners.json` and the live UI docs. Keep `bench run`, `summary` and `compare`, the demo workflows and `bench/results`. Before removing: MayflyBench is pushed, #220 is run first or its bursts and CPU sweep have another home, `scripts/bench-phases.sh` is rewritten on `bench run`, and MayflyBench is public or the link is worded for visitors who cannot open it.
+- [ ] README and docs/benchmarks.md point to MayflyBench
+- [ ] The web UI, its command, Compose service and secret are gone
+- [ ] Decisions 037 and 038 marked superseded
+- [ ] CI passes and the code map is up to date
+
 ### **dropped** [worker] Per-repository environment layers (#217)
 Closed as already done: #238 (decisions 036 and 042) builds one learned image per repository, which is what this issue planned. The remaining idea, an optional recipe file declared on the default branch, would be a new trust decision rather than a layer, and is not planned.
+
+## M10 - Adaptive worker sizing
+
+M9 ends with tmpfs off by default because a fixed size either wastes memory or fails real projects. M10 sizes workers from what a repository's finished jobs used, after measuring that it pays off.
+
+### [worker] Size tmpfs from what a repository's jobs used (#258)
+`MAYFLY_WORKER_TMPFS_SIZE=auto`: record what each repository's finished jobs used and turn tmpfs on, sized to fit, only when it fits with a margin. Step 1 is to measure: run the same release with tmpfs off and on (same memory, cache and 3 tries) on Rust, web and Python, then Go with enough memory. If tmpfs gains about 1 s per job, as on the demo jobs, stop and record it; build the rest only if the gain is about 10% or more. The profile is per repository, like learned images (decision 042), and records each folder's size and the container's peak memory, with a margin. A repository whose folders end nearly full goes back to disk. The host's memory must fit the sum of its workers (#214). It is opt-in, so a minor release.
+- [ ] tmpfs gain measured on Go, Rust, web and Python, and the numbers in docs/benchmarks.md
+- [ ] Decision recorded, build or stop
+- [ ] If built: `auto` sizes from measured use and falls back to disk when a folder ends nearly full
+- [ ] If built: the `cli` job passes with `auto` and no manual sizes
