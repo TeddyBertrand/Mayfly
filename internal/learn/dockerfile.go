@@ -3,18 +3,18 @@
 package learn
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/TeddyBertrand/Mayfly/internal/learn/source"
+	"github.com/TeddyBertrand/Mayfly/internal/learn/tool"
 )
 
 const (
 	// runnerUser owns the tool cache in the worker image, so setup-* actions can add versions next to the baked ones.
-	runnerUser = "runner"
+	runnerUser = tool.RunnerUser
 	// labelBase and labelToolchains record what the image was built from, readable with docker inspect.
 	labelRepo       = "io.mayfly.worker.learned-repo"
 	labelBase       = "io.mayfly.worker.learned-base"
@@ -36,13 +36,6 @@ var (
 	// shaCommitPattern is a lowercase hex git commit SHA.
 	shaCommitPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
-
-// allowedBases are the only places each tool may be downloaded from, so a bad lookup cannot point elsewhere.
-var allowedBases = map[string]string{
-	toolGo:     source.GoDownloadBase,
-	toolNode:   source.NodeDownloadBase,
-	toolPython: source.PythonDownloadBase,
-}
 
 // renderDockerfile returns the Dockerfile that adds downloads to the image base for repo, one layer per
 // toolchain, then one layer for the apt packages, then one layer per action. Layers come in a fixed order, so
@@ -132,20 +125,8 @@ func renderInstall(d Download) (string, error) {
 	if err := validateDownload(d); err != nil {
 		return "", err
 	}
-	toolDir := toolCacheDir + d.Tool
-	versionDir := toolDir + "/" + d.Version
-	chown := fmt.Sprintf("chown -R %[1]s:%[1]s %[2]s; chown %[1]s:%[1]s %[3]s", runnerUser, versionDir, toolDir)
-	if d.Tool == toolPython {
-		// The archive's setup.sh lays out the tool cache and writes the .complete marker itself.
-		return fmt.Sprintf("RUN set -eu; mkdir -p /tmp/py; cd /tmp/py; curl -fsSL -o py.tar.gz %s; tar -xzf py.tar.gz; "+
-			"AGENT_TOOLSDIRECTORY=%s bash ./setup.sh; cd /; rm -rf /tmp/py; %s\n",
-			d.URL, strings.TrimSuffix(toolCacheDir, "/"), chown), nil
-	}
-	archDir := versionDir + "/" + d.Arch
-	return fmt.Sprintf("RUN set -eu; mkdir -p %[1]s; curl -fsSL -o /tmp/dl.tar.gz %[2]s; "+
-		"echo \"%[3]s  /tmp/dl.tar.gz\" | sha256sum -c -; tar -xzf /tmp/dl.tar.gz -C %[1]s --strip-components=1; "+
-		"rm /tmp/dl.tar.gz; touch %[1]s%[4]s; %[5]s\n",
-		archDir, d.URL, d.SHA256, markerSuffix, chown), nil
+	def, _ := tool.Lookup(d.Tool)
+	return def.Install(tool.Download{Tool: d.Tool, Version: d.Version, Arch: d.Arch, URL: d.URL, SHA256: d.SHA256}), nil
 }
 
 // validateDownload checks every value that reaches the Dockerfile.
@@ -153,13 +134,14 @@ func validateDownload(d Download) error {
 	if !d.supported() {
 		return fmt.Errorf("render learned image: %s is not a supported toolchain", d)
 	}
-	if !urlPattern.MatchString(d.URL) || !strings.HasPrefix(d.URL, allowedBases[d.Tool]) {
-		return fmt.Errorf("render learned image: %s has a download URL outside %s", d, allowedBases[d.Tool])
+	def, _ := tool.Lookup(d.Tool)
+	if !urlPattern.MatchString(d.URL) || !strings.HasPrefix(d.URL, def.DownloadBase) {
+		return fmt.Errorf("render learned image: %s has a download URL outside %s", d, def.DownloadBase)
 	}
 	switch {
-	case d.Tool == toolPython && d.SHA256 != "":
-		return errors.New("render learned image: Python builds have no published checksum to verify")
-	case d.Tool != toolPython && !shaPattern.MatchString(d.SHA256):
+	case !def.Checksummed && d.SHA256 != "":
+		return fmt.Errorf("render learned image: %s builds have no published checksum to verify", d.Tool)
+	case def.Checksummed && !shaPattern.MatchString(d.SHA256):
 		return fmt.Errorf("render learned image: %s has no valid sha256", d)
 	}
 	return nil

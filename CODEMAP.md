@@ -286,8 +286,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `apt.go` (81): Reads the apt packages a job installed on purpose from apt's history log (decision 036).
 - `apt_test.go` (166): Tests learning explicit apt packages from the history log a job leaves behind.
 - `builder.go` (188): Builds the learned worker image from the learned toolchains (decision 036).
-- `builder_test.go` (415): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
-- `dockerfile.go` (182): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
+- `builder_test.go` (441): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
+- `dockerfile.go` (164): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
 - `evict_test.go` (198): Tests evicting learned entries that jobs stopped using, in the store and in the Rebaker's loop.
 - `hook_test.go` (122): Tests the job-completed hook script that lists a job's actions for Mayfly to learn.
 - `learn_test.go` (192): Tests learning toolchains from the tool cache markers a job leaves behind.
@@ -297,9 +297,10 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `rebaker.go` (257): Rebuilds each repository's learned worker image after its list changes (decisions 036, 042).
 - `rebaker_test.go` (224): Tests the Rebaker's startup build, debounce, retry and removal of superseded images.
 - `repos_test.go` (290): Tests that learned lists are kept per repository and never leak from one repository to another.
-- `resolver.go` (65): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
+- `resolver.go` (67): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
 - `store.go` (501): Keeps each repository's learned toolchains, apt packages and actions in memory and in one JSON file.
-- `toolchain.go` (97): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
+- `toolchain.go` (93): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
+- `tools_test.go` (11): Gives the tests short names for the tools, so production code names none of them.
 - `usage_test.go` (117): Tests recording which learned toolchains a job used, from the report its hook wrote.
 
 ## internal/learn/source/
@@ -314,6 +315,14 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `python_test.go` (31): Tests the Python source against a fake GitHub manifest.
 - `source.go` (88): Package source finds the official download of a toolchain version, one file per tool.
 - `source_test.go` (46): Shared test helpers for the source package: a fake download server and the lookup-failure check.
+
+## internal/learn/tool/
+
+- `go.go` (18): Defines how Go toolchains are downloaded, checked and installed.
+- `node.go` (18): Defines how Node toolchains are downloaded, checked and installed.
+- `python.go` (31): Defines how Python toolchains are downloaded and installed, without a checksum to check.
+- `tool.go` (90): Package tool defines each learned toolchain in one file and registers them all in one place.
+- `tool_test.go` (35): Tests that every tool file registers itself and that a name cannot be taken twice.
 
 ## internal/logkey/
 
