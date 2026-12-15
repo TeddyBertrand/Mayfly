@@ -522,7 +522,7 @@ Each entry records one decision, the options considered and the consequences. En
 
 ## 037. Draw the benchmark page's charts as SVG from Go templates
 - **Date:** 2026-12-07
-- **Status:** superseded by 038
+- **Status:** superseded by 038, then removed with it when the benchmark website moved to the MayflyBench repository (#256)
 - **Context:** #210 adds `bench report`, which turns the CSVs in `bench/results` into one static HTML page published with GitHub Pages. The page shows, for each run, the median and range of job time per workflow and runner, and the history from the baseline to the latest stack: a few dozen numbers in small groups. The issue rules out a framework and another repository, and every part must stay explainable.
 - **Options considered:**
   - **A. Hand-written SVG from `html/template`:** Go computes each bar and whisker position and writes the SVG elements into the page. No dependency and no JavaScript, and the scale math is tested in Go, but axes, labels and whiskers are code to write and tooltips are limited to SVG `<title>`.
@@ -536,7 +536,7 @@ Each entry records one decision, the options considered and the consequences. En
 
 ## 038. A local live benchmark UI: Server-Sent Events, htmx and Go-drawn SVG
 - **Date:** 2026-12-08
-- **Status:** accepted
+- **Status:** superseded: the benchmark website moved to the MayflyBench repository and `bench serve` was removed (#256)
 - **Context:** #210 was first built as a static results page (decision 037), but the goal is a tool: start a benchmark from a browser and watch each job land as it finishes, instead of reading log lines for up to 1h30. The harness already calls an `emit` callback after every job, so the server only has to forward those records to the browser and redraw the charts. The server holds a GitHub token that can dispatch workflows.
 - **Options considered:**
   - **Push: Server-Sent Events (SSE).** One long HTTP response the server writes an event into per job; one-way, standard library only, the browser reconnects by itself. **WebSocket:** two-way, but needs a library for what SSE plus ordinary form posts already cover. **Polling:** simplest, but late updates and wasted requests.
@@ -555,6 +555,7 @@ Each entry records one decision, the options considered and the consequences. En
   - **A full benchmark of real projects:** the eleven Docker-free workloads of vitko-inc/runner-benchmark (Apache-2.0) are copied into the demo repo with the fewest possible changes, so runs stay comparable with their published GitHub-hosted times, and grouped on the page behind one "pick only these" button. They are not run until the final M9 benchmark. Writing our own real-project jobs (#211's first plan) was the other option: fully ours, but slower to build and comparable with nothing.
   - Results are read back as sentences ("Mayfly 0.4.6 ran … in 13 s, 3 s faster than GitHub's computers (16 s)"), with a check list (GitHub token, which Mayfly gets jobs, self-hosted runners online) and an estimate of jobs, time and GitHub minutes before Start.
   - **Bursts and a CPU sweep (#207, #208), built now, run once in the final benchmark (#220).** The owner chose to measure everything in one run at the end of M9 rather than a benchmark per issue. A CPU sweep runs several `MAYFLY_WORKER_CPUS` values in one run, each shown as its own computer (`mayfly-cpu2`): the run is split into stages, one per value, and Mayfly restarts once per stage. Interleaving the values job by job, as runner types are, was the other option: fairer against drift over time, but it would restart Mayfly before every Mayfly job. A burst records each job's times plus what Mayfly did, as metric deltas from its ops `/metrics` (pool hits and misses, cold boots) and peak worker memory from Docker; times alone was the other option, simpler but unable to say why a burst waited. The memory comes from Docker because Mayfly has no memory metric, and adding one would not help older releases.
+- **Update (2026-12-15), removed in #256:** MayflyBench, a separate repository, now holds the benchmark website and its own runner, with bursts, the CPU sweep and Mayfly version switching. Mayfly dropped `internal/benchui`, `bench serve`, the Compose `bench` profile and `bench_token` secret, `docker.Control` (only the UI used it) and `make bench-phases`. It kept `bench run`, `summary` and `compare`, the runner catalog `bench/runners.json` that `bench run` reads, the demo workflows and `bench/results`, which MayflyBench's `pnpm convert` reads.
 
 ## 039. Learn action names from a job-completed hook, so learning survives tmpfs
 - **Date:** 2026-12-09

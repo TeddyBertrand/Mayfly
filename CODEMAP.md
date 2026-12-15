@@ -15,7 +15,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `Dockerfile` (24): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
 - `LICENSE` (21)
 - `Makefile` (89): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
-- `README.md` (111): Results
+- `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
 - `compose.yaml` (308): Mayfly deploy unit (issue #80, decisions 014 and 015).
@@ -121,10 +121,10 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## docs/
 
 - `architecture.md` (401): Architecture, file by file
-- `benchmarks.md` (585): Benchmarks
+- `benchmarks.md` (531): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (665): Design decisions
+- `design-decisions.md` (666): Design decisions
 - `design-overview.md` (82): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions

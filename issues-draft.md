@@ -622,7 +622,7 @@ The brief sets the 30-50% target "on a real repo", but every published number co
 - [x] Recommendation written up from the breakdown: build #216 or not, with the compile share of each workload
 
 ### [bench] Final benchmark: every workload, bursts and CPU sweep (#220)
-Benchmark runs are slow and cost GitHub minutes, so M8 and M9 build the tools and this issue runs everything once, at the end of M9, from `bench serve`: the demo and the eleven real-project jobs at the Publishable preset on hosted, classic and the final Mayfly release, the release before it as a reference, bursts of 5, 10 and 20 jobs (#207) and the worker CPU sweep (#208). Two runs (A and B) of the main comparison, as before, so the numbers can be repeated.
+Benchmark runs are slow and cost GitHub minutes, so M8 and M9 build the tools and this issue runs everything once, at the end of M9, from MayflyBench (#256 removed Mayfly's own `bench serve`): the demo and the eleven real-project jobs at the Publishable preset on hosted, classic and the final Mayfly release, the release before it as a reference, bursts of 5, 10 and 20 jobs (#207) and the worker CPU sweep (#208). Two runs (A and B) of the main comparison, as before, so the numbers can be repeated.
 - [ ] Main comparison A and B recorded in `bench/results`, listed in `runs.json`
 - [ ] Bursts and CPU sweep recorded, with their limits stated
 - [ ] Hosted times checked against runner-benchmark's published GitHub-hosted numbers (CC BY 4.0, credited)
@@ -697,11 +697,11 @@ Workers have proxies for Go (decision 030), npm and PyPI, but none for Rust, so 
 - [ ] A job cannot change what another job downloads through it
 - [ ] Measured on `fd`, on and off
 
-### [refacto] Link MayflyBench and remove the bench web UI (#256)
-[MayflyBench](https://github.com/TeddyBertrand/MayflyBench) now holds the benchmark website, so Mayfly's own web UI (`bench serve`, decision 038) is no longer needed. The bench tool is outside the 1.x contract, so removing it needs no major release. Remove `internal/benchui` with its templates and vendored scripts, the `bench serve` command, the Compose `bench` profile and `bench_token` secret, `bench/runners.json` and the live UI docs. Keep `bench run`, `summary` and `compare`, the demo workflows and `bench/results`. Before removing: MayflyBench is pushed, #220 is run first or its bursts and CPU sweep have another home, `scripts/bench-phases.sh` is rewritten on `bench run`, and MayflyBench is public or the link is worded for visitors who cannot open it.
-- [ ] README and docs/benchmarks.md point to MayflyBench
-- [ ] The web UI, its command, Compose service and secret are gone
-- [ ] Decisions 037 and 038 marked superseded
+### **done** [refacto] Link MayflyBench and remove the bench web UI (#256)
+[MayflyBench](https://github.com/TeddyBertrand/MayflyBench) now holds the benchmark website, so Mayfly's own web UI (`bench serve`, decision 038) is no longer needed. The bench tool is outside the 1.x contract, so removing it needs no major release. Remove `internal/benchui` with its templates and vendored scripts, the `bench serve` command, the Compose `bench` profile and `bench_token` secret, `bench/runners.json` and the live UI docs. Keep `bench run`, `summary` and `compare`, the demo workflows and `bench/results`. (Done with one change: `bench/runners.json` stays, because `bench run` reads it for each runner type's labels; only its UI-only code went, with `docker.Control` and the chart, history and manifest code.) Before removing: MayflyBench is pushed, #220 is run first or its bursts and CPU sweep have another home, `scripts/bench-phases.sh` is rewritten on `bench run`, and MayflyBench is public or the link is worded for visitors who cannot open it.
+- [x] README and docs/benchmarks.md point to MayflyBench
+- [x] The web UI, its command, Compose service and secret are gone
+- [x] Decisions 037 and 038 marked superseded
 - [ ] CI passes and the code map is up to date
 
 ### **dropped** [worker] Per-repository environment layers (#217)
