@@ -287,7 +287,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `node.go` (18): Defines how Node toolchains are downloaded, checked and installed.
 - `python.go` (31): Defines how Python toolchains are downloaded and installed, without a checksum to check.
 - `tool.go` (90): Package tool defines each learned toolchain in one file and registers them all in one place.
-- `tool_test.go` (35): Tests that every tool file registers itself and that a name cannot be taken twice.
+- `tool_test.go` (41): Tests that every tool file registers itself and that a name cannot be taken twice.
 
 ## internal/logkey/
 
