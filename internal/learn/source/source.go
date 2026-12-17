@@ -33,6 +33,8 @@ var (
 type Download struct {
 	URL    string
 	SHA256 string
+	// Release is the exact version a moving name such as "stable" meant at lookup; empty for other tools.
+	Release string
 }
 
 // Source finds the download of one tool. Resolve returns ErrNotListed when the source lacks that version

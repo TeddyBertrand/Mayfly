@@ -25,6 +25,8 @@ type Download struct {
 	Arch    string
 	URL     string
 	SHA256  string
+	// Release is the exact version a moving Version such as "stable" meant at lookup; empty for other tools.
+	Release string
 }
 
 // Definition is everything Mayfly needs to learn one tool: where its archive may come from, whether that
@@ -36,8 +38,15 @@ type Definition struct {
 	Checksummed bool
 	// NewSource returns the lookup of this tool's official source.
 	NewSource func() source.Source
-	// Install returns the RUN instruction that puts one validated download into the tool cache.
+	// Install returns the Dockerfile instructions that install one validated download.
 	Install func(d Download) string
+	// ValidVersion reports whether a version may be learned; nil accepts stable X.Y.Z releases only. It must
+	// refuse anything that is not safe inside a shell command.
+	ValidVersion func(version string) bool
+	// FromReport is true when the job hook's report is how the tool is learned, because it leaves no marker.
+	FromReport bool
+	// HasRelease is true when the source returns the exact Release behind the version.
+	HasRelease bool
 }
 
 // registry holds the supported tools by tool cache name. Each tool's file adds itself from an init function,

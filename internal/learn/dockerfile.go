@@ -126,7 +126,7 @@ func renderInstall(d Download) (string, error) {
 		return "", err
 	}
 	def, _ := tool.Lookup(d.Tool)
-	return def.Install(tool.Download{Tool: d.Tool, Version: d.Version, Arch: d.Arch, URL: d.URL, SHA256: d.SHA256}), nil
+	return def.Install(tool.Download{Tool: d.Tool, Version: d.Version, Arch: d.Arch, URL: d.URL, SHA256: d.SHA256, Release: d.Release}), nil
 }
 
 // validateDownload checks every value that reaches the Dockerfile.
@@ -143,6 +143,9 @@ func validateDownload(d Download) error {
 		return fmt.Errorf("render learned image: %s builds have no published checksum to verify", d.Tool)
 	case def.Checksummed && !shaPattern.MatchString(d.SHA256):
 		return fmt.Errorf("render learned image: %s has no valid sha256", d)
+	}
+	if def.HasRelease != versionPattern.MatchString(d.Release) || !def.HasRelease && d.Release != "" {
+		return fmt.Errorf("render learned image: %s has an unexpected release %q", d, d.Release)
 	}
 	return nil
 }

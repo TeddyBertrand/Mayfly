@@ -1,6 +1,6 @@
 # Adding a learned tool
 
-A learned tool is a toolchain that Mayfly sees jobs use and bakes into that repository's worker image ([decision 036](design-decisions.md)). Go, Node and Python are supported. Adding another takes new files only.
+A learned tool is a toolchain that Mayfly sees jobs use and bakes into that repository's worker image ([decision 036](design-decisions.md)). Go, Node, Python and Rust are supported. Adding another that fits the table below takes new files only.
 
 ## Check that it fits
 
@@ -14,7 +14,7 @@ The job-completed hook and the learner are generic, so no other code changes if 
 | Builds exist for `x64` or `arm64` under those names | These are the only architectures accepted |
 | The official site publishes a sha256 | The image build verifies it |
 
-A tool that fails one of the first two, such as Rust installed by `rustup` (#246), also needs changes to the hook or the learner. Python is the one tool without a checksum, because its source publishes none; do not add another without a design decision.
+A tool that fails one of the first two also needs the job hook to report it. Rust is the example (`tool/rust.go`): it sets `FromReport`, so it is learned from that report, `ValidVersion` to accept `stable`, and `HasRelease` so a new release changes the image. Python is the one tool without a checksum, because its source publishes none; do not add another without a design decision.
 
 ## Steps
 

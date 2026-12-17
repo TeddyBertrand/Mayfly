@@ -18,6 +18,8 @@ type Download struct {
 	Toolchain
 	URL    string
 	SHA256 string
+	// Release is the exact version a moving Version such as "stable" meant at lookup; empty for other tools.
+	Release string
 }
 
 // ActionDownload is a public action pinned to the commit its ref pointed to, and where its archive is.
@@ -63,5 +65,5 @@ func (r *Resolver) Resolve(ctx context.Context, t Toolchain) (Download, error) {
 	if err != nil {
 		return Download{}, fmt.Errorf("resolve %s: %w", t, err)
 	}
-	return Download{Toolchain: t, URL: d.URL, SHA256: d.SHA256}, nil
+	return Download{Toolchain: t, URL: d.URL, SHA256: d.SHA256, Release: d.Release}, nil
 }

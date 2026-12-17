@@ -38,5 +38,13 @@ tools_out=${MAYFLY_TOOLCHAINS_OUT:-/var/lib/mayfly/toolchains}
 	done
 	IFS=$old_ifs
 	set +f
+	# Rust lives outside the tool cache; the learned image sets no default, so a default is one the job selected.
+	settings=${RUSTUP_HOME:-/home/runner/.rustup}/settings.toml
+	if [ -r "$settings" ]; then
+		sed -n \
+			-e 's/^default_toolchain = "\([0-9a-z.]*\)-x86_64-unknown-linux-gnu"$/rust\/\1\/x64/p' \
+			-e 's/^default_toolchain = "\([0-9a-z.]*\)-aarch64-unknown-linux-gnu"$/rust\/\1\/arm64/p' \
+			"$settings"
+	fi
 } >"$tools_out" 2>/dev/null || true
 exit 0
