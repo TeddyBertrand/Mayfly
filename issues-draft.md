@@ -574,7 +574,7 @@ The learned image removes the `setup-python` download, but `pip install` still d
 - [x] Measured on a cold `pip install`, on and off (local, `docs/benchmarks.md`); the Python workloads of #220 will measure it through real workers
 
 ### **done** [bench] Worker CPU sweep in the benchmark page (#208)
-Mayfly has only been measured on one Azure size. Let the benchmark page compare Mayfly at several `MAYFLY_WORKER_CPUS` values in one run: "Mayfly at 1, 2, 4 and 8 CPUs" show as separate computers on the same chart, and the page restarts the Mayfly under test with the next value between groups of jobs. This issue builds the tool only; the sweep itself runs in the final M9 benchmark (#220). A Docker CPU limit is not another machine, and the page says so next to the results.
+Mayfly has only been measured on one Azure size. Let the benchmark page compare Mayfly at several `MAYFLY_WORKER_CPUS` values in one run: "Mayfly at 1, 2, 4 and 8 CPUs" show as separate computers on the same chart, and the page restarts the Mayfly under test with the next value between groups of jobs. This issue builds the tool only; the sweep itself runs in M10 (#272). A Docker CPU limit is not another machine, and the page says so next to the results.
 - [x] CPU values picked on the page, under "Put Mayfly under pressure"; each becomes its own computer in the run, chart and CSV (e.g. `mayfly-cpu2`)
 - [x] The schedule runs each Mayfly setting's jobs together, restarting Mayfly once per setting, and the usual Mayfly is restored afterwards
 - [x] The setting used is recorded with each row, so runs can be compared later
@@ -582,7 +582,7 @@ Mayfly has only been measured on one Azure size. Let the benchmark page compare 
 - [x] `docs/benchmarks.md` covers the sweep and its limits
 
 ### **done** [bench] Burst jobs in the benchmark page (#207)
-Every published number comes from one job at a time with `MAYFLY_WORKERS=1`. Add a burst mode to the harness and the page: send N jobs at once (e.g. 5, 10, 20) with a chosen `MAYFLY_WORKERS`, and record each job's queue and total time plus what Mayfly did: pool hits and misses, cold boots, and peak worker memory. This issue builds the tool only; the bursts run in the final M9 benchmark (#220).
+Every published number comes from one job at a time with `MAYFLY_WORKERS=1`. Add a burst mode to the harness and the page: send N jobs at once (e.g. 5, 10, 20) with a chosen `MAYFLY_WORKERS`, and record each job's queue and total time plus what Mayfly did: pool hits and misses, cold boots, and peak worker memory. This issue builds the tool only; the bursts run in M10 (#272).
 - [x] "One at a time" or "N at once" chosen on the page; bursts dispatch together and are polled together
 - [x] Pool hits and misses and cold boots read from Mayfly's `/metrics` before and after each burst; peak worker memory sampled through Docker; missing metrics (older releases) leave those columns empty
 - [x] Burst results shown live (queue time per job, hits/misses) and written to the CSV or a side file
@@ -613,7 +613,7 @@ A benchmark run lasts up to 1h30 and only shows log lines in a terminal, and set
 
 ## M9 - Measured gains on real workloads
 
-M8 measures Mayfly beyond the demo workloads. M9 uses those numbers: it sets the release rules for 1.x, protects the host under load, then makes one bet on speed, chosen from the data. Mayfly stays a focused single-host system: one repository, one version, no test splitting, no core/agent split. Suggested order: #211 first, then #212 and #213, #214, #215, and #216 only if #211's breakdown shows compilation is a main cost; the final benchmark (#220) closes the milestone and is the only full benchmark run. #215 is built before the final benchmark, which measures its miss rate before and after. Per-repository environment layers (#217) are already covered by the learned image per repository (#238).
+M8 measures Mayfly beyond the demo workloads. M9 uses those numbers: it sets the release rules for 1.x, then makes one bet on speed, chosen from the data. Mayfly stays a focused single-host system: one repository, one version, no test splitting, no core/agent split. Suggested order: #211 first, then #212 and #213, and #216 only if #211's breakdown shows compilation is a main cost; the final benchmark (#220) closes the milestone and is the only full benchmark run. Per-repository environment layers (#217) are already covered by the learned image per repository (#238).
 
 ### **done** [bench] Real-repository benchmark with a step breakdown (#211)
 The brief sets the 30-50% target "on a real repo", but every published number comes from demo jobs of about 13 s, where only about 8 s of work is left to save. The eleven `cibench-*` real-project jobs (added in #210) are the workloads. Show how long each step takes on hosted and Mayfly, from one Quick look run of a few of them: the breakdown decides whether the Go build cache (#216) is worth building, so it comes early in M9. The publishable numbers come from the final benchmark (#220).
@@ -621,12 +621,11 @@ The brief sets the 30-50% target "on a real repo", but every published number co
 - [x] One Quick look run of a few `cibench-*` jobs on hosted and Mayfly, recorded in `bench/results`
 - [x] Recommendation written up from the breakdown: build #216 or not, with the compile share of each workload
 
-### [bench] Final benchmark: every workload, bursts and CPU sweep (#220)
-Benchmark runs are slow and cost GitHub minutes, so M8 and M9 build the tools and this issue runs everything once, at the end of M9, from MayflyBench (#256 removed Mayfly's own `bench serve`): the demo and the eleven real-project jobs at the Publishable preset on hosted, classic and the final Mayfly release, the release before it as a reference, bursts of 5, 10 and 20 jobs (#207) and the worker CPU sweep (#208). Two runs (A and B) of the main comparison, as before, so the numbers can be repeated.
+### [bench] Final benchmark: every workload (#220)
+Benchmark runs are slow and cost GitHub minutes, so M8 and M9 build the tools and this issue runs the main comparison once, at the end of M9, from MayflyBench (#256 removed Mayfly's own `bench serve`): the demo and the eleven real-project jobs at the Publishable preset on hosted, classic and the final Mayfly release, the release before it as a reference. Two runs (A and B) of the main comparison, as before, so the numbers can be repeated.
 - [ ] Main comparison A and B recorded in `bench/results`, listed in `runs.json`
-- [ ] Bursts and CPU sweep recorded, with their limits stated
 - [ ] Hosted times checked against runner-benchmark's published GitHub-hosted numbers (CC BY 4.0, credited)
-- [ ] `docs/benchmarks.md` and the README results updated; decision 026 updated with the miss rate before and after (#215)
+- [ ] `docs/benchmarks.md` and the README results updated
 - [ ] 0 failed jobs, or each failure explained
 
 ### **done** [docs] SemVer contract for 1.x (#212)
@@ -649,18 +648,6 @@ Images are only published from `main` (decision 023), so testing an unreleased i
 
 ### **dropped** [worker] Default tmpfs is too small for real projects (#249)
 Closed as not planned: #250 already turned tmpfs back off by default (decision 043 updated), and the `cli` job passed with the default settings in 634 s. Sizing tmpfs from what jobs use is #258.
-
-### [provisioner] Startup guard for the host's memory (#214)
-The host can run `MAYFLY_WORKERS` cold workers plus up to `MAYFLY_POOL_MAX` warm runners per repository, each capped at 2g (decision 032), and nothing checks that the total fits the host. This is the small version of option C of decision 026: at startup, compare the worst case with the host's memory and refuse to start or warn clearly. No change to scheduling and no new metric; a runtime budget stays out unless #220 shows an OOM.
-- [ ] The check refuses or warns on a configuration that cannot fit, with tests
-- [ ] The message names the setting to lower
-- [ ] One line in decision 026 and in the configuration docs
-
-### [provisioner] Pool sized from demand (#215)
-Starting a Docker container takes seconds, so a burst above the idle pool will miss it; `MAYFLY_POOL_SIZE` and `MAYFLY_POOL_MAX` are fixed numbers, and this lets the pool adapt to the traffic it sees. Option B of decision 026: each miss raises a repository's idle target by one, up to `MAYFLY_POOL_MAX`, and runners above the minimum that stay idle are retired. A small planner sets the pool's targets from above, so `pool.go` keeps its current job. Built before the final benchmark, so #220 shows the miss rate before and after.
-- [ ] Decision 026 updated
-- [ ] Target rises on misses and decays when idle, with tests
-- [ ] A small burst run shows the miss rate before and after
 
 ### [infra] Go build cache through `GOCACHEPROG` (#216)
 Build this only if the real-repository benchmark (#211) shows compilation is a main cost; otherwise close it as not planned. Go can send its compile and test cache to an external program. Mayfly sets it through a worker environment variable, as it sets `GOPROXY`, so workflows do not change. Results are shared per compile step, not as whole tarballs, and across branches. Only default-branch runs may write; any job in the same repository may read.
@@ -709,7 +696,7 @@ Closed as already done: #238 (decisions 036 and 042) builds one learned image pe
 
 ## M10 - Adaptive worker sizing
 
-M9 ends with tmpfs off by default because a fixed size either wastes memory or fails real projects. M10 sizes workers from what a repository's finished jobs used, after measuring that it pays off.
+M9 ends with tmpfs off by default because a fixed size either wastes memory or fails real projects. M10 sizes workers from what a repository's finished jobs used, after measuring that it pays off. It also holds what keeps the host safe under load: the memory guard (#214), the pool sized from demand (#215) and the burst and CPU measurements (#272).
 
 ### [worker] Size tmpfs from what a repository's jobs used (#258)
 `MAYFLY_WORKER_TMPFS_SIZE=auto`: record what each repository's finished jobs used and turn tmpfs on, sized to fit, only when it fits with a margin. Step 1 is to measure: run the same release with tmpfs off and on (same memory, cache and 3 tries) on Rust, web and Python, then Go with enough memory. If tmpfs gains about 1 s per job, as on the demo jobs, stop and record it; build the rest only if the gain is about 10% or more. The profile is per repository, like learned images (decision 042), and records each folder's size and the container's peak memory, with a margin. A repository whose folders end nearly full goes back to disk. The host's memory must fit the sum of its workers (#214). It is opt-in, so a minor release.
@@ -717,3 +704,21 @@ M9 ends with tmpfs off by default because a fixed size either wastes memory or f
 - [ ] Decision recorded, build or stop
 - [ ] If built: `auto` sizes from measured use and falls back to disk when a folder ends nearly full
 - [ ] If built: the `cli` job passes with `auto` and no manual sizes
+
+### [provisioner] Startup guard for the host's memory (#214)
+The host can run `MAYFLY_WORKERS` cold workers plus up to `MAYFLY_POOL_MAX` warm runners per repository, each capped at 2g (decision 032), and nothing checks that the total fits the host. This is the small version of option C of decision 026: at startup, compare the worst case with the host's memory and refuse to start or warn clearly. No change to scheduling and no new metric; a runtime budget stays out unless the burst benchmark (#272) shows an OOM.
+- [ ] The check refuses or warns on a configuration that cannot fit, with tests
+- [ ] The message names the setting to lower
+- [ ] One line in decision 026 and in the configuration docs
+
+### [provisioner] Pool sized from demand (#215)
+Starting a Docker container takes seconds, so a burst above the idle pool will miss it; `MAYFLY_POOL_SIZE` and `MAYFLY_POOL_MAX` are fixed numbers, and this lets the pool adapt to the traffic it sees. Option B of decision 026: each miss raises a repository's idle target by one, up to `MAYFLY_POOL_MAX`, and runners above the minimum that stay idle are retired. A small planner sets the pool's targets from above, so `pool.go` keeps its current job. Built before the burst benchmark (#272), which shows the miss rate before and after.
+- [ ] Decision 026 updated
+- [ ] Target rises on misses and decays when idle, with tests
+- [ ] A small burst run shows the miss rate before and after
+
+### [bench] Bursts and worker CPU sweep (#272)
+Split from #220. Every published number comes from one job at a time, on one worker size. Run the two tools built in M8 once, from MayflyBench: bursts of 5, 10 and 20 jobs (#207) and the worker CPU sweep (#208), with the limit that a Docker CPU limit is not another machine. The bursts run with a fixed pool, then with the pool sized from demand (#215), and show whether an out-of-memory failure calls for more than the startup guard (#214).
+- [ ] Bursts and CPU sweep recorded in `bench/results`, with their limits stated
+- [ ] Decision 026 updated with the miss rate before and after (#215)
+- [ ] 0 failed jobs, or each failure explained
