@@ -121,7 +121,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## docs/
 
 - `adding-a-learned-tool.md` (47): Adding a learned tool
-- `architecture.md` (401): Architecture, file by file
+- `adding-a-proxy.md` (27): Adding a package proxy
+- `architecture.md` (409): Architecture, file by file
 - `benchmarks.md` (531): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
@@ -333,6 +334,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `proxy.go` (49): Package proxy defines each package proxy workers can use in one file and registers them all here.
 - `proxy_test.go` (49): Tests the worker variables of the proxies and the registry.
 - `pypi.go` (27): Points pip and uv at the PyPI proxy.
+- `template.go` (17): Template for a new package proxy: copy it and follow docs/adding-a-proxy.md.
 
 ## internal/reaper/
 
