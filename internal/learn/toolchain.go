@@ -49,10 +49,16 @@ func (t Toolchain) String() string {
 	return t.Tool + "@" + t.Version + "/" + t.Arch
 }
 
-// supported reports whether t is a stable release of a tool Mayfly can download from its official source.
+// supported reports whether t is a stable version of a tool Mayfly can download from its official source.
 func (t Toolchain) supported() bool {
-	_, known := tool.Lookup(t.Tool)
-	return known && supportedArchs[t.Arch] && versionPattern.MatchString(t.Version)
+	def, known := tool.Lookup(t.Tool)
+	if !known || !supportedArchs[t.Arch] {
+		return false
+	}
+	if def.ValidVersion != nil {
+		return def.ValidVersion(t.Version)
+	}
+	return versionPattern.MatchString(t.Version)
 }
 
 // parseMarker reads a tool cache marker such as /opt/hostedtoolcache/Python/3.12.8/x64.complete.
