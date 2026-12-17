@@ -88,7 +88,12 @@ Every PR is linked to the issue it implements, and merging the PR closes that is
 - After adding, removing or renaming files, `git add` them and run `make codemap`. The pre-commit hook (`make hooks`, once per clone) does this on commit, and CI fails when the committed map is stale.
 - **File header.** Add it as you create or edit a file, and keep it true when the file's purpose changes; the pre-commit hook is only the safety net. It refuses a new or modified file that has no description, so every file you touch starts with one line (at most 100 characters) saying what the file is for: a `//` or `#` comment, or a Markdown heading. This is separate from the inline-comment rule of section 3. In Go, leave a blank line between the header and `package`, so it is not read as package documentation; a `// Package x ...` comment stays directly above `package`. Files with no comment syntax (JSON, CSV) are exempt. Do not bypass the hook with `--no-verify`.
 
-## 9. Versions and releases
+## 9. Benchmark runs
+
+- **To check any benchmark run, look in MayflyBench first** (`../MayflyBench`, its `results/*.json`). It runs the current benchmarks. The runs recorded in this repository (`bench/results/`, `docs/benchmarks.md`) are outdated: never present them as the latest numbers.
+- Say which run a number comes from: its date, host and Mayfly version.
+
+## 10. Versions and releases
 
 [docs/versioning.md](docs/versioning.md) is the public contract. Read it before changing anything a user can depend on: a `MAYFLY_*` setting, a Terraform variable or output, a metric, a `mayfly.*` label, the `mayfly-` runner prefix, an HTTP path or an image name.
 
