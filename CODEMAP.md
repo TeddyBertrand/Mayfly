@@ -374,7 +374,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/worker/docker/
 
-- `backend.go` (264): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
+- `backend.go` (272): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
 - `backend_test.go` (419): Tests the Docker backend's call order, container spec, resource limits and network setup.
 - `build.go` (108): Builds an image from a generated Dockerfile through the Engine API (decision 036).
 - `build_test.go` (112): Tests building an image from a generated Dockerfile, against a fake daemon and a real one.
@@ -392,6 +392,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `retry_test.go` (79): Tests that the Backend retries container setup after Docker daemon server errors.
 - `tmpfs.go` (58): In-memory (tmpfs) worker directories: how a memory budget is split between them (decision 029).
 - `tmpfs_test.go` (51): Tests the tmpfs budget split, the off switch and that the baked toolchain cache is never hidden.
+- `write.go` (84): Writes config files into a created worker through the Engine API's archive endpoint.
+- `write_test.go` (70): Tests writing config files into a worker; the live part needs MAYFLY_DOCKER_TEST=1.
 
 ## internal/workflow/
 

@@ -55,6 +55,7 @@ type Backend struct {
 	tmpfs     int64
 	limits    Limits
 	proxyEnv  []string
+	files     map[string]string
 	cmd       []string
 	timeout   time.Duration
 	logger    *slog.Logger
@@ -81,6 +82,8 @@ type Options struct {
 	Limits Limits
 	// ProxyEnv are the variables that point a worker's package managers at proxies.
 	ProxyEnv []string
+	// Files are config files written into every worker before it starts, by path under the runner's home.
+	Files map[string]string
 	// Timeout is how long a worker may run before it is killed.
 	Timeout time.Duration
 	// Owner is the instance ID of this process, set on every container so the reaper can spot orphans.
@@ -98,7 +101,7 @@ func New(opts Options, logger *slog.Logger) *Backend {
 		m = metrics.NewMayfly(nil)
 	}
 	return &Backend{
-		eng: newSocketEngine(opts.Socket), image: opts.Image, network: opts.Network, cacheURL: opts.CacheURL, tmpfs: opts.TmpfsBytes, limits: opts.Limits, proxyEnv: opts.ProxyEnv, cmd: []string{runnerCommand},
+		eng: newSocketEngine(opts.Socket), image: opts.Image, network: opts.Network, cacheURL: opts.CacheURL, tmpfs: opts.TmpfsBytes, limits: opts.Limits, proxyEnv: opts.ProxyEnv, files: opts.Files, cmd: []string{runnerCommand},
 		timeout: opts.Timeout, logger: logger, retry: retry.Default, owner: opts.Owner, observer: opts.Observer,
 		retries: m.Retries.WithLabelValues(metrics.OpWorkerStart),
 	}
@@ -217,6 +220,11 @@ func (b *Backend) start(ctx context.Context, spec worker.Spec, image string, log
 		stopWait()
 		b.remove(id, log)
 		return "", nil, nil, err
+	}
+	if len(b.files) > 0 {
+		if err := b.eng.writeFiles(ctx, id, b.files); err != nil {
+			return fail("worker config files not written", err)
+		}
 	}
 	waitDone, err := b.eng.waitExit(wctx, id)
 	if err != nil {
