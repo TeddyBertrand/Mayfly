@@ -675,12 +675,12 @@ Jobs that need a C compiler (`go test -race`, cgo, Rust and C/C++ builds) failed
 - [x] `zstd` in the worker image, as on hosted runners, for `actions/cache`
 - [x] Decision 022 updated with the image size before and after
 
-### [refacto] One place per learned tool and per proxy (#248)
+### **done** [refacto] One place per learned tool and per proxy (#248)
 Adding a learned toolchain means editing three tables (supported tools, download sources, allowed download bases) plus Python special cases in rendering and validating the image. Adding a proxy means wiring it by hand through the Go settings, the worker environment, `compose.yaml` and Terraform. Make each one a single definition before Rust adds another special case (#246, #247). No behaviour change.
-- [ ] One file per learned tool says how to download, check and install it, registered in one place
-- [ ] One Go list gives each proxy's setting and worker variables; Compose and Terraform still list their services
-- [ ] The rendered Dockerfile and worker environment are unchanged, checked by tests
-- [ ] Done before #246 and #247
+- [x] One file per learned tool says how to download, check and install it, registered in one place
+- [x] One Go list gives each proxy's setting and worker variables; Compose and Terraform still list their services
+- [x] The rendered Dockerfile and worker environment are unchanged, checked by tests
+- [x] Done before #246 and #247
 
 ### [worker] Learn Rust toolchains (#246)
 Rust jobs download the compiler in every job (14 s on `fd` in a #211 run, about 1 s on a GitHub-hosted runner). Mayfly learns only Go, Node and Python (decision 036), and Rust is installed by `rustup` outside the tool cache. Learn which toolchain a repository's jobs use and bake it into that repository's learned image. Names only, downloaded from the official site, as for the other tools. The job-completed hook reports `rustup`'s default toolchain; stable and exact versions, no nightly; components and extra targets stay downloaded by the job. Known limit: a toolchain chosen only by a `rust-toolchain.toml` file is not learned.
