@@ -14,7 +14,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `CLAUDE.md` (98): Mayfly: working rules
 - `Dockerfile` (24): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
 - `LICENSE` (21)
-- `Makefile` (89): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
+- `Makefile` (93): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
 - `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
@@ -131,7 +131,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
 - `local-dev.md` (217): Local development
-- `makefile.md` (103): Makefile
+- `makefile.md` (105): Makefile
 - `metrics.md` (135): Metrics
 - `state-machine.md` (40): Worker state machine
 - `threat-model.md` (109): Threat model

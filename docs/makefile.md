@@ -12,6 +12,7 @@ make <target> [VAR=value ...]
 |---|---|---|---|
 | Code | `make build` | Compiles every package | Go |
 | | `make test` | Runs the unit tests | Go |
+| | `make vet-templates` | Checks that the tool and proxy templates still compile | Go |
 | | `make fmt-check` | Fails if any file is not `gofmt`-formatted | Go |
 | | `make lint` | `fmt-check`, then `golangci-lint` | Go, golangci-lint |
 | Run | `make dev` | Mayfly behind a Cloudflare tunnel, webhook pointed at it | Docker, cloudflared, App key |
@@ -39,10 +40,11 @@ Only the key's **path** is passed on the command line, never its contents, so th
 
 ## Code targets
 
-These are the same checks CI runs (`make fmt-check test build` in [ci.yml](../.github/workflows/ci.yml), plus `golangci-lint`), so a green local run predicts a green CI run.
+These are the same checks CI runs (`make fmt-check test build vet-templates` in [ci.yml](../.github/workflows/ci.yml), plus `golangci-lint`), so a green local run predicts a green CI run.
 
 - **`build`**: `go build ./...`. Catches compile errors in every package, including binaries with no tests.
 - **`test`**: `go test ./...`. Tests that need a Docker daemon skip themselves when none answers. Add `-race` by hand (`go test -race ./...`) when touching concurrent code such as the provisioner or reaper.
+- **`vet-templates`**: `go vet` with the `tooltemplate` and `proxytemplate` build tags. The templates are left out of normal builds, so nothing else would notice when one stops compiling. It produces no binary.
 - **`fmt-check`**: lists unformatted files and fails. It only reports; run `gofmt -w .` to fix.
 - **`lint`**: runs `fmt-check` first, then `golangci-lint run`. Use the same golangci-lint version as CI. If it is not found, add Go's bin directory to your path: `export PATH="$PATH:$(go env GOPATH)/bin"`.
 
