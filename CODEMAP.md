@@ -123,7 +123,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `adding-a-learned-tool.md` (47): Adding a learned tool
 - `adding-a-proxy.md` (27): Adding a package proxy
 - `architecture.md` (409): Architecture, file by file
-- `benchmarks.md` (531): Benchmarks
+- `benchmarks.md` (533): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
 - `design-decisions.md` (689): Design decisions

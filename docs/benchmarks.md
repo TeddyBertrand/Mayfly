@@ -1,5 +1,7 @@
 # Benchmarks
 
+> **Current benchmarks live in MayflyBench**, a separate repository (private for now) that runs released Mayfly versions on real projects, with the package proxies off. The results below are the history measured from this repository.
+
 How Mayfly is compared with other runners: what is measured, how, and how much the numbers can be trusted. The harness is [`cmd/bench`](../cmd/bench/main.go), with its logic in [`internal/bench`](../internal/bench/). The workloads are the demo repo's `go-build` and `npm-test` ([demo-repo.md](demo-repo.md)).
 
 ## Runner types
