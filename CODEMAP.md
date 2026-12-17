@@ -120,6 +120,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## docs/
 
+- `adding-a-learned-tool.md` (47): Adding a learned tool
 - `architecture.md` (401): Architecture, file by file
 - `benchmarks.md` (531): Benchmarks
 - `components.md` (86): Components
@@ -280,14 +281,16 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `python_test.go` (31): Tests the Python source against a fake GitHub manifest.
 - `source.go` (88): Package source finds the official download of a toolchain version, one file per tool.
 - `source_test.go` (46): Shared test helpers for the source package: a fake download server and the lookup-failure check.
+- `template.go` (40): Template for a new tool's download lookup: copy it, drop the build tag and adapt the URLs.
 
 ## internal/learn/tool/
 
 - `go.go` (18): Defines how Go toolchains are downloaded, checked and installed.
 - `node.go` (18): Defines how Node toolchains are downloaded, checked and installed.
 - `python.go` (31): Defines how Python toolchains are downloaded and installed, without a checksum to check.
+- `template.go` (22): Template for a new learned tool: copy it and follow docs/adding-a-learned-tool.md.
 - `tool.go` (90): Package tool defines each learned toolchain in one file and registers them all in one place.
-- `tool_test.go` (35): Tests that every tool file registers itself and that a name cannot be taken twice.
+- `tool_test.go` (41): Tests that every tool file registers itself and that a name cannot be taken twice.
 
 ## internal/logkey/
 
