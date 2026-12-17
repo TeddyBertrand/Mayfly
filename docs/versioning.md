@@ -36,3 +36,16 @@ A renamed or removed setting, variable or metric keeps working under its old nam
 A release is made once a change that users would notice is merged into `dev` and checked, without waiting for a milestone to finish. Documentation and benchmark-only changes do not trigger one.
 
 The owner releases by merging `dev` into `main` with the new number in `VERSION`; CI publishes it ([decision 010](design-decisions.md)).
+
+## Release candidates
+
+A candidate, `X.Y.Z-rc.N`, is a `mayfly` and `mayfly-worker` image built from `dev` before `X.Y.Z` is released ([decision 046](design-decisions.md)). Cut one when a change needs trying on a real host, or a benchmark needs the next version, before it is tagged. It is not needed for every release.
+
+```bash
+gh workflow run release.yml --ref dev -f rc_version=1.2.0-rc.1
+```
+
+- It publishes the two images only: no git tag, no GitHub Release, no archives, and `latest` does not move.
+- To run it, set `mayfly_version` (Terraform) or `MAYFLY_VERSION` (Compose) to the candidate. Compose and Terraform files come from your checkout, so check out the same commit.
+- A published candidate is never overwritten: after a fix, use the next `N`.
+- Candidates are outside the 1.x contract.

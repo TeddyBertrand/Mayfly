@@ -126,7 +126,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `benchmarks.md` (533): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (689): Design decisions
+- `design-decisions.md` (702): Design decisions
 - `design-overview.md` (83): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
@@ -135,7 +135,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `metrics.md` (135): Metrics
 - `state-machine.md` (40): Worker state machine
 - `threat-model.md` (109): Threat model
-- `versioning.md` (38): Versions and releases: what 1.x keeps stable
+- `versioning.md` (51): Versions and releases: what 1.x keeps stable
 
 ## docs/assets/
 
