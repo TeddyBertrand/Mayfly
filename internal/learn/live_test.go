@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/TeddyBertrand/Mayfly/internal/config"
+	"github.com/TeddyBertrand/Mayfly/internal/learn/tool"
 	"github.com/TeddyBertrand/Mayfly/internal/worker/docker"
 )
 
@@ -65,6 +66,52 @@ func TestLiveBuild(t *testing.T) {
 	again, err := b.Build(ctx, testRepo)
 	if err != nil || again != tag {
 		t.Errorf("second Build = %q, %v; want the same tag %q", again, err, tag)
+	}
+}
+
+// TestLiveBuildRust bakes stable and a numbered Rust release, then checks a job selects them without a
+// download and that the job hook reports the selection, and nothing before it.
+func TestLiveBuildRust(t *testing.T) {
+	if os.Getenv("MAYFLY_DOCKER_TEST") != "1" {
+		t.Skip("set MAYFLY_DOCKER_TEST=1 to build a learned image on the local Docker daemon")
+	}
+	backend := docker.New(docker.Options{Socket: config.DefaultDockerSocket, Image: liveBase, Owner: "test-instance"}, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), liveBuildLimit)
+	defer cancel()
+	if _, err := backend.ImageExists(ctx, liveBase); err != nil {
+		t.Skipf("no Docker daemon at %s: %v", config.DefaultDockerSocket, err)
+	}
+	store, err := Open(filepath.Join(t.TempDir(), "learned.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := NewBuilder(store, NewResolver(), backend, liveBase, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if _, err := store.Add(testRepo, []Toolchain{{tool.Rust, "stable", b.arch}, {tool.Rust, "1.90.0", b.arch}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	tag, err := b.Build(ctx, testRepo)
+	if err != nil || tag == "" {
+		t.Fatalf("Build = %q, %v", tag, err)
+	}
+	t.Cleanup(func() { _ = exec.Command("docker", "rmi", tag).Run() })
+
+	hook, err := filepath.Abs(hookScript)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := "MAYFLY_TOOLCHAINS_OUT=/tmp/t MAYFLY_ACTIONS_OUT=/tmp/a sh /hook.sh; "
+	script := "id -un; cargo --version; " + report + "echo before=[$(cat /tmp/t)]; " +
+		"rustup toolchain install stable --profile minimal 2>&1; rustup toolchain install 1.90.0 --profile minimal 2>&1; " +
+		"rustup default stable 2>&1; " + report + "echo after=[$(cat /tmp/t)]"
+	out, err := exec.CommandContext(ctx, "docker", "run", "--rm", "-v", hook+":/hook.sh:ro", "--entrypoint", "sh", tag, "-c", script).CombinedOutput()
+	t.Logf("job output (err %v):\n%s", err, out)
+	for _, want := range []string{"runner", "before=[]", "after=[rust/stable/" + b.arch + "]"} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("output lacks %q", want)
+		}
+	}
+	if strings.Contains(string(out), "info: downloading") {
+		t.Error("a baked toolchain was downloaded again")
 	}
 }
 
