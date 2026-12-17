@@ -1,5 +1,5 @@
 # Shortcuts for building, testing, running Mayfly locally and benchmarking it.
-.PHONY: build test fmt-check lint dev compose-dev compose-down reaper smoke long workers runners check-clean crash classic-up classic-down codemap codemap-check hooks
+.PHONY: build test vet-templates fmt-check lint dev compose-dev compose-down reaper smoke long workers runners check-clean crash classic-up classic-down codemap codemap-check hooks
 
 # Same defaults as scripts/dev.sh; set the variables in the environment to override them.
 MAYFLY_APP_ID ?= 5714458
@@ -11,6 +11,10 @@ build:
 
 test:
 	go test ./...
+
+# The copyable templates are left out of builds by their tags; this only checks they still compile.
+vet-templates:
+	go vet -tags "tooltemplate proxytemplate" ./...
 
 fmt-check:
 	@out="$$(gofmt -l .)"; \
