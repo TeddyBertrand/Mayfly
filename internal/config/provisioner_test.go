@@ -83,8 +83,8 @@ func TestLoadProvisioner(t *testing.T) {
 				WorkerTimeout: time.Hour, Workers: 4, QueueSize: 10,
 				PoolRepos: []string{"octo/a", "octo/b"}, PoolSize: 3, PoolMax: 3, PoolIdleTimeout: 10 * time.Minute,
 				CacheURL: "http://cache:3000/", TmpfsBytes: 1500 << 20,
-				GoProxyURL: "http://goproxy:3000/", NPMRegistryURL: "http://npm-proxy:4873/", PyPIIndexURL: "http://pypi-proxy:5000/index/",
-				HostTag: "azure-1", WorkerMemoryBytes: 3 << 30, WorkerNanoCPUs: 1_500_000_000, WorkerPids: 512,
+				ProxyURLs: map[string]string{"MAYFLY_GO_PROXY_URL": "http://goproxy:3000/", "MAYFLY_NPM_REGISTRY_URL": "http://npm-proxy:4873/", "MAYFLY_PYPI_INDEX_URL": "http://pypi-proxy:5000/index/"},
+				HostTag:   "azure-1", WorkerMemoryBytes: 3 << 30, WorkerNanoCPUs: 1_500_000_000, WorkerPids: 512,
 				TrustedPublicRepos: []string{"octo/open"}, LearnedFile: "/var/lib/mayfly/learned.json", LearnedQuiet: 2 * time.Minute, LearnedEvictAfter: 24 * time.Hour, LearnedMaxRepos: 4,
 			},
 		},
@@ -137,7 +137,8 @@ func TestLoadProvisioner(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := LoadProvisioner(func(k string) string { return tt.env[k] }, files, testVersion)
+			got, err := LoadProvisioner(func(k string) string { return tt.env[k] }, files, testVersion,
+				[]string{"MAYFLY_GO_PROXY_URL", "MAYFLY_NPM_REGISTRY_URL", "MAYFLY_PYPI_INDEX_URL"})
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
 			}

@@ -68,7 +68,7 @@ func TestLoadReaperIgnoresProvisionerSettings(t *testing.T) {
 	}
 	getenv := func(k string) string { return env[k] }
 
-	if _, err := LoadProvisioner(getenv, files, DevVersion); err == nil {
+	if _, err := LoadProvisioner(getenv, files, DevVersion, nil); err == nil {
 		t.Fatal("LoadProvisioner accepted invalid provisioner settings, so this test proves nothing")
 	}
 	if _, err := LoadReaper(getenv, files); err != nil {

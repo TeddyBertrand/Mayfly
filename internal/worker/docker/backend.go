@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"strconv"
 	"sync"
 	"time"
@@ -27,14 +26,6 @@ const (
 	envJITConfig = "ACTIONS_RUNNER_INPUT_JITCONFIG"
 	// envResultsURL points actions/cache at the cache server; only the patched runner keeps it (decision 028).
 	envResultsURL = "ACTIONS_RESULTS_URL"
-	// envGoProxy and envNPMRegistry point Go and npm at the package proxies (decision 030).
-	envGoProxy     = "GOPROXY"
-	envNPMRegistry = "npm_config_registry"
-	// envPipIndex, envPipTrustedHost and envUVIndex point pip and uv at the PyPI proxy (decision 044); pip ignores
-	// a plain-HTTP index unless its host is trusted.
-	envPipIndex       = "PIP_INDEX_URL"
-	envPipTrustedHost = "PIP_TRUSTED_HOST"
-	envUVIndex        = "UV_DEFAULT_INDEX"
 )
 
 const (
@@ -88,11 +79,8 @@ type Options struct {
 	TmpfsBytes int64
 	// Limits caps each worker's memory, CPU and processes; its zero value leaves them unlimited.
 	Limits Limits
-	// GoProxyURL and NPMRegistryURL are the package proxies workers use; empty keeps the public ones.
-	GoProxyURL     string
-	NPMRegistryURL string
-	// PyPIIndexURL is the PyPI proxy pip and uv use (decision 044); empty keeps the public index.
-	PyPIIndexURL string
+	// ProxyEnv are the variables that point a worker's package managers at proxies.
+	ProxyEnv []string
 	// Timeout is how long a worker may run before it is killed.
 	Timeout time.Duration
 	// Owner is the instance ID of this process, set on every container so the reaper can spot orphans.
@@ -110,25 +98,10 @@ func New(opts Options, logger *slog.Logger) *Backend {
 		m = metrics.NewMayfly(nil)
 	}
 	return &Backend{
-		eng: newSocketEngine(opts.Socket), image: opts.Image, network: opts.Network, cacheURL: opts.CacheURL, tmpfs: opts.TmpfsBytes, limits: opts.Limits, proxyEnv: proxyEnv(opts), cmd: []string{runnerCommand},
+		eng: newSocketEngine(opts.Socket), image: opts.Image, network: opts.Network, cacheURL: opts.CacheURL, tmpfs: opts.TmpfsBytes, limits: opts.Limits, proxyEnv: opts.ProxyEnv, cmd: []string{runnerCommand},
 		timeout: opts.Timeout, logger: logger, retry: retry.Default, owner: opts.Owner, observer: opts.Observer,
 		retries: m.Retries.WithLabelValues(metrics.OpWorkerStart),
 	}
-}
-
-// proxyEnv returns the variables that point Go, npm, pip and uv at the configured package proxies.
-func proxyEnv(opts Options) []string {
-	var env []string
-	if u, err := url.Parse(opts.PyPIIndexURL); err == nil && u.Host != "" {
-		env = append(env, envPipIndex+"="+opts.PyPIIndexURL, envPipTrustedHost+"="+u.Hostname(), envUVIndex+"="+opts.PyPIIndexURL)
-	}
-	if opts.GoProxyURL != "" {
-		env = append(env, envGoProxy+"="+opts.GoProxyURL)
-	}
-	if opts.NPMRegistryURL != "" {
-		env = append(env, envNPMRegistry+"="+opts.NPMRegistryURL)
-	}
-	return env
 }
 
 // Run starts a runner container for spec, waits for it to exit, hands its disk changes to the

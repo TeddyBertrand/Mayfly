@@ -106,7 +106,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `healthcheck.go` (63): The --healthcheck flag: asks the running server's /healthz, for the container healthcheck.
 - `healthcheck_test.go` (51): Tests the health URL built from the listen address and that only a 200 answer is healthy.
 - `instance.go` (21): Generates the random instance ID that lets the reaper tell a process's workers from orphans.
-- `main.go` (154): Command mayfly runs the receiver and the provisioner in one process.
+- `main.go` (155): Command mayfly runs the receiver and the provisioner in one process.
 - `main_test.go` (31): Tests the version flags of the mayfly command.
 - `version.go` (22): The release version, set at build time, and the --version flag that prints it.
 
@@ -121,7 +121,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## docs/
 
 - `adding-a-learned-tool.md` (47): Adding a learned tool
-- `architecture.md` (401): Architecture, file by file
+- `adding-a-proxy.md` (27): Adding a package proxy
+- `architecture.md` (409): Architecture, file by file
 - `benchmarks.md` (531): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
@@ -210,8 +211,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `config_test.go` (87): Tests loading the receiver settings: defaults, overrides, secrets and invalid values.
 - `cost.go` (23): Reads the host's hourly price from the environment, for the cost panel (decision 034).
 - `cost_test.go` (27): Tests the host hourly price setting: unset, valid and rejected values.
-- `provisioner.go` (340): The provisioner's settings, their defaults and how they are read from the environment.
-- `provisioner_test.go` (178): Tests loading the provisioner settings: defaults, overrides and invalid values.
+- `provisioner.go` (350): The provisioner's settings, their defaults and how they are read from the environment.
+- `provisioner_test.go` (179): Tests loading the provisioner settings: defaults, overrides and invalid values.
 - `reaper.go` (97): The reaper's settings, their defaults and how they are read from the environment.
 - `reaper_test.go` (77): Tests loading the reaper settings, including the rule that max age exceeds the worker timeout.
 - `shared.go` (103): Defaults and loaders for settings shared by several processes, such as the GitHub App.
@@ -326,6 +327,15 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `state.go` (214): The worker lifecycle states and the transitions allowed between them.
 - `state_test.go` (213): Tests every state transition and the cancel cases of the worker state machine.
 
+## internal/proxy/
+
+- `go.go` (11): Points Go at the module proxy.
+- `npm.go` (11): Points npm at the registry proxy.
+- `proxy.go` (49): Package proxy defines each package proxy workers can use in one file and registers them all here.
+- `proxy_test.go` (49): Tests the worker variables of the proxies and the registry.
+- `pypi.go` (27): Points pip and uv at the PyPI proxy.
+- `template.go` (17): Template for a new package proxy: copy it and follow docs/adding-a-proxy.md.
+
 ## internal/reaper/
 
 - `github_test.go` (173): Tests how the reaper treats stale runner registrations, including the stale window.
@@ -360,8 +370,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/worker/docker/
 
-- `backend.go` (291): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
-- `backend_test.go` (420): Tests the Docker backend's call order, container spec, resource limits and network setup.
+- `backend.go` (264): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
+- `backend_test.go` (419): Tests the Docker backend's call order, container spec, resource limits and network setup.
 - `build.go` (108): Builds an image from a generated Dockerfile through the Engine API (decision 036).
 - `build_test.go` (112): Tests building an image from a generated Dockerfile, against a fake daemon and a real one.
 - `docker_test.go` (119): Tests the Docker backend against a real Docker daemon.

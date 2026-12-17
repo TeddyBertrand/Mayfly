@@ -136,6 +136,14 @@ All settings come from `MAYFLY_*` environment variables (decision 003). Secrets 
 - Depends on: nothing internal, on purpose, so every other package may import `config`.
 - Failure: startup error.
 
+### `internal/proxy`
+
+**`internal/proxy/`** (`proxy.go`, `go.go`, `npm.go`, `pypi.go`)
+- Purpose: one file per package proxy, which registers itself with its setting name and worker variables; see [adding a proxy](adding-a-proxy.md).
+- Key: `Settings` (the names `cmd/mayfly` hands to `LoadProvisioner`) and `WorkerEnv` (the variables it hands to the Docker backend), so neither `config` nor `docker` names a proxy.
+- Called by: `cmd/mayfly`.
+- Depends on: nothing internal.
+
 ### `internal/receiver`
 
 **`internal/receiver/receiver.go`**
