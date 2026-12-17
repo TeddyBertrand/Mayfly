@@ -106,7 +106,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `healthcheck.go` (63): The --healthcheck flag: asks the running server's /healthz, for the container healthcheck.
 - `healthcheck_test.go` (51): Tests the health URL built from the listen address and that only a 200 answer is healthy.
 - `instance.go` (21): Generates the random instance ID that lets the reaper tell a process's workers from orphans.
-- `main.go` (155): Command mayfly runs the receiver and the provisioner in one process.
+- `main.go` (156): Command mayfly runs the receiver and the provisioner in one process.
 - `main_test.go` (31): Tests the version flags of the mayfly command.
 - `version.go` (22): The release version, set at build time, and the --version flag that prints it.
 
@@ -333,10 +333,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/proxy/
 
+- `cargo.go` (22): Points Cargo at the crate proxy with a config file, since no environment variable can.
 - `go.go` (11): Points Go at the module proxy.
 - `npm.go` (11): Points npm at the registry proxy.
-- `proxy.go` (49): Package proxy defines each package proxy workers can use in one file and registers them all here.
-- `proxy_test.go` (49): Tests the worker variables of the proxies and the registry.
+- `proxy.go` (62): Package proxy defines each package proxy workers can use in one file and registers them all here.
+- `proxy_test.go` (61): Tests the worker variables of the proxies and the registry.
 - `pypi.go` (27): Points pip and uv at the PyPI proxy.
 - `template.go` (17): Template for a new package proxy: copy it and follow docs/adding-a-proxy.md.
 
