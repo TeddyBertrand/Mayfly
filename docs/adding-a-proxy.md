@@ -1,10 +1,10 @@
 # Adding a package proxy
 
-A package proxy keeps what workers download, so the next job gets it from the host ([decisions 030 and 044](design-decisions.md)). Go, npm and PyPI have one. Every proxy is optional and off by default.
+A package proxy keeps what workers download, so the next job gets it from the host ([decisions 030 and 044](design-decisions.md)). Go, npm, PyPI and Rust crates have one. Every proxy is optional and off by default.
 
 ## Check that it fits
 
-The package manager must take the proxy URL from environment variables. One that needs a config file in the worker also needs changes to the worker image or the Docker backend.
+The package manager takes the proxy URL from environment variables (`WorkerEnv`) or, if it cannot, from a config file under the runner's home (`WorkerFiles`, as `proxy/cargo.go` does for Cargo). Mayfly writes that file into each worker before it starts, so no image changes.
 
 A job must not be able to change what another job downloads through the proxy. Choosing the proxy software is a new dependency, so record that decision first.
 

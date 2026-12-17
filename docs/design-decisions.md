@@ -670,3 +670,20 @@ Each entry records one decision, the options considered and the consequences. En
   - **Variables confirmed.** pip ignores a plain-HTTP index without `PIP_TRUSTED_HOST` and then finds no package, so Mayfly sets both. The index URL is `http://pypi-proxy:5000/index/`.
   - **A cold proxy is slower than no proxy** (106-111 s against 60-75 s), because proxpi fetches a whole file into its cache before serving it; a warm one takes 19 s. The gain exists only for packages a previous job already pulled, so it is off by default, and the switch should wait for a host that runs the same Python dependencies repeatedly.
   - **Hardening.** The container runs read-only with every capability dropped, as the other proxies do, and still starts and serves. It runs as root inside the container, as the image provides.
+
+## 045. nginx as the Rust crate proxy, with Cargo's config written into each worker
+- **Date:** 2026-12-17
+- **Status:** accepted
+- **Context:** #247. Go, npm and PyPI have a proxy on the host; Rust has none, so every job downloads its crates from crates.io. Cargo 1.100.1 was tested first: it ignores environment variables that replace the crates.io source, and obeys the same settings in a config file.
+- **Options considered:**
+  - **Proxy.** A: nginx with a short config, caching the sparse index and crate files; a few dozen lines to own, and it can only fetch. B: `crates-io-proxy`, a 5 MB image that used 4 MB of memory in a test against nginx's 50 MB; its cache has no size limit, it writes files straight to their final path, it refuses crates of 16 MiB or more, and its last release is from 2025-02. C: Kellnr, a maintained private registry with a crates.io proxy, which also brings publishing and more to secure.
+  - **Pointing Cargo at it.** A: the Docker backend writes `~/.cargo/config.toml` into each worker before it starts, which works with any worker image. B: the worker image writes it at startup, which only works with Mayfly's own image.
+  - **Switch.** Its own Compose profile (`cargo`) and Terraform variable, off by default, as in 044.
+- **Decision:** nginx (the unprivileged image) and A, the owner's choices. The setting is `MAYFLY_CARGO_INDEX_URL`.
+- **Consequences:**
+  - A job cannot shape what others download: only `GET` is served, the job's request headers are not forwarded, crates.io's certificates are checked, and Cargo checks each crate against its checksum.
+  - If the proxy is down, Cargo fails instead of falling back to crates.io.
+  - `cargo publish` in a job then needs `--registry crates-io`, as Cargo requires with a replaced source (from its documentation, not tested).
+  - A workflow that writes its own `~/.cargo/config.toml` replaces Mayfly's and bypasses the proxy.
+  - The cache is capped at 2 GiB and the container at 128 MB.
+- **Measured (2026-12-17), locally, not on Azure:** `cargo fetch` of fd's 129 crates took 22.1 s from crates.io, 21.8 s through an empty proxy (three runs) and 1.2 s through a warm one. An earlier direct run took 61.5 s, so the network here varies a lot, and the gain on a cloud host is expected to be much smaller.
