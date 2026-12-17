@@ -519,6 +519,12 @@ Each entry records one decision, the options considered and the consequences. En
   - **The eviction pass** runs at startup and then hourly, drops toolchains and actions whose `last_seen` is older than `MAYFLY_LEARNED_EVICT_AFTER` (default 72h, `0` turns eviction off), and wakes the rebaker, so the next bake omits them after the usual quiet period.
   - **Old worker images.** A worker image without the toolchain report would make every toolchain look unused. The toolchain clock therefore starts only once a report has been seen, and entries get `last_seen = now` at that moment.
   - **Not verified against a live job yet:** that the hook's `PATH` holds the tool cache entries on a real run; the runner side is checked by the benchmark (#220).
+- **Update (2026-12-17), Rust toolchains (#246):** Rust is installed by `rustup` outside the tool cache, so it leaves no marker. Options for how to learn it: **A.** from the hook's report of `rustup`'s default toolchain, which also keeps it from eviction; **B.** from new toolchain folders in the finished container, which would also catch a project that only has `rust-toolchain.toml`, but such a job leaves no default, so the toolchain would be evicted and learned again in a loop. Chosen with the owner: A. Tested with `rustup` 1.29.3 first:
+  - **The channel is baked under the name the job asks for.** A toolchain installed as `1.100.1` is downloaded again by a job asking for `stable`, and the reverse. `stable` and `X.Y.Z` are learned; nightly and beta are not.
+  - **A new stable release changes the image.** The build looks up the current version and asserts it in the Dockerfile, so the text, and the tag, change with a release. It is picked up at the next rebuild of that repository, not on the day of the release.
+  - **No default is set in the image** (`rustup default none`), so a default after a job means the job selected it.
+  - **`rustup` runs as the runner user** in the build, so no `chown` copies the files into a second layer.
+  - **Limits:** a toolchain chosen only by `rust-toolchain.toml` or a directory override is not learned, components and extra targets are still downloaded by the job, and each toolchain takes several hundred MB.
 
 ## 037. Draw the benchmark page's charts as SVG from Go templates
 - **Date:** 2026-12-07
