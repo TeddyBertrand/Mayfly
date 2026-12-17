@@ -1,8 +1,9 @@
-# Builds and publishes a release from VERSION when it lands on main (decision 010).
+# Builds and publishes a release from VERSION on main, or candidate images from dev.
 name: release
 
 # Publishes v<VERSION> on push to main when that tag does not exist yet (decision 010).
 # Pull requests that touch release inputs run the build as a dry run and publish nothing.
+# A manual run on dev with rc_version publishes X.Y.Z-rc.N images only (decision 046).
 on:
   push:
     branches: [main]
@@ -10,12 +11,18 @@ on:
     paths:
       - VERSION
       - scripts/build-release.sh
+      - scripts/check-rc-version.sh
       - .github/workflows/release.yml
       - cmd/**
       - Dockerfile
       - .dockerignore
       - images/**
   workflow_dispatch:
+    inputs:
+      rc_version:
+        description: "Release candidate to publish from dev, such as 1.2.0-rc.1; empty runs a dry run."
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -30,6 +37,12 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       exists: ${{ steps.version.outputs.exists }}
+      push_images: ${{ steps.images.outputs.push }}
+      image_version: ${{ steps.images.outputs.version }}
+      image_latest: ${{ steps.images.outputs.latest }}
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v4
 
@@ -51,6 +64,44 @@ jobs:
           echo "exists=$exists" >> "$GITHUB_OUTPUT"
           echo "version $tag, tag exists: $exists"
 
+      - if: inputs.rc_version != ''
+        uses: docker/setup-buildx-action@v3
+
+      - if: inputs.rc_version != ''
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Only a release moves latest; a candidate publishes its own tag and nothing else.
+      - name: Decide which images to publish
+        id: images
+        env:
+          RC_VERSION: ${{ inputs.rc_version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          EXISTS: ${{ steps.version.outputs.exists }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          version="${TAG#v}"
+          push=false
+          latest=false
+          if [ -n "$RC_VERSION" ]; then
+            image="ghcr.io/${GITHUB_REPOSITORY,,}"
+            ./scripts/check-rc-version.sh "$RC_VERSION" "$REF" "$image" "$image-worker"
+            version="$RC_VERSION"
+            push=true
+          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ] && [ "$EXISTS" = false ]; then
+            push=true
+            latest=true
+          fi
+          {
+            echo "version=$version"
+            echo "push=$push"
+            echo "latest=$latest"
+          } >> "$GITHUB_OUTPUT"
+
       - run: make test
 
       - name: Build release archives
@@ -71,11 +122,16 @@ jobs:
           EXISTS: ${{ steps.version.outputs.exists }}
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
+          PUSH: ${{ steps.images.outputs.push }}
+          LATEST: ${{ steps.images.outputs.latest }}
+          IMAGE_VERSION: ${{ steps.images.outputs.version }}
         run: |
           {
             echo "## Release $TAG"
-            if [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ] && [ "$EXISTS" = false ]; then
+            if [ "$LATEST" = true ]; then
               echo "Will publish."
+            elif [ "$PUSH" = true ]; then
+              echo "Candidate $IMAGE_VERSION: images only, no tag, no GitHub Release, latest unchanged."
             elif [ "$EXISTS" = true ]; then
               echo "Tag already exists: nothing to publish."
             else
@@ -100,7 +156,7 @@ jobs:
       contents: read
       packages: write
     env:
-      PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.exists == 'false' }}
+      PUSH: ${{ needs.build.outputs.push_images }}
     steps:
       - uses: actions/checkout@v4
 
@@ -116,11 +172,14 @@ jobs:
       - name: Compute image tags
         id: tags
         env:
-          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.image_version }}
+          LATEST: ${{ needs.build.outputs.image_latest }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-          echo "tags=$image:${TAG#v},$image:latest" >> "$GITHUB_OUTPUT"
+          tags="$image:$VERSION"
+          if [ "$LATEST" = true ]; then tags="$tags,$image:latest"; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
 
       - uses: docker/build-push-action@v6
         with:
@@ -141,7 +200,7 @@ jobs:
       contents: read
       packages: write
     env:
-      PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.exists == 'false' }}
+      PUSH: ${{ needs.build.outputs.push_images }}
     steps:
       - uses: actions/checkout@v4
 
@@ -157,10 +216,13 @@ jobs:
       - name: Compute image tags
         id: tags
         env:
-          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.image_version }}
+          LATEST: ${{ needs.build.outputs.image_latest }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}-worker"
-          echo "tags=$image:${TAG#v},$image:latest" >> "$GITHUB_OUTPUT"
+          tags="$image:$VERSION"
+          if [ "$LATEST" = true ]; then tags="$tags,$image:latest"; fi
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
 
       - uses: docker/build-push-action@v6
         with:

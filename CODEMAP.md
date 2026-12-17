@@ -42,7 +42,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `ci.yml` (34): CI: lint, format check, tests, build and the code map check on pushes and pull requests.
 - `close-issues.yml` (43): Closes the issues named by a closing keyword in a pull request merged into dev.
-- `release.yml` (195): Builds and publishes a release from VERSION when it lands on main (decision 010).
+- `release.yml` (257): Builds and publishes a release from VERSION on main, or candidate images from dev.
 
 ## bench/
 
@@ -408,6 +408,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## scripts/
 
 - `build-release.sh` (34): Build release archives of mayfly for every target into OUT_DIR (default dist/).
+- `check-rc-version.sh` (33): Refuse a release candidate that is misnamed, not from dev, already released or already published.
 - `classic-runner.sh` (71): Register and start, or stop and unregister, the stock self-hosted runner used as a benchmark baseline.
 - `compose-dev.sh` (54): Start the Compose deploy with the cloudflared tunnel and point the App webhook at it.
 - `dev.sh` (94): Run Mayfly locally behind a cloudflared quick tunnel.
