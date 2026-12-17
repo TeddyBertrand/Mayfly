@@ -326,6 +326,14 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `state.go` (214): The worker lifecycle states and the transitions allowed between them.
 - `state_test.go` (213): Tests every state transition and the cancel cases of the worker state machine.
 
+## internal/proxy/
+
+- `go.go` (11): Points Go at the module proxy.
+- `npm.go` (11): Points npm at the registry proxy.
+- `proxy.go` (49): Package proxy defines each package proxy workers can use in one file and registers them all here.
+- `proxy_test.go` (49): Tests the worker variables of the proxies and the registry.
+- `pypi.go` (27): Points pip and uv at the PyPI proxy.
+
 ## internal/reaper/
 
 - `github_test.go` (173): Tests how the reaper treats stale runner registrations, including the stale window.
