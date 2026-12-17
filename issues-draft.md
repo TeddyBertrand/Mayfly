@@ -645,7 +645,7 @@ First release under the 1.x contract: learned worker images, the optional PyPI p
 
 ### **done** [ci] Pre-release images for testing on Azure (#213)
 Images are only published from `main` (decision 023), so testing an unreleased image on Azure, such as the next 1.x candidate before it is tagged, needs a manual workaround. Add a `workflow_dispatch` that publishes `X.Y.Z-rc.N` images from `dev`, never tagged `latest`.
-- [ ] Pre-release images published from `dev` on demand, never tagged `latest`
+- [x] Pre-release images published from `dev` on demand, never tagged `latest`
 - [x] Release docs explain when to cut one
 - [x] Decision 023's open point closed
 
