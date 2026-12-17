@@ -280,6 +280,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `node_test.go` (31): Tests the Node source against a fake nodejs.org release folder.
 - `python.go` (58): Finds Python builds in GitHub's python-versions manifest, which publishes no checksums.
 - `python_test.go` (31): Tests the Python source against a fake GitHub manifest.
+- `rust.go` (86): Finds rustup-init and the release behind a Rust version on static.rust-lang.org.
+- `rust_test.go` (41): Tests the Rust source against a fake static.rust-lang.org.
 - `source.go` (90): Package source finds the official download of a toolchain version, one file per tool.
 - `source_test.go` (46): Shared test helpers for the source package: a fake download server and the lookup-failure check.
 - `template.go` (40): Template for a new tool's download lookup: copy it, drop the build tag and adapt the URLs.
@@ -289,6 +291,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `go.go` (18): Defines how Go toolchains are downloaded, checked and installed.
 - `node.go` (18): Defines how Node toolchains are downloaded, checked and installed.
 - `python.go` (31): Defines how Python toolchains are downloaded and installed, without a checksum to check.
+- `rust.go` (50): Defines how Rust toolchains are learned from the hook's report and installed with rustup.
 - `template.go` (22): Template for a new learned tool: copy it and follow docs/adding-a-learned-tool.md.
 - `tool.go` (99): Package tool defines each learned toolchain in one file and registers them all in one place.
 - `tool_test.go` (41): Tests that every tool file registers itself and that a name cannot be taken twice.
