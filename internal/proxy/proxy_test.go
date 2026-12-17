@@ -29,10 +29,22 @@ func TestWorkerEnv(t *testing.T) {
 	}
 }
 
+// TestWorkerFiles checks the Cargo config, and that no file is written without its proxy.
+func TestWorkerFiles(t *testing.T) {
+	got := WorkerFiles(map[string]string{"MAYFLY_CARGO_INDEX_URL": "http://cargo-proxy:8080/index/"})
+	want := "[source.crates-io]\nreplace-with = \"mayfly\"\n\n[source.mayfly]\nregistry = \"sparse+http://cargo-proxy:8080/index/\"\n"
+	if len(got) != 1 || got[".cargo/config.toml"] != want {
+		t.Errorf("WorkerFiles = %q", got)
+	}
+	if got := WorkerFiles(map[string]string{"MAYFLY_GO_PROXY_URL": "http://goproxy:3000/"}); len(got) != 0 {
+		t.Errorf("WorkerFiles without the crate proxy = %q, want none", got)
+	}
+}
+
 // TestRegistry checks that every registered proxy is complete, so a new one needs no edit here.
 func TestRegistry(t *testing.T) {
 	for _, setting := range Settings() {
-		if def := registry[setting]; def.Setting != setting || def.WorkerEnv == nil {
+		if def := registry[setting]; def.Setting != setting || def.WorkerEnv == nil && def.WorkerFiles == nil {
 			t.Errorf("%s is incomplete", setting)
 		}
 	}

@@ -116,6 +116,12 @@ variable "pypi_proxy_enabled" {
   default     = false
 }
 
+variable "cargo_proxy_enabled" {
+  description = "Run the Rust crate proxy and point Cargo in workers at it (decision 045); needs mayfly_version 1.2.0 or later."
+  type        = bool
+  default     = false
+}
+
 variable "host_hourly_price" {
   description = "What the VM costs per hour in US dollars (MAYFLY_HOST_HOURLY_PRICE, decision 034), for the dashboard's cost per job; 0 leaves it blank. The default is Standard_B2als_v2 on Linux, pay as you go, about 0.039-0.043 in nearby European regions on 2026-11-29. Needs mayfly_version 1.0.0 or later."
   type        = number

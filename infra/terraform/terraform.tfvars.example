@@ -16,6 +16,9 @@ app_id           = "123456"
 # PyPI proxy for pip and uv in workers (off by default, decision 044).
 # pypi_proxy_enabled = true
 
+# Rust crate proxy for Cargo in workers (off by default, decision 045).
+# cargo_proxy_enabled = true
+
 # Worker scratch directories in memory (on by default at 1500m, decision 043); "0" keeps them on disk.
 # worker_tmpfs_size = "1500m"
 

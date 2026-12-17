@@ -115,6 +115,7 @@ func run(logger *slog.Logger) error {
 		CacheURL: pcfg.CacheURL, TmpfsBytes: pcfg.TmpfsBytes,
 		Limits:   docker.Limits{MemoryBytes: pcfg.WorkerMemoryBytes, NanoCPUs: pcfg.WorkerNanoCPUs, Pids: int64(pcfg.WorkerPids)},
 		ProxyEnv: proxy.WorkerEnv(pcfg.ProxyURLs),
+		Files:    proxy.WorkerFiles(pcfg.ProxyURLs),
 		Timeout:  pcfg.WorkerTimeout + pcfg.PoolIdleTimeout, Owner: instance, Metrics: m,
 		Observer: learner,
 	}, logger)

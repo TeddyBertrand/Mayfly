@@ -105,9 +105,10 @@ resource "azurerm_linux_virtual_machine" "host" {
   disable_password_authentication = true
   network_interface_ids           = [azurerm_network_interface.host.id]
   custom_data = base64encode(templatefile("${path.module}/cloud-init.yaml", {
-    vnet_cidr      = var.vnet_cidr
-    admin_username = var.admin_username
-    compose_yaml   = file("${path.module}/../../compose.yaml")
+    vnet_cidr          = var.vnet_cidr
+    admin_username     = var.admin_username
+    compose_yaml       = file("${path.module}/../../compose.yaml")
+    cargo_proxy_config = base64gzip(file("${path.module}/../cargo-proxy/nginx.conf"))
     # Gzipped so a large dashboard stays under Azure's 64 KB custom_data limit (decision 021).
     observability_files = {
       for f in fileset("${path.module}/../observability", "**") :
@@ -116,11 +117,12 @@ resource "azurerm_linux_virtual_machine" "host" {
     key_vault_uri = data.azurerm_key_vault.secrets.vault_uri
     domain        = azurerm_public_ip.host.fqdn
     env = {
-      COMPOSE_PROFILES            = join(",", compact(["cloud", var.cache_enabled ? "cache" : "", var.package_proxy_enabled ? "proxy" : "", var.pypi_proxy_enabled ? "pypi" : ""]))
+      COMPOSE_PROFILES            = join(",", compact(["cloud", var.cache_enabled ? "cache" : "", var.package_proxy_enabled ? "proxy" : "", var.pypi_proxy_enabled ? "pypi" : "", var.cargo_proxy_enabled ? "cargo" : ""]))
       MAYFLY_CACHE_URL            = var.cache_enabled ? "http://cache:3000/" : ""
       MAYFLY_GO_PROXY_URL         = var.package_proxy_enabled ? "http://goproxy:3000/" : ""
       MAYFLY_NPM_REGISTRY_URL     = var.package_proxy_enabled ? "http://npm-proxy:4873/" : ""
       MAYFLY_PYPI_INDEX_URL       = var.pypi_proxy_enabled ? "http://pypi-proxy:5000/index/" : ""
+      MAYFLY_CARGO_INDEX_URL      = var.cargo_proxy_enabled ? "http://cargo-proxy:8080/index/" : ""
       MAYFLY_WORKER_TMPFS_SIZE    = var.worker_tmpfs_size
       MAYFLY_HOST_TAG             = var.host_tag
       MAYFLY_TRUSTED_PUBLIC_REPOS = var.trusted_public_repos

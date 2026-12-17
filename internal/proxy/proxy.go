@@ -10,8 +10,10 @@ import (
 type Definition struct {
 	// Setting is the MAYFLY_* variable that holds the proxy's URL; unset keeps the public source.
 	Setting string
-	// WorkerEnv returns the variables that point a worker's tools at proxyURL.
+	// WorkerEnv returns the variables that point a worker's tools at proxyURL; nil when variables cannot.
 	WorkerEnv func(proxyURL string) []string
+	// WorkerFiles returns the config files, by path under the runner's home, that do it instead; nil for none.
+	WorkerFiles func(proxyURL string) map[string]string
 }
 
 // registry holds the proxies by setting name. Each proxy's file adds itself from an init function.
@@ -34,11 +36,22 @@ func Settings() []string {
 func WorkerEnv(urls map[string]string) []string {
 	var env []string
 	for _, setting := range Settings() {
-		if u := urls[setting]; u != "" {
-			env = append(env, registry[setting].WorkerEnv(u)...)
+		if u, def := urls[setting], registry[setting]; u != "" && def.WorkerEnv != nil {
+			env = append(env, def.WorkerEnv(u)...)
 		}
 	}
 	return env
+}
+
+// WorkerFiles returns the worker config files of the proxies that have a URL in urls, by path under the runner's home.
+func WorkerFiles(urls map[string]string) map[string]string {
+	files := map[string]string{}
+	for _, setting := range Settings() {
+		if u, def := urls[setting], registry[setting]; u != "" && def.WorkerFiles != nil {
+			maps.Copy(files, def.WorkerFiles(u))
+		}
+	}
+	return files
 }
 
 // oneVariable returns a WorkerEnv for a tool that takes the proxy URL in a single variable.

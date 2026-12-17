@@ -57,6 +57,8 @@ services:
       MAYFLY_NPM_REGISTRY_URL: ${MAYFLY_NPM_REGISTRY_URL:-}
       # Set to http://pypi-proxy:5000/index/ with the pypi profile on (decision 044); empty keeps the public index.
       MAYFLY_PYPI_INDEX_URL: ${MAYFLY_PYPI_INDEX_URL:-}
+      # Set to http://cargo-proxy:8080/index/ with the cargo profile on (decision 045); empty keeps crates.io.
+      MAYFLY_CARGO_INDEX_URL: ${MAYFLY_CARGO_INDEX_URL:-}
       # What the host costs per hour in US dollars, for the dashboard's cost per job (decision 034); empty leaves it blank.
       MAYFLY_HOST_HOURLY_PRICE: ${MAYFLY_HOST_HOURLY_PRICE:-}
       # Public repositories served while they require approval for every outside contributor's workflow (decision 035).
@@ -205,6 +207,23 @@ services:
     # Measured 55 MB of process memory with a 590 MB wheel cached; the rest was page cache (decision 044).
     mem_limit: 256m
 
+  # Crate proxy for workers (decision 045), reached as http://cargo-proxy:8080/index/; its own profile, off by default.
+  cargo-proxy:
+    profiles: [cargo]
+    image: nginxinc/nginx-unprivileged:1.30.6-alpine
+    restart: unless-stopped
+    volumes:
+      - ./infra/cargo-proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - cargo_proxy_data:/var/cache/nginx
+    networks: [workers]
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 128m
+
   # Dashboards from the repo; loopback only, reached on the VM through an SSH tunnel (decision 021).
   grafana:
     image: grafana/grafana:13.3.0
@@ -294,6 +313,7 @@ volumes:
   goproxy_data:
   npm_proxy_data:
   pypi_proxy_data:
+  cargo_proxy_data:
 
 networks:
   # Created by mayfly on first use, or by scripts/classic-runner.sh; external so Compose never deletes it.

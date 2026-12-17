@@ -18,7 +18,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
-- `compose.yaml` (308): Mayfly deploy unit (issue #80, decisions 014 and 015).
+- `compose.yaml` (328): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
 - `issues-draft.md` (719): Mayfly: issue drafts
 
@@ -106,7 +106,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `healthcheck.go` (63): The --healthcheck flag: asks the running server's /healthz, for the container healthcheck.
 - `healthcheck_test.go` (51): Tests the health URL built from the listen address and that only a 200 answer is healthy.
 - `instance.go` (21): Generates the random instance ID that lets the reaper tell a process's workers from orphans.
-- `main.go` (155): Command mayfly runs the receiver and the provisioner in one process.
+- `main.go` (156): Command mayfly runs the receiver and the provisioner in one process.
 - `main_test.go` (31): Tests the version flags of the mayfly command.
 - `version.go` (22): The release version, set at build time, and the --version flag that prints it.
 
@@ -123,11 +123,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `adding-a-learned-tool.md` (47): Adding a learned tool
 - `adding-a-proxy.md` (27): Adding a package proxy
 - `architecture.md` (409): Architecture, file by file
-- `benchmarks.md` (531): Benchmarks
+- `benchmarks.md` (533): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (672): Design decisions
-- `design-overview.md` (82): Design overview
+- `design-decisions.md` (689): Design decisions
+- `design-overview.md` (83): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
 - `local-dev.md` (217): Local development
@@ -157,6 +157,10 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `bootstrap.sh` (140): Create the long-lived resources once (decisions 014 and 017): the Terraform state backend and the Key Vault holding t...
 
+## infra/cargo-proxy/
+
+- `nginx.conf` (80)
+
 ## infra/observability/grafana/dashboards/
 
 - `mayfly.json` (457)
@@ -177,12 +181,12 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `.terraform.lock.hcl` (22): This file is maintained automatically by "terraform init".
 - `backend.tf` (7): Partial config: the account and container come from backend.hcl, written by infra/bootstrap/bootstrap.sh.
-- `cloud-init.yaml` (123): cloud-config Host bootstrap: Docker, the worker egress rules (decision 016) and the Compose deploy with secrets from...
-- `main.tf` (173): The Azure host: network, firewall, public IP, VM and its access to the key vault.
+- `cloud-init.yaml` (127): cloud-config Host bootstrap: Docker, egress rules and the Compose deploy (decisions 016, 017).
+- `main.tf` (175): The Azure host: network, firewall, public IP, VM and its access to the key vault.
 - `outputs.tf` (21): Values printed after apply: the host's address, DNS name, webhook URL and SSH command.
 - `providers.tf` (13): Provider settings for Azure (azurerm).
-- `terraform.tfvars.example` (31): Copy to terraform.tfvars (gitignored).
-- `variables.tf` (221): Input variables of the host: region, size, access, names and the Mayfly settings it runs with.
+- `terraform.tfvars.example` (34): Copy to terraform.tfvars (gitignored).
+- `variables.tf` (227): Input variables of the host: region, size, access, names and the Mayfly settings it runs with.
 - `versions.tf` (12): Required Terraform and provider versions.
 
 ## internal/bench/
@@ -333,10 +337,11 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/proxy/
 
+- `cargo.go` (22): Points Cargo at the crate proxy with a config file, since no environment variable can.
 - `go.go` (11): Points Go at the module proxy.
 - `npm.go` (11): Points npm at the registry proxy.
-- `proxy.go` (49): Package proxy defines each package proxy workers can use in one file and registers them all here.
-- `proxy_test.go` (49): Tests the worker variables of the proxies and the registry.
+- `proxy.go` (62): Package proxy defines each package proxy workers can use in one file and registers them all here.
+- `proxy_test.go` (61): Tests the worker variables of the proxies and the registry.
 - `pypi.go` (27): Points pip and uv at the PyPI proxy.
 - `template.go` (17): Template for a new package proxy: copy it and follow docs/adding-a-proxy.md.
 
@@ -374,7 +379,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 ## internal/worker/docker/
 
-- `backend.go` (264): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
+- `backend.go` (272): The Docker backend: runs each worker as a container, reads its disk changes, then removes it.
 - `backend_test.go` (419): Tests the Docker backend's call order, container spec, resource limits and network setup.
 - `build.go` (108): Builds an image from a generated Dockerfile through the Engine API (decision 036).
 - `build_test.go` (112): Tests building an image from a generated Dockerfile, against a fake daemon and a real one.
@@ -392,6 +397,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `retry_test.go` (79): Tests that the Backend retries container setup after Docker daemon server errors.
 - `tmpfs.go` (58): In-memory (tmpfs) worker directories: how a memory budget is split between them (decision 029).
 - `tmpfs_test.go` (51): Tests the tmpfs budget split, the off switch and that the baked toolchain cache is never hidden.
+- `write.go` (84): Writes config files into a created worker through the Engine API's archive endpoint.
+- `write_test.go` (70): Tests writing config files into a worker; the live part needs MAYFLY_DOCKER_TEST=1.
 
 ## internal/workflow/
 

@@ -1,5 +1,5 @@
 #cloud-config
-# Host bootstrap: Docker, the worker egress rules (decision 016) and the Compose deploy with secrets from Key Vault (decision 017).
+# Host bootstrap: Docker, egress rules and the Compose deploy (decisions 016, 017).
 package_update: true
 package_upgrade: true
 packages:
@@ -11,6 +11,10 @@ packages:
 write_files:
   - path: /opt/mayfly/compose.yaml
     content: ${jsonencode(compose_yaml)}
+  # The crate proxy's config, at the path compose.yaml mounts it from (decision 045).
+  - path: /opt/mayfly/infra/cargo-proxy/nginx.conf
+    encoding: gz+b64
+    content: ${cargo_proxy_config}
   # Prometheus and Grafana config at the same relative paths as in the repo, so compose.yaml mounts them unchanged (decision 021).
 %{ for path, content in observability_files ~}
   - path: /opt/mayfly/infra/observability/${path}
