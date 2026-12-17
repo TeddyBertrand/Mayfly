@@ -87,11 +87,8 @@ type ProvisionerConfig struct {
 	WorkerMemoryBytes int64
 	WorkerNanoCPUs    int64
 	WorkerPids        int
-	// GoProxyURL and NPMRegistryURL are the package proxies workers download from (decision 030); empty keeps the public ones.
-	GoProxyURL     string
-	NPMRegistryURL string
-	// PyPIIndexURL is the PyPI proxy pip and uv download from (decision 044); empty keeps the public index.
-	PyPIIndexURL string
+	// ProxyURLs holds the package proxies workers download from, by setting name; an unset one is absent.
+	ProxyURLs map[string]string
 	// TrustedPublicRepos are public repositories served while they require approval for every outside
 	// contributor's workflow (decision 035); every other public repository is refused.
 	TrustedPublicRepos []string
@@ -109,8 +106,8 @@ type ProvisionerConfig struct {
 
 // LoadProvisioner reads the provisioner settings through getenv and readFile, applying defaults
 // and returning an error on missing or invalid values. version is the binary's release version,
-// which picks the default worker image.
-func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, error), version string) (ProvisionerConfig, error) {
+// which picks the default worker image. proxySettings names the variables that hold a package proxy's URL.
+func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, error), version string, proxySettings []string) (ProvisionerConfig, error) {
 	app, err := LoadGitHubApp(getenv, readFile)
 	if err != nil {
 		return ProvisionerConfig{}, err
@@ -151,14 +148,8 @@ func LoadProvisioner(getenv func(string) string, readFile func(string) ([]byte, 
 	if cfg.CacheURL, err = parseServiceURL(getenv("MAYFLY_CACHE_URL")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_CACHE_URL: %w", err)
 	}
-	if cfg.GoProxyURL, err = parseServiceURL(getenv("MAYFLY_GO_PROXY_URL")); err != nil {
-		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_GO_PROXY_URL: %w", err)
-	}
-	if cfg.NPMRegistryURL, err = parseServiceURL(getenv("MAYFLY_NPM_REGISTRY_URL")); err != nil {
-		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_NPM_REGISTRY_URL: %w", err)
-	}
-	if cfg.PyPIIndexURL, err = parseServiceURL(getenv("MAYFLY_PYPI_INDEX_URL")); err != nil {
-		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_PYPI_INDEX_URL: %w", err)
+	if cfg.ProxyURLs, err = parseProxyURLs(getenv, proxySettings); err != nil {
+		return ProvisionerConfig{}, err
 	}
 	if cfg.WorkerMemoryBytes, err = parseByteSize(getenv("MAYFLY_WORKER_MEMORY")); err != nil {
 		return ProvisionerConfig{}, fmt.Errorf("MAYFLY_WORKER_MEMORY: %w", err)
@@ -263,6 +254,25 @@ func parseCPUs(v string) (int64, error) {
 		return 0, fmt.Errorf("must be a positive number of CPUs such as 1.5, got %q", v)
 	}
 	return int64(nanos), nil
+}
+
+// parseProxyURLs reads and checks the URL of every proxy setting, returning only the ones that are set.
+func parseProxyURLs(getenv func(string) string, settings []string) (map[string]string, error) {
+	var urls map[string]string
+	for _, setting := range settings {
+		u, err := parseServiceURL(getenv(setting))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", setting, err)
+		}
+		if u == "" {
+			continue
+		}
+		if urls == nil {
+			urls = map[string]string{}
+		}
+		urls[setting] = u
+	}
+	return urls, nil
 }
 
 // parseServiceURL checks that v is an absolute http(s) URL with no query, and returns it with

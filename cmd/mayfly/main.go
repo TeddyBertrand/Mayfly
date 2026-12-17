@@ -17,6 +17,7 @@ import (
 	"github.com/TeddyBertrand/Mayfly/internal/metrics"
 	"github.com/TeddyBertrand/Mayfly/internal/ops"
 	"github.com/TeddyBertrand/Mayfly/internal/provisioner"
+	"github.com/TeddyBertrand/Mayfly/internal/proxy"
 	"github.com/TeddyBertrand/Mayfly/internal/receiver"
 	"github.com/TeddyBertrand/Mayfly/internal/worker/docker"
 )
@@ -84,7 +85,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	pcfg, err := config.LoadProvisioner(os.Getenv, os.ReadFile, version)
+	pcfg, err := config.LoadProvisioner(os.Getenv, os.ReadFile, version, proxy.Settings())
 	if err != nil {
 		return err
 	}
@@ -112,9 +113,9 @@ func run(logger *slog.Logger) error {
 	backend := docker.New(docker.Options{
 		Socket: pcfg.Docker.Socket, Image: pcfg.WorkerImage, Network: pcfg.WorkerNetwork,
 		CacheURL: pcfg.CacheURL, TmpfsBytes: pcfg.TmpfsBytes,
-		Limits:     docker.Limits{MemoryBytes: pcfg.WorkerMemoryBytes, NanoCPUs: pcfg.WorkerNanoCPUs, Pids: int64(pcfg.WorkerPids)},
-		GoProxyURL: pcfg.GoProxyURL, NPMRegistryURL: pcfg.NPMRegistryURL, PyPIIndexURL: pcfg.PyPIIndexURL,
-		Timeout: pcfg.WorkerTimeout + pcfg.PoolIdleTimeout, Owner: instance, Metrics: m,
+		Limits:   docker.Limits{MemoryBytes: pcfg.WorkerMemoryBytes, NanoCPUs: pcfg.WorkerNanoCPUs, Pids: int64(pcfg.WorkerPids)},
+		ProxyEnv: proxy.WorkerEnv(pcfg.ProxyURLs),
+		Timeout:  pcfg.WorkerTimeout + pcfg.PoolIdleTimeout, Owner: instance, Metrics: m,
 		Observer: learner,
 	}, logger)
 	prov := provisioner.New(gh, backend, provisioner.Options{
