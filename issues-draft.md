@@ -613,7 +613,7 @@ A benchmark run lasts up to 1h30 and only shows log lines in a terminal, and set
 
 ## M9 - Measured gains on real workloads
 
-M8 measures Mayfly beyond the demo workloads. M9 uses those numbers: it sets the release rules for 1.x, then makes one bet on speed, chosen from the data. Mayfly stays a focused single-host system: one repository, one version, no test splitting, no core/agent split. Suggested order: #211 first, then #212 and #213, and #216 only if #211's breakdown shows compilation is a main cost; the final benchmark (#220) closes the milestone and is the only full benchmark run. Per-repository environment layers (#217) are already covered by the learned image per repository (#238).
+M8 measures Mayfly beyond the demo workloads. M9 uses those numbers: it sets the release rules for 1.x, then measures them in one final benchmark. Mayfly stays a focused single-host system: one repository, one version, no test splitting, no core/agent split. Suggested order: #211 first, then #212 and #213; the final benchmark (#220) closes the milestone and is the only full benchmark run. Per-repository environment layers (#217) are already covered by the learned image per repository (#238).
 
 ### **done** [bench] Real-repository benchmark with a step breakdown (#211)
 The brief sets the 30-50% target "on a real repo", but every published number comes from demo jobs of about 13 s, where only about 8 s of work is left to save. The eleven `cibench-*` real-project jobs (added in #210) are the workloads. Show how long each step takes on hosted and Mayfly, from one Quick look run of a few of them: the breakdown decides whether the Go build cache (#216) is worth building, so it comes early in M9. The publishable numbers come from the final benchmark (#220).
@@ -622,9 +622,12 @@ The brief sets the 30-50% target "on a real repo", but every published number co
 - [x] Recommendation written up from the breakdown: build #216 or not, with the compile share of each workload
 
 ### [bench] Final benchmark: every workload (#220)
-Benchmark runs are slow and cost GitHub minutes, so M8 and M9 build the tools and this issue runs the main comparison once, at the end of M9, from MayflyBench (#256 removed Mayfly's own `bench serve`): the demo and the eleven real-project jobs at the Publishable preset on hosted, classic and the final Mayfly release, the release before it as a reference. Two runs (A and B) of the main comparison, as before, so the numbers can be repeated.
+Benchmark runs are slow and cost GitHub minutes, so M8 and M9 build the tools and this issue runs the main comparison once, at the end of M9, from MayflyBench (#256 removed Mayfly's own `bench serve`): the demo and the eleven real-project jobs at the Publishable preset on hosted, classic and the final Mayfly release, the release before it as a reference. Two runs (A and B) of the main comparison, as before, so the numbers can be repeated. It also holds the measurements of the two Rust changes, on `fd`: the learned Rust toolchain (#246), compared with the release before it, and the crate proxy (#247) on and off. MayflyBench forces the proxies off, so it needs a way to turn one on, and it must wait for the learned image to be rebuilt after the warm-up.
 - [ ] Main comparison A and B recorded in `bench/results`, listed in `runs.json`
+- [ ] `fd` measured before and after Rust toolchain learning (#246), and a job seen learning it
+- [ ] `fd` measured with the crate proxy on and off (#247)
 - [ ] Hosted times checked against runner-benchmark's published GitHub-hosted numbers (CC BY 4.0, credited)
+- [ ] Go build cache (#216) decided from the compile times: build it or close it as not planned
 - [ ] `docs/benchmarks.md` and the README results updated
 - [ ] 0 failed jobs, or each failure explained
 
@@ -640,21 +643,14 @@ First release under the 1.x contract: learned worker images, the optional PyPI p
 - [ ] `dev` merged into `main` and v1.1.0 published
 - [ ] Published archives and images checked
 
-### [ci] Pre-release images for testing on Azure (#213)
+### **done** [ci] Pre-release images for testing on Azure (#213)
 Images are only published from `main` (decision 023), so testing an unreleased image on Azure, such as the next 1.x candidate before it is tagged, needs a manual workaround. Add a `workflow_dispatch` that publishes `X.Y.Z-rc.N` images from `dev`, never tagged `latest`.
 - [ ] Pre-release images published from `dev` on demand, never tagged `latest`
-- [ ] Release docs explain when to cut one
-- [ ] Decision 023's open point closed
+- [x] Release docs explain when to cut one
+- [x] Decision 023's open point closed
 
 ### **dropped** [worker] Default tmpfs is too small for real projects (#249)
 Closed as not planned: #250 already turned tmpfs back off by default (decision 043 updated), and the `cli` job passed with the default settings in 634 s. Sizing tmpfs from what jobs use is #258.
-
-### [infra] Go build cache through `GOCACHEPROG` (#216)
-Build this only if the real-repository benchmark (#211) shows compilation is a main cost; otherwise close it as not planned. Go can send its compile and test cache to an external program. Mayfly sets it through a worker environment variable, as it sets `GOPROXY`, so workflows do not change. Results are shared per compile step, not as whole tarballs, and across branches. Only default-branch runs may write; any job in the same repository may read.
-- [ ] Decision recorded: Go version required, existing tool or a small server in a third `cmd/`, how writes are scoped
-- [ ] Off by default, with a Compose profile and a Terraform switch
-- [ ] A job on a feature branch cannot write entries the default branch reads
-- [ ] Measured on the real repository and on `go-build`, on and off
 
 ### **done** [worker] Add a C compiler to the worker image (#244)
 Jobs that need a C compiler (`go test -race`, cgo, Rust and C/C++ builds) failed on a worker while they passed on hosted runners; #211's real-project jobs need it. Decision 022 listed `gcc` and `g++`, but they were never installed.
@@ -669,20 +665,20 @@ Adding a learned toolchain means editing three tables (supported tools, download
 - [x] The rendered Dockerfile and worker environment are unchanged, checked by tests
 - [x] Done before #246 and #247
 
-### [worker] Learn Rust toolchains (#246)
+### **done** [worker] Learn Rust toolchains (#246)
 Rust jobs download the compiler in every job (14 s on `fd` in a #211 run, about 1 s on a GitHub-hosted runner). Mayfly learns only Go, Node and Python (decision 036), and Rust is installed by `rustup` outside the tool cache. Learn which toolchain a repository's jobs use and bake it into that repository's learned image. Names only, downloaded from the official site, as for the other tools. The job-completed hook reports `rustup`'s default toolchain; stable and exact versions, no nightly; components and extra targets stay downloaded by the job. Known limit: a toolchain chosen only by a `rust-toolchain.toml` file is not learned.
-- [ ] A job using stable or an exact version is learned
-- [ ] The learned image installs it with `rustup` from the official site, checksum verified
-- [ ] A baked toolchain that jobs stop using is evicted
-- [ ] A new stable release is picked up at a later rebuild
-- [ ] Decision 036 updated; `fd` measured before and after
+- [x] A job using stable or an exact version is learned
+- [x] The learned image installs it with `rustup` from the official site, checksum verified
+- [x] A baked toolchain that jobs stop using is evicted
+- [x] A new stable release is picked up at a later rebuild
+- [x] Decision 036 updated (`fd` before and after moved to #220)
 
-### [infra] Rust crate proxy for workers (#247)
+### **done** [infra] Rust crate proxy for workers (#247)
 Workers have proxies for Go (decision 030), npm and PyPI, but none for Rust, so every job downloads its crates from crates.io. Add an optional one, shaped like the others: a Compose profile on the `workers` network, a Terraform switch, off by default. To decide before building: which proxy software (a new dependency), and whether Cargo can be pointed at it by environment variables alone or needs a config file in the worker. The toolchain download itself is #246.
-- [ ] Decision recorded: proxy software and how workers are pointed at it
-- [ ] Off by default, with a Compose profile and a Terraform switch
-- [ ] A job cannot change what another job downloads through it
-- [ ] Measured on `fd`, on and off
+- [x] Decision recorded: proxy software and how workers are pointed at it
+- [x] Off by default, with a Compose profile and a Terraform switch
+- [x] A job cannot change what another job downloads through it
+- Measured on `fd`, on and off: moved to #220
 
 ### **done** [refacto] Link MayflyBench and remove the bench web UI (#256)
 [MayflyBench](https://github.com/TeddyBertrand/MayflyBench) now holds the benchmark website, so Mayfly's own web UI (`bench serve`, decision 038) is no longer needed. The bench tool is outside the 1.x contract, so removing it needs no major release. Remove `internal/benchui` with its templates and vendored scripts, the `bench serve` command, the Compose `bench` profile and `bench_token` secret, `bench/runners.json` and the live UI docs. Keep `bench run`, `summary` and `compare`, the demo workflows and `bench/results`. (Done with one change: `bench/runners.json` stays, because `bench run` reads it for each runner type's labels; only its UI-only code went, with `docker.Control` and the chart, history and manifest code.) Before removing: MayflyBench is pushed, #220 is run first or its bursts and CPU sweep have another home, `scripts/bench-phases.sh` is rewritten on `bench run`, and MayflyBench is public or the link is worded for visitors who cannot open it.
@@ -696,7 +692,7 @@ Closed as already done: #238 (decisions 036 and 042) builds one learned image pe
 
 ## M10 - Adaptive worker sizing
 
-M9 ends with tmpfs off by default because a fixed size either wastes memory or fails real projects. M10 sizes workers from what a repository's finished jobs used, after measuring that it pays off. It also holds what keeps the host safe under load: the memory guard (#214), the pool sized from demand (#215) and the burst and CPU measurements (#272).
+M9 ends with tmpfs off by default because a fixed size either wastes memory or fails real projects. M10 sizes workers from what a repository's finished jobs used, after measuring that it pays off. It also holds what keeps the host safe under load: the memory guard (#214), the pool sized from demand (#215) and the burst and CPU measurements (#272). The Go build cache (#216) waits here until the final benchmark (#220) says whether to build it.
 
 ### [worker] Size tmpfs from what a repository's jobs used (#258)
 `MAYFLY_WORKER_TMPFS_SIZE=auto`: record what each repository's finished jobs used and turn tmpfs on, sized to fit, only when it fits with a margin. Step 1 is to measure: run the same release with tmpfs off and on (same memory, cache and 3 tries) on Rust, web and Python, then Go with enough memory. If tmpfs gains about 1 s per job, as on the demo jobs, stop and record it; build the rest only if the gain is about 10% or more. The profile is per repository, like learned images (decision 042), and records each folder's size and the container's peak memory, with a margin. A repository whose folders end nearly full goes back to disk. The host's memory must fit the sum of its workers (#214). It is opt-in, so a minor release.
@@ -722,3 +718,10 @@ Split from #220. Every published number comes from one job at a time, on one wor
 - [ ] Bursts and CPU sweep recorded in `bench/results`, with their limits stated
 - [ ] Decision 026 updated with the miss rate before and after (#215)
 - [ ] 0 failed jobs, or each failure explained
+
+### [infra] Go build cache through `GOCACHEPROG` (#216)
+Decide after the final benchmark (#220): build it if compilation is still a main cost with a working cache, otherwise close it as not planned. The first breakdown (#211) did not show it, on too few runs to close the question. Go can send its compile and test cache to an external program. Mayfly sets it through a worker environment variable, as it sets `GOPROXY`, so workflows do not change. Results are shared per compile step, not as whole tarballs, and across branches. Only default-branch runs may write; any job in the same repository may read.
+- [ ] Decision recorded: Go version required, existing tool or a small server in a third `cmd/`, how writes are scoped
+- [ ] Off by default, with a Compose profile and a Terraform switch
+- [ ] A job on a feature branch cannot write entries the default branch reads
+- [ ] Measured on the real repository and on `go-build`, on and off
