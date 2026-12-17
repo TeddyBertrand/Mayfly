@@ -256,7 +256,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `builder_test.go` (441): Tests the Dockerfile renderer, the Resolver's dispatch and the image Builder.
 - `dockerfile.go` (167): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
 - `evict_test.go` (198): Tests evicting learned entries that jobs stopped using, in the store and in the Rebaker's loop.
-- `hook_test.go` (122): Tests the job-completed hook script that lists a job's actions for Mayfly to learn.
+- `hook_test.go` (124): Tests the job-completed hook script that lists a job's actions for Mayfly to learn.
 - `learn_test.go` (192): Tests learning toolchains from the tool cache markers a job leaves behind.
 - `learner.go` (191): Records the toolchains, apt packages and actions finished jobs use, for a later worker image.
 - `live_test.go` (202): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
