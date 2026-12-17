@@ -270,7 +270,7 @@ Each entry records one decision, the options considered and the consequences. En
 - **Consequences:**
   - The release workflow gets a worker image job for linux/amd64 and linux/arm64, with the same push condition as the Mayfly image (push to `main`, tag not yet existing), and Terraform's `mayfly_version` default keeps following `VERSION` as before. The default worker image can be derived from the binary's own version, as `main.version` is, so `DefaultWorkerImage` no longer needs a hand-synced tag; `MAYFLY_WORKER_IMAGE` still overrides it.
   - Costs: each release rebuilds and pushes about 2.8 GB (layer caching with `type=gha` softens it), and a toolchain bump needs a Mayfly release. The label values are build arguments, so they must stay equal to the pins in the Dockerfile.
-  - Images are only pushed from `main`, so an Azure benchmark of the image alone has to wait for a release or for a manual publish path, such as a `workflow_dispatch` that pushes a pre-release tag. That is not decided here.
+  - Images are only pushed from `main`, so an Azure benchmark of the image alone has to wait for a release or for a manual publish path, such as a `workflow_dispatch` that pushes a pre-release tag. Decided later in decision 046.
   - Revisit if releases become frequent enough that the image size slows them down, or if toolchain bumps need to ship between Mayfly releases.
 
 ## 024. Default worker image derived from the binary's version
@@ -687,3 +687,16 @@ Each entry records one decision, the options considered and the consequences. En
   - A workflow that writes its own `~/.cargo/config.toml` replaces Mayfly's and bypasses the proxy.
   - The cache is capped at 2 GiB and the container at 128 MB.
 - **Measured (2026-12-17), locally, not on Azure:** `cargo fetch` of fd's 129 crates took 22.1 s from crates.io, 21.8 s through an empty proxy (three runs) and 1.2 s through a warm one. An earlier direct run took 61.5 s, so the network here varies a lot, and the gain on a cloud host is expected to be much smaller.
+
+## 046. Release candidates are images published from dev by the release workflow
+- **Date:** 2026-12-17
+- **Status:** accepted
+- **Context:** #213, the point decision 023 left open. Images were only published from `main`, so the next version could not be tried on the Azure host before it was tagged.
+- **Options considered:**
+  - **A. A manual input on the release workflow:** candidates are built by the same jobs as releases. The release path gains conditions, and a mistake there could affect a real release.
+  - **B. A separate `prerelease.yml`:** the release path is untouched and each file is easier to read, but the two image jobs are duplicated and can drift apart.
+- **Decision:** A, the owner's choice. `rc_version` publishes `X.Y.Z-rc.N` images of mayfly and the worker, from `dev` only, without moving `latest` or creating a tag or a release. It refuses a released `X.Y.Z` and an image that already exists. Terraform's `mayfly_version` accepts `-rc.N`; alpha and beta are not used.
+- **Consequences:**
+  - The binary reports the candidate version, so its default worker image is the matching candidate (decision 024).
+  - A candidate that failed halfway is finished with "Re-run failed jobs"; a new run needs the next `N`.
+  - Candidate images stay in the registry until deleted by hand.

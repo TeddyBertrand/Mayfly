@@ -11,7 +11,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `.env.example` (22): Copy to .env (gitignored) and fill in.
 - `.gitignore` (16): Build output, secrets and local state kept out of Git.
 - `.golangci.yml` (25): Lint settings: vet, staticcheck, errcheck and the no-magic-values checks (docs/go-conventions.md).
-- `CLAUDE.md` (98): Mayfly: working rules
+- `CLAUDE.md` (103): Mayfly: working rules
 - `Dockerfile` (24): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
 - `LICENSE` (21)
 - `Makefile` (93): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
@@ -20,7 +20,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `brief.md` (107): Project Brief: Mayfly
 - `compose.yaml` (328): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
-- `issues-draft.md` (724): Mayfly: issue drafts
+- `issues-draft.md` (727): Mayfly: issue drafts
 
 ## .claude/skills/decision/
 
@@ -42,7 +42,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `ci.yml` (34): CI: lint, format check, tests, build and the code map check on pushes and pull requests.
 - `close-issues.yml` (43): Closes the issues named by a closing keyword in a pull request merged into dev.
-- `release.yml` (195): Builds and publishes a release from VERSION when it lands on main (decision 010).
+- `release.yml` (257): Builds and publishes a release from VERSION on main, or candidate images from dev.
 
 ## bench/
 
@@ -126,7 +126,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `benchmarks.md` (533): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (689): Design decisions
+- `design-decisions.md` (702): Design decisions
 - `design-overview.md` (83): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
@@ -135,7 +135,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `metrics.md` (135): Metrics
 - `state-machine.md` (40): Worker state machine
 - `threat-model.md` (109): Threat model
-- `versioning.md` (38): Versions and releases: what 1.x keeps stable
+- `versioning.md` (51): Versions and releases: what 1.x keeps stable
 
 ## docs/assets/
 
@@ -408,6 +408,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## scripts/
 
 - `build-release.sh` (34): Build release archives of mayfly for every target into OUT_DIR (default dist/).
+- `check-rc-version.sh` (33): Refuse a release candidate that is misnamed, not from dev, already released or already published.
 - `classic-runner.sh` (71): Register and start, or stop and unregister, the stock self-hosted runner used as a benchmark baseline.
 - `compose-dev.sh` (54): Start the Compose deploy with the cloudflared tunnel and point the App webhook at it.
 - `dev.sh` (94): Run Mayfly locally behind a cloudflared quick tunnel.

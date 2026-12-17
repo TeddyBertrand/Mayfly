@@ -69,8 +69,8 @@ variable "mayfly_version" {
   default     = "1.1.0"
 
   validation {
-    condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.mayfly_version))
-    error_message = "mayfly_version must be a release version such as 0.2.0, not dev or latest."
+    condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+(-rc\\.[1-9][0-9]*)?$", var.mayfly_version))
+    error_message = "mayfly_version must be a release or candidate version such as 1.2.0 or 1.2.0-rc.1, not dev or latest."
   }
 }
 
