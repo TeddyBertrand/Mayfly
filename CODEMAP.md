@@ -20,7 +20,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `brief.md` (107): Project Brief: Mayfly
 - `compose.yaml` (237): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
-- `issues-draft.md` (734): Mayfly: issue drafts
+- `issues-draft.md` (741): Mayfly: issue drafts
 - `proxies.compose.yaml` (95): Package proxies for workers, a Compose project of their own (decisions 030, 044, 045 and 047).
 
 ## .claude/skills/decision/
@@ -127,7 +127,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `benchmarks.md` (532): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (703): Design decisions
+- `design-decisions.md` (718): Design decisions
 - `design-overview.md` (83): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
