@@ -36,8 +36,11 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    # 256m got it OOM-killed fetching large tarballs such as vite (#176).
-    mem_limit: 512m
+    environment:
+      # Keeps Node's heap under mem_limit, with room left for buffers and native memory.
+      NODE_OPTIONS: --max-old-space-size=1536
+    # 256m got it OOM-killed on vite (#176); 512m (255 MB of heap) crashed on pnpm 12's lockfile check, 627 metadata documents at once (#281).
+    mem_limit: 2g
 
   # PyPI proxy for workers (decision 044), reached as http://pypi-proxy:5000/index/; its own profile, off by default.
   pypi-proxy:
