@@ -75,7 +75,17 @@ func parseMarker(path string) (Toolchain, bool) {
 	if len(parts) != markerParts {
 		return Toolchain{}, false
 	}
-	return Toolchain{Tool: parts[0], Version: parts[1], Arch: parts[2]}, true
+	return newToolchain(parts[0], parts[1], parts[2])
+}
+
+// newToolchain builds a Toolchain from the names in a tool cache path, converting an architecture folder
+// the tool names differently (uv's x86_64) to Mayfly's. It returns false when the tool does not use that folder.
+func newToolchain(name, version, folder string) (Toolchain, bool) {
+	arch, ok := tool.CanonicalArch(name, folder)
+	if !ok {
+		return Toolchain{}, false
+	}
+	return Toolchain{Tool: name, Version: version, Arch: arch}, true
 }
 
 // parseToolchainReport returns the supported, distinct toolchains in the hook's file, in file order.
@@ -88,8 +98,8 @@ func parseToolchainReport(raw []byte) []Toolchain {
 		if len(parts) != markerParts {
 			continue
 		}
-		t := Toolchain{Tool: parts[0], Version: parts[1], Arch: parts[2]}
-		if !t.supported() || seen[t] {
+		t, ok := newToolchain(parts[0], parts[1], parts[2])
+		if !ok || !t.supported() || seen[t] {
 			continue
 		}
 		seen[t] = true

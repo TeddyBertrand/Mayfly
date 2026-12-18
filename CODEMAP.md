@@ -272,7 +272,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `resolver.go` (69): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
 - `rust_test.go` (81): Tests learning Rust: the hook's report, what is learned from it and the rendered install.
 - `store.go` (501): Keeps each repository's learned toolchains, apt packages and actions in memory and in one JSON file.
-- `toolchain.go` (99): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
+- `toolchain.go` (109): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
 - `tools_test.go` (11): Gives the tests short names for the tools, so production code names none of them.
 - `usage_test.go` (117): Tests recording which learned toolchains a job used, from the report its hook wrote.
 
@@ -299,7 +299,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `python.go` (31): Defines how Python toolchains are downloaded and installed, without a checksum to check.
 - `rust.go` (54): Defines how Rust toolchains are learned from the hook's report and installed with rustup.
 - `template.go` (22): Template for a new learned tool: copy it and follow docs/adding-a-learned-tool.md.
-- `tool.go` (99): Package tool defines each learned toolchain in one file and registers them all in one place.
+- `tool.go` (125): Package tool defines each learned toolchain in one file and registers them all in one place.
 - `tool_test.go` (41): Tests that every tool file registers itself and that a name cannot be taken twice.
 
 ## internal/logkey/
