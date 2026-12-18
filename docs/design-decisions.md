@@ -383,6 +383,7 @@ Each entry records one decision, the options considered and the consequences. En
 - **Consequences:**
   - Cache misses and uncached workflows fetch modules and packages from the host after their first download.
   - Two more services hold memory (about 160 MB) and disk on the 4 GB host, and must be kept up to date.
+  - Verdaccio's limit rose to 2g, with a 1536 MB Node heap, after pnpm 12's lockfile check (627 metadata documents at once) exhausted 512m (#281). The figures come from the issue's proposal, not a measured peak, and under that burst Verdaccio can take half of the host's RAM.
   - If a proxy is down, Go and npm fail instead of falling back to the internet, so jobs depend on it while the switch is on.
   - Workflows that set their own `GOPROXY` or registry bypass the proxies.
 
