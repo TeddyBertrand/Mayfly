@@ -638,6 +638,13 @@ Once a repository's learned image holds Rust, `cargo` is on `PATH` with no defau
 - [x] Decision 036 updated
 - [x] Verified on a learned image
 
+### **done** [infra] Group containers by role and drop the classic runner (#277)
+Docker Desktop groups containers by Compose project, and `compose.yaml` was one project with a dozen services. Move the package proxies to their own project and drop the classic runner, which the benchmark no longer uses. Prometheus and Grafana stay with Mayfly, because Prometheus scrapes it over the Compose network.
+- [x] The proxies run as their own project, with their volumes kept
+- [x] The cloud deploy starts and stops both projects
+- [x] The classic service, script and Make targets removed
+- [x] Docs and decision 047 written
+
 ### **done** [docs] SemVer contract for 1.x (#212)
 v1.0.0 promises stable settings, but nothing lists what counts as a breaking change. Write down the public contract: `MAYFLY_*` settings and their defaults, Terraform variables, metric names, `mayfly.*` labels and the `mayfly-` runner name prefix. Add the deprecation rule: keep the old name with a warning for one minor release, then remove it in the next major. Apply it to what is already on `dev`: tmpfs on by default (#240) changes a default, so it is a breaking change under this contract; decide the next version number (2.0.0, or tmpfs behind a setting).
 - [x] Decision recorded, decision 010 updated

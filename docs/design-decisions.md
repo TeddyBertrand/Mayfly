@@ -701,3 +701,18 @@ Each entry records one decision, the options considered and the consequences. En
   - The binary reports the candidate version, so its default worker image is the matching candidate (decision 024).
   - A candidate that failed halfway is finished with "Re-run failed jobs"; a new run needs the next `N`.
   - Candidate images stay in the registry until deleted by hand.
+
+## 047. The package proxies are a Compose project of their own
+- **Date:** 2026-12-18
+- **Status:** accepted
+- **Context:** #277. `compose.yaml` was one project with a dozen services, and Docker Desktop shows one group per Compose project, so the proxies, Prometheus and the classic runner were mixed in one list.
+- **Options considered:**
+  - **A. Several projects:** one file per role. Docker Desktop shows one group each, but volumes are prefixed with the project name, and services in different projects do not share a network, so Prometheus could not scrape `mayfly:8081`.
+  - **B. One project:** nothing to migrate, but the list stays mixed.
+  - **C. Override the `com.docker.compose.project` label to group the containers:** rejected, because Compose finds a project's containers by that label, so `down` and `ps` would no longer see them.
+- **Decision:** A, for the proxies only, the owner's choice. `proxies.compose.yaml` (project `mayfly-proxies`) holds the four proxies on the external `mayfly-workers` network. Prometheus and Grafana stay with Mayfly, since Prometheus scrapes it over the Compose network and Grafana waits for Prometheus. The classic runner was removed, because the benchmark no longer compares against it.
+- **Consequences:**
+  - Volumes keep their old names (`name: mayfly_goproxy_data`...), so cached packages survive.
+  - Workers still reach a proxy by its service name on `mayfly-workers`, so the `MAYFLY_*` settings, profiles and Terraform variables do not change.
+  - On a host that already ran the proxies, `docker compose up -d --remove-orphans` removes the old proxy containers, then `docker compose -f proxies.compose.yaml --profile <name> up -d` starts the new ones. The cloud deploy does both and stops both on shutdown. It was checked with `terraform validate` and a rendered template, not applied to Azure.
+  - Container names change (`mayfly-proxies-npm-proxy-1`).

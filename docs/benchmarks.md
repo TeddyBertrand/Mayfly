@@ -25,7 +25,7 @@ mayfly        fresh container     container boot       none
 
 `classic` keeps `_work/_tool` in its volume, so after the first job `setup-go` and `setup-node` find their toolchain already there. That is not a flaw in the comparison: it is the speed a shared, persistent runner buys, at the cost of one job seeing what the previous one left behind. Mayfly gives that up for a clean environment per job, and M4 sets out to win the speed back without sharing state.
 
-Start and stop it with `make classic-up` and `make classic-down` ([makefile.md](makefile.md#bench-targets)). It is named `classic-runner`, outside Mayfly's `mayfly-` prefix, so the reaper never touches it.
+The `classic` runner is no longer part of the repository (#277): its Compose service, script and Make targets were removed because the benchmark no longer compares against it, so the runs below cannot be repeated as written. It was named `classic-runner`, outside Mayfly's `mayfly-` prefix, so the reaper never touched it.
 
 ## What is measured
 
@@ -490,7 +490,6 @@ The harness dispatches workflows, which needs a token with Actions write on the 
 
 ```bash
 make compose-dev      # Mayfly, behind the tunnel, webhook pointed at it
-make classic-up       # the stock runner
 GH_TOKEN=$(gh auth token) go run ./cmd/bench run -out bench/results/$(date -u +%F)-a.csv
 GH_TOKEN=$(gh auth token) go run ./cmd/bench run -out bench/results/$(date -u +%F)-b.csv
 go run ./cmd/bench compare bench/results/$(date -u +%F)-a.csv bench/results/$(date -u +%F)-b.csv

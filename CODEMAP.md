@@ -14,13 +14,14 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `CLAUDE.md` (103): Mayfly: working rules
 - `Dockerfile` (24): Image holding mayfly, the reaper, setwebhook and bench (decision 015).
 - `LICENSE` (21)
-- `Makefile` (93): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
+- `Makefile` (86): Shortcuts for building, testing, running Mayfly locally and benchmarking it.
 - `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
-- `compose.yaml` (328): Mayfly deploy unit (issue #80, decisions 014 and 015).
+- `compose.yaml` (237): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
-- `issues-draft.md` (734): Mayfly: issue drafts
+- `issues-draft.md` (741): Mayfly: issue drafts
+- `proxies.compose.yaml` (95): Package proxies for workers, a Compose project of their own (decisions 030, 044, 045 and 047).
 
 ## .claude/skills/decision/
 
@@ -123,15 +124,15 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `adding-a-learned-tool.md` (47): Adding a learned tool
 - `adding-a-proxy.md` (27): Adding a package proxy
 - `architecture.md` (409): Architecture, file by file
-- `benchmarks.md` (533): Benchmarks
+- `benchmarks.md` (532): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (703): Design decisions
+- `design-decisions.md` (718): Design decisions
 - `design-overview.md` (83): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
 - `local-dev.md` (217): Local development
-- `makefile.md` (105): Makefile
+- `makefile.md` (99): Makefile
 - `metrics.md` (135): Metrics
 - `state-machine.md` (40): Worker state machine
 - `threat-model.md` (109): Threat model
@@ -181,8 +182,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `.terraform.lock.hcl` (22): This file is maintained automatically by "terraform init".
 - `backend.tf` (7): Partial config: the account and container come from backend.hcl, written by infra/bootstrap/bootstrap.sh.
-- `cloud-init.yaml` (127): cloud-config Host bootstrap: Docker, egress rules and the Compose deploy (decisions 016, 017).
-- `main.tf` (175): The Azure host: network, firewall, public IP, VM and its access to the key vault.
+- `cloud-init.yaml` (137): cloud-config Host bootstrap: Docker, egress rules and the Compose deploy (decisions 016, 017).
+- `main.tf` (176): The Azure host: network, firewall, public IP, VM and its access to the key vault.
 - `outputs.tf` (21): Values printed after apply: the host's address, DNS name, webhook URL and SSH command.
 - `providers.tf` (13): Provider settings for Azure (azurerm).
 - `terraform.tfvars.example` (34): Copy to terraform.tfvars (gitignored).
@@ -409,6 +410,5 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `build-release.sh` (34): Build release archives of mayfly for every target into OUT_DIR (default dist/).
 - `check-rc-version.sh` (33): Refuse a release candidate that is misnamed, not from dev, already released or already published.
-- `classic-runner.sh` (71): Register and start, or stop and unregister, the stock self-hosted runner used as a benchmark baseline.
 - `compose-dev.sh` (54): Start the Compose deploy with the cloudflared tunnel and point the App webhook at it.
 - `dev.sh` (94): Run Mayfly locally behind a cloudflared quick tunnel.
