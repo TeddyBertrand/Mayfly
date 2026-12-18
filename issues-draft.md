@@ -645,6 +645,14 @@ Docker Desktop groups containers by Compose project, and `compose.yaml` was one 
 - [x] The classic service, script and Make targets removed
 - [x] Docs and decision 047 written
 
+### **done** [infra] pnpm does not use the npm registry proxy (#279)
+pnpm 12 does not read `npm_config_registry`, so a pnpm job went to registry.npmjs.org even with `MAYFLY_NPM_REGISTRY_URL` set (57 s of the Vue job's `pnpm install` in the 2026-12-18 run). pnpm reads `pnpm_config_registry`; workers now get both variables. A new worker variable changes no setting, so no major release.
+- [x] A pnpm job with the proxy on sends its registry requests to the proxy (Verdaccio log shows them)
+- [x] The exact variable checked with the pnpm version of the Vue job (12.4.2)
+- [x] Test in `internal/proxy` for the worker variables
+- [x] `docs/` and decision 030 updated if the behaviour changes
+- [ ] Vue `pnpm install` measured with a warm proxy, and the result noted
+
 ### **done** [docs] SemVer contract for 1.x (#212)
 v1.0.0 promises stable settings, but nothing lists what counts as a breaking change. Write down the public contract: `MAYFLY_*` settings and their defaults, Terraform variables, metric names, `mayfly.*` labels and the `mayfly-` runner name prefix. Add the deprecation rule: keep the old name with a warning for one minor release, then remove it in the next major. Apply it to what is already on `dev`: tmpfs on by default (#240) changes a default, so it is a breaking change under this contract; decide the next version number (2.0.0, or tmpfs behind a setting).
 - [x] Decision recorded, decision 010 updated

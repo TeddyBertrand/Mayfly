@@ -20,7 +20,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `brief.md` (107): Project Brief: Mayfly
 - `compose.yaml` (237): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
-- `issues-draft.md` (741): Mayfly: issue drafts
+- `issues-draft.md` (749): Mayfly: issue drafts
 - `proxies.compose.yaml` (95): Package proxies for workers, a Compose project of their own (decisions 030, 044, 045 and 047).
 
 ## .claude/skills/decision/
@@ -340,9 +340,9 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `cargo.go` (22): Points Cargo at the crate proxy with a config file, since no environment variable can.
 - `go.go` (11): Points Go at the module proxy.
-- `npm.go` (11): Points npm at the registry proxy.
+- `npm.go` (20): Points npm and pnpm at the registry proxy.
 - `proxy.go` (62): Package proxy defines each package proxy workers can use in one file and registers them all here.
-- `proxy_test.go` (61): Tests the worker variables of the proxies and the registry.
+- `proxy_test.go` (62): Tests the worker variables of the proxies and the registry.
 - `pypi.go` (27): Points pip and uv at the PyPI proxy.
 - `template.go` (17): Template for a new package proxy: copy it and follow docs/adding-a-proxy.md.
 
