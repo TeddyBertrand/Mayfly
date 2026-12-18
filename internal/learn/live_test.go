@@ -69,8 +69,8 @@ func TestLiveBuild(t *testing.T) {
 	}
 }
 
-// TestLiveBuildRust bakes stable and a numbered Rust release, then checks a job selects them without a
-// download and that the job hook reports the selection, and nothing before it.
+// TestLiveBuildRust bakes two Rust releases, then checks a job builds with no setup step and no download,
+// and that the hook reports stable only once cargo did real work.
 func TestLiveBuildRust(t *testing.T) {
 	if os.Getenv("MAYFLY_DOCKER_TEST") != "1" {
 		t.Skip("set MAYFLY_DOCKER_TEST=1 to build a learned image on the local Docker daemon")
@@ -100,9 +100,10 @@ func TestLiveBuildRust(t *testing.T) {
 		t.Fatal(err)
 	}
 	report := "MAYFLY_TOOLCHAINS_OUT=/tmp/t MAYFLY_ACTIONS_OUT=/tmp/a sh /hook.sh; "
+	// The build runs before any rustup command, like a job without a setup step.
 	script := "id -un; cargo --version; " + report + "echo before=[$(cat /tmp/t)]; " +
-		"rustup toolchain install stable --profile minimal 2>&1; rustup toolchain install 1.90.0 --profile minimal 2>&1; " +
-		"rustup default stable 2>&1; " + report + "echo after=[$(cat /tmp/t)]"
+		"cargo init /tmp/p 2>&1; cargo build --manifest-path /tmp/p/Cargo.toml 2>&1; " + report + "echo after=[$(cat /tmp/t)]; " +
+		"rustup toolchain install stable --profile minimal 2>&1; rustup toolchain install 1.90.0 --profile minimal 2>&1"
 	out, err := exec.CommandContext(ctx, "docker", "run", "--rm", "-v", hook+":/hook.sh:ro", "--entrypoint", "sh", tag, "-c", script).CombinedOutput()
 	t.Logf("job output (err %v):\n%s", err, out)
 	for _, want := range []string{"runner", "before=[]", "after=[rust/stable/" + b.arch + "]"} {

@@ -19,13 +19,13 @@ func runHook(t *testing.T, actionsDir, out string) error {
 	return runHookEnv(t, "MAYFLY_ACTIONS_DIR="+actionsDir, "MAYFLY_ACTIONS_OUT="+out, "MAYFLY_TOOLCHAINS_OUT="+filepath.Join(t.TempDir(), "toolchains"))
 }
 
-// runHookEnv runs the hook with only the given environment and an empty rustup home, which env may
-// override, and returns its exit error.
+// runHookEnv runs the hook with only the given environment and empty rustup and cargo homes, which env
+// may override, and returns its exit error.
 func runHookEnv(t *testing.T, env ...string) error {
 	t.Helper()
 	cmd := exec.Command("sh", hookScript)
 	// Without this the hook reads the host's own /home/runner/.rustup, which GitHub's runners have.
-	cmd.Env = append([]string{"RUSTUP_HOME=" + t.TempDir()}, env...)
+	cmd.Env = append([]string{"RUSTUP_HOME=" + t.TempDir(), "CARGO_HOME=" + t.TempDir()}, env...)
 	return cmd.Run()
 }
 
