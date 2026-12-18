@@ -376,7 +376,7 @@ Each entry records one decision, the options considered and the consequences. En
 - **Status:** accepted
 - **Context:** #35. A job whose `actions/cache` entry misses (new branch, changed lockfile, evicted entry) downloads every Go module and npm package from the internet again. A proxy on the host keeps everything it has served, across repositories and branches. #34 (registry mirror) was closed as not planned at the same time: workers have no Docker daemon (decision 015), so jobs never pull images.
 - **Options considered:**
-  - **A. Athens for Go and Verdaccio for npm, two Compose services:** standard tools, reached through the variables Go and npm already read (`GOPROXY`, `npm_config_registry`). Two more services: Athens used 18 MB and Verdaccio 144 MB in a local test.
+  - **A. Athens for Go and Verdaccio for npm, two Compose services:** standard tools, reached through the variables Go and npm already read (`GOPROXY`, `npm_config_registry`, and `pnpm_config_registry` because pnpm 12 ignores the npm one). Two more services: Athens used 18 MB and Verdaccio 144 MB in a local test.
   - **B. Athens only:** one service where most of the download time is, but npm stays on the internet, against what #35 asks.
   - **C. A generic HTTP caching proxy (Squid, nginx):** one service, but registries use HTTPS, so caching means intercepting TLS with a CA every worker trusts.
 - **Decision:** A, behind one switch, like the cache server (decision 028). Athens also proxies the Go checksum database, so module verification keeps working.
