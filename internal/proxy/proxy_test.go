@@ -17,6 +17,7 @@ func TestWorkerEnv(t *testing.T) {
 	want := []string{
 		"GOPROXY=http://goproxy:3000/",
 		"npm_config_registry=http://npm-proxy:4873/",
+		"pnpm_config_registry=http://npm-proxy:4873/",
 		"PIP_INDEX_URL=http://pypi-proxy:5000/index/",
 		"PIP_TRUSTED_HOST=pypi-proxy",
 		"UV_DEFAULT_INDEX=http://pypi-proxy:5000/index/",

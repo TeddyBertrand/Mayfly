@@ -340,9 +340,9 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `cargo.go` (22): Points Cargo at the crate proxy with a config file, since no environment variable can.
 - `go.go` (11): Points Go at the module proxy.
-- `npm.go` (11): Points npm at the registry proxy.
+- `npm.go` (20): Points npm and pnpm at the registry proxy.
 - `proxy.go` (62): Package proxy defines each package proxy workers can use in one file and registers them all here.
-- `proxy_test.go` (61): Tests the worker variables of the proxies and the registry.
+- `proxy_test.go` (62): Tests the worker variables of the proxies and the registry.
 - `pypi.go` (27): Points pip and uv at the PyPI proxy.
 - `template.go` (17): Template for a new package proxy: copy it and follow docs/adding-a-proxy.md.
 
