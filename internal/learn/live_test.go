@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/TeddyBertrand/Mayfly/internal/config"
+	"github.com/TeddyBertrand/Mayfly/internal/learn/source"
 	"github.com/TeddyBertrand/Mayfly/internal/learn/tool"
 	"github.com/TeddyBertrand/Mayfly/internal/worker/docker"
 )
@@ -113,6 +114,56 @@ func TestLiveBuildRust(t *testing.T) {
 	}
 	if strings.Contains(string(out), "info: downloading") {
 		t.Error("a baked toolchain was downloaded again")
+	}
+}
+
+// TestLiveBuildUV bakes uv and its Python, then checks uv is found in the tool cache, a project syncs with
+// downloads disabled, and the hook reports the Python once the way setup-uv puts its folder on PATH.
+func TestLiveBuildUV(t *testing.T) {
+	if os.Getenv("MAYFLY_DOCKER_TEST") != "1" {
+		t.Skip("set MAYFLY_DOCKER_TEST=1 to build a learned image on the local Docker daemon")
+	}
+	backend := docker.New(docker.Options{Socket: config.DefaultDockerSocket, Image: liveBase, Owner: "test-instance"}, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), liveBuildLimit)
+	defer cancel()
+	if _, err := backend.ImageExists(ctx, liveBase); err != nil {
+		t.Skipf("no Docker daemon at %s: %v", config.DefaultDockerSocket, err)
+	}
+	store, err := Open(filepath.Join(t.TempDir(), "learned.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := NewBuilder(store, NewResolver(), backend, liveBase, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if _, err := store.Add(testRepo, []Toolchain{{tool.UV, "0.14.0", b.arch}, {tool.UVPython, "3.13.18", b.arch}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	tag, err := b.Build(ctx, testRepo)
+	if err != nil || tag == "" {
+		t.Fatalf("Build = %q, %v", tag, err)
+	}
+	t.Cleanup(func() { _ = exec.Command("docker", "rmi", tag).Run() })
+
+	hook, err := filepath.Abs(hookScript)
+	if err != nil {
+		t.Fatal(err)
+	}
+	native, _ := source.UVArch(b.arch)
+	uvDir := "/opt/hostedtoolcache/uv/0.14.0/" + native
+	pyDir := "/home/runner/.local/share/uv/python"
+	script := "set -e; id -un; ls " + uvDir + ".complete; export UV_PYTHON_INSTALL_DIR=" + pyDir + " PATH=" + uvDir + ":" + pyDir + ":$PATH; " +
+		"uv --version; uv python list --only-installed; mkdir /tmp/p; cd /tmp/p; " +
+		"printf '[project]\\nname=\"t\"\\nversion=\"0\"\\nrequires-python=\">=3.13\"\\n' > pyproject.toml; " +
+		"UV_PYTHON=3.13 uv sync --no-python-downloads 2>&1; " +
+		"MAYFLY_TOOLCHAINS_OUT=/tmp/t MAYFLY_ACTIONS_OUT=/tmp/a sh /hook.sh; echo report=[$(cat /tmp/t)]"
+	out, err := exec.CommandContext(ctx, "docker", "run", "--rm", "-v", hook+":/hook.sh:ro", "--entrypoint", "sh", tag, "-c", script).CombinedOutput()
+	t.Logf("job output (err %v):\n%s", err, out)
+	if err != nil {
+		t.Fatalf("the learned image does not run uv on its baked Python: %v", err)
+	}
+	for _, want := range []string{"runner", "uv 0.14.0", "cpython-3.13.18", "Using CPython 3.13.18", "uv-python/3.13.18/" + b.arch} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("output lacks %q", want)
+		}
 	}
 }
 
