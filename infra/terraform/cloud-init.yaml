@@ -11,6 +11,9 @@ packages:
 write_files:
   - path: /opt/mayfly/compose.yaml
     content: ${jsonencode(compose_yaml)}
+  # The package proxies are a Compose project of their own (decision 047).
+  - path: /opt/mayfly/proxies.compose.yaml
+    content: ${jsonencode(proxies_yaml)}
   # The crate proxy's config, at the path compose.yaml mounts it from (decision 045).
   - path: /opt/mayfly/infra/cargo-proxy/nginx.conf
     encoding: gz+b64
@@ -68,7 +71,13 @@ write_files:
       # Profiles come from COMPOSE_PROFILES in .env (cloud, plus cache when enabled).
       # Pull first: compose.yaml also has a build section, and the host has no source to build from.
       docker compose pull --quiet
-      docker compose up -d --no-build
+      # Orphans: proxies that ran in this project before they moved to proxies.compose.yaml.
+      docker compose up -d --no-build --remove-orphans
+      # The proxies file has services only when a proxy profile is on; with none, up would fail.
+      if [ -n "$(docker compose -f proxies.compose.yaml config --services)" ]; then
+        docker compose -f proxies.compose.yaml pull --quiet
+        docker compose -f proxies.compose.yaml up -d
+      fi
   - path: /etc/systemd/system/mayfly.service
     content: |
       [Unit]
@@ -81,6 +90,7 @@ write_files:
       Type=oneshot
       RemainAfterExit=yes
       ExecStart=/usr/local/sbin/mayfly-deploy
+      ExecStop=/usr/bin/docker compose --project-directory /opt/mayfly -f /opt/mayfly/proxies.compose.yaml down
       ExecStop=/usr/bin/docker compose --project-directory /opt/mayfly down
       TimeoutStartSec=15min
       TimeoutStopSec=2min

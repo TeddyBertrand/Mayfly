@@ -11,9 +11,9 @@ A job must not be able to change what another job downloads through the proxy. C
 ## Steps
 
 1. Copy `internal/proxy/template.go` to `proxy/<tool>.go`. Delete its `//go:build proxytemplate` line, then set the setting name and the worker variables. No other Go file changes.
-2. Add the service to `compose.yaml`, in its own profile, on the `workers` network, hardened like the others (read-only, no capabilities, a memory limit, a bounded cache volume).
+2. Add the service to `proxies.compose.yaml` (its own Compose project, decision 047), in its own profile, on the `workers` network, hardened like the others (read-only, no capabilities, a memory limit, a bounded cache volume).
 3. Pass the `MAYFLY_*` setting through to the `mayfly` service in `compose.yaml`.
-4. In Terraform, add a switch that defaults to `false` in `variables.tf`, then add the profile and the setting in `main.tf`.
+4. In Terraform, add a switch that defaults to `false` in `variables.tf`, then add the profile and the setting in `main.tf`. The cloud deploy starts `proxies.compose.yaml` itself, so `cloud-init.yaml` needs no change.
 5. Add the exact worker variables to a test in `internal/proxy`.
 
 A new setting is part of the public contract ([versioning](versioning.md)): adding one needs a minor release.

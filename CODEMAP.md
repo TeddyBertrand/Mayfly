@@ -18,9 +18,10 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `README.md` (110): Results
 - `VERSION` (1)
 - `brief.md` (107): Project Brief: Mayfly
-- `compose.yaml` (315): Mayfly deploy unit (issue #80, decisions 014 and 015).
+- `compose.yaml` (237): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
 - `issues-draft.md` (734): Mayfly: issue drafts
+- `proxies.compose.yaml` (95): Package proxies for workers, a Compose project of their own (decisions 030, 044, 045 and 047).
 
 ## .claude/skills/decision/
 
@@ -181,8 +182,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 
 - `.terraform.lock.hcl` (22): This file is maintained automatically by "terraform init".
 - `backend.tf` (7): Partial config: the account and container come from backend.hcl, written by infra/bootstrap/bootstrap.sh.
-- `cloud-init.yaml` (127): cloud-config Host bootstrap: Docker, egress rules and the Compose deploy (decisions 016, 017).
-- `main.tf` (175): The Azure host: network, firewall, public IP, VM and its access to the key vault.
+- `cloud-init.yaml` (137): cloud-config Host bootstrap: Docker, egress rules and the Compose deploy (decisions 016, 017).
+- `main.tf` (176): The Azure host: network, firewall, public IP, VM and its access to the key vault.
 - `outputs.tf` (21): Values printed after apply: the host's address, DNS name, webhook URL and SSH command.
 - `providers.tf` (13): Provider settings for Azure (azurerm).
 - `terraform.tfvars.example` (34): Copy to terraform.tfvars (gitignored).

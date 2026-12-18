@@ -108,6 +108,7 @@ resource "azurerm_linux_virtual_machine" "host" {
     vnet_cidr          = var.vnet_cidr
     admin_username     = var.admin_username
     compose_yaml       = file("${path.module}/../../compose.yaml")
+    proxies_yaml       = file("${path.module}/../../proxies.compose.yaml")
     cargo_proxy_config = base64gzip(file("${path.module}/../cargo-proxy/nginx.conf"))
     # Gzipped so a large dashboard stays under Azure's 64 KB custom_data limit (decision 021).
     observability_files = {
