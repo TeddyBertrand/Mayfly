@@ -262,7 +262,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `dockerfile.go` (167): Renders the Dockerfile of the learned worker image from validated downloads (decision 036).
 - `evict_test.go` (198): Tests evicting learned entries that jobs stopped using, in the store and in the Rebaker's loop.
 - `hook_test.go` (124): Tests the job-completed hook script that lists a job's actions for Mayfly to learn.
-- `learn_test.go` (192): Tests learning toolchains from the tool cache markers a job leaves behind.
+- `learn_test.go` (195): Tests learning toolchains from the tool cache markers a job leaves behind.
 - `learner.go` (191): Records the toolchains, apt packages and actions finished jobs use, for a later worker image.
 - `live_test.go` (203): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
 - `queue_test.go` (257): Tests per-repository quiet periods, the one-at-a-time build queue and the repository cap.
@@ -274,7 +274,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `store.go` (501): Keeps each repository's learned toolchains, apt packages and actions in memory and in one JSON file.
 - `toolchain.go` (109): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
 - `tools_test.go` (11): Gives the tests short names for the tools, so production code names none of them.
-- `usage_test.go` (117): Tests recording which learned toolchains a job used, from the report its hook wrote.
+- `usage_test.go` (118): Tests recording which learned toolchains a job used, from the report its hook wrote.
 
 ## internal/learn/source/
 
@@ -291,6 +291,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `source.go` (90): Package source finds the official download of a toolchain version, one file per tool.
 - `source_test.go` (46): Shared test helpers for the source package: a fake download server and the lookup-failure check.
 - `template.go` (40): Template for a new tool's download lookup: copy it, drop the build tag and adapt the URLs.
+- `uv.go` (61): Finds uv releases on GitHub, whose assets each have a .sha256 file next to them.
+- `uv_test.go` (36): Tests the uv source against a fake GitHub release folder.
 
 ## internal/learn/tool/
 
@@ -301,6 +303,8 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `template.go` (22): Template for a new learned tool: copy it and follow docs/adding-a-learned-tool.md.
 - `tool.go` (125): Package tool defines each learned toolchain in one file and registers them all in one place.
 - `tool_test.go` (41): Tests that every tool file registers itself and that a name cannot be taken twice.
+- `uv.go` (20): Defines how uv is downloaded and installed under the folder names setup-uv looks for.
+- `uv_test.go` (44): Tests that uv is installed under the architecture folder setup-uv reads.
 
 ## internal/logkey/
 
