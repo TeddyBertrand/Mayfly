@@ -47,6 +47,9 @@ type Definition struct {
 	FromReport bool
 	// HasRelease is true when the source returns the exact Release behind the version.
 	HasRelease bool
+	// CacheArch maps Mayfly's architecture names (x64, arm64) to the folder names this tool's setup action
+	// uses in the tool cache; nil when the action uses Mayfly's names.
+	CacheArch map[string]string
 }
 
 // registry holds the supported tools by tool cache name. Each tool's file adds itself from an init function,
@@ -73,6 +76,29 @@ func Names() []string {
 	return slices.Sorted(maps.Keys(registry))
 }
 
+// CanonicalArch converts an architecture folder name of the tool's cache entry to Mayfly's name, and reports
+// whether it is one the tool uses. A tool without CacheArch uses Mayfly's names unchanged.
+func CanonicalArch(name, folder string) (string, bool) {
+	def, ok := registry[name]
+	if !ok || def.CacheArch == nil {
+		return folder, true
+	}
+	for canonical, native := range def.CacheArch {
+		if native == folder {
+			return canonical, true
+		}
+	}
+	return "", false
+}
+
+// archFolder returns the architecture folder name d's tool uses in the tool cache.
+func archFolder(d Download) string {
+	if native, ok := registry[d.Tool].CacheArch[d.Arch]; ok {
+		return native
+	}
+	return d.Arch
+}
+
 // toolDir returns the tool cache folder of d's tool.
 func toolDir(d Download) string {
 	return CacheDir + d.Tool
@@ -91,7 +117,7 @@ func chownToolCache(d Download) string {
 // installTarball returns the RUN instruction for a tool published as a checksummed tarball: it unpacks into
 // the architecture folder and writes the .complete marker itself.
 func installTarball(d Download) string {
-	archDir := versionDir(d) + "/" + d.Arch
+	archDir := versionDir(d) + "/" + archFolder(d)
 	return fmt.Sprintf("RUN set -eu; mkdir -p %[1]s; curl -fsSL -o /tmp/dl.tar.gz %[2]s; "+
 		"echo \"%[3]s  /tmp/dl.tar.gz\" | sha256sum -c -; tar -xzf /tmp/dl.tar.gz -C %[1]s --strip-components=1; "+
 		"rm /tmp/dl.tar.gz; touch %[1]s%[4]s; %[5]s\n",

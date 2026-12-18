@@ -716,3 +716,19 @@ Each entry records one decision, the options considered and the consequences. En
   - Workers still reach a proxy by its service name on `mayfly-workers`, so the `MAYFLY_*` settings, profiles and Terraform variables do not change.
   - On a host that already ran the proxies, `docker compose up -d --remove-orphans` removes the old proxy containers, then `docker compose -f proxies.compose.yaml --profile <name> up -d` starts the new ones. The cloud deploy does both and stops both on shutdown. It was checked with `terraform validate` and a rendered template, not applied to Azure.
   - Container names change (`mayfly-proxies-npm-proxy-1`).
+
+## 048. Learned uv and its managed Python, with the Python downloaded and verified by Mayfly
+- **Date:** 2026-12-18
+- **Status:** accepted; extends decision 036
+- **Context:** #282. Every job using `astral-sh/setup-uv` downloads uv, and `uv sync` downloads a managed CPython (about 30 MB), together about 33 s of a 70 s setup on a slow host link. Neither is in the learned image, and the PyPI proxy does not cover them. uv fits the tool cache (`setup-uv` calls `tc.find("uv", version, arch)`), but names its architecture folders `x86_64` and `aarch64`, where the learner accepts only `x64` and `arm64`. The Python is not in the tool cache: on a self-hosted runner `setup-uv` sets `UV_PYTHON_INSTALL_DIR` to `/home/runner/.local/share/uv/python` and adds it to `PATH`, even when empty. `uv python install 3.13` there leaves `cpython-3.13.18-linux-x86_64-gnu/` (97 MB) and an absolute symlink `cpython-3.13-linux-x86_64-gnu` to it.
+- **Options considered:**
+  - **Architecture names.** A: a per-tool alias, `Definition.CacheArch`, converted when a marker or report is read and again when the image is built. B: accept `x86_64` and `aarch64` for every tool; shorter, but every tool then accepts them.
+  - **Reporting the Python.** A1: the job hook lists the install folder and reports `uv-python/<X.Y.Z>/<arch>`; it learns the exact patch. A2: read `python-version` from the workflow, which is detection C of decision 036, rejected as fragile, and shows only `3.13`, not the patch.
+  - **Installing it.** B1: run `uv python install <patch>` in the image build; uv writes its own layout, but the bake depends on uv being in the image first and on uv's behaviour. B2: download the Python archive from its official source and unpack it into uv's folder layout; independent of uv, but Mayfly must reproduce that layout.
+  - **Trust.** C1: rely on uv's own verification of its downloads and set `Checksummed: false`; not verified by Mayfly, and not tested here. C2: verify the archive's published sha256 in the Dockerfile, as for Go and Node.
+- **Decision:** architecture A; the Python is reported by the hook (A1), downloaded by Mayfly (B2) and checksummed (C2), the owner's choice, because every step is one Mayfly can explain and check without trusting how uv behaves. uv itself is a normal learned tool: `uv/<version>/<arch>` under uv's architecture names, installed from its GitHub release with the published `.sha256`.
+- **Consequences:**
+  - The Python and uv are independent, so a Python learned without uv still bakes.
+  - Mayfly owns the folder layout (the exact directory name, the minor-version symlink, uv's housekeeping files). If a uv release changes it, a job on a learned image downloads the Python again, which costs time but fails nothing. Not yet verified: which archive variant and layout `uv sync` accepts without downloading; it is checked in a job on a built image during #282.
+  - The Python is a second tool in the image, with its own source and its own eviction entry, so a learned image gains about 100 MB per Python version.
+  - Revisit if uv changes its layout often, or publishes a stable way to install from a local archive.

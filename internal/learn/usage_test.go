@@ -20,6 +20,7 @@ func TestParseToolchainReport(t *testing.T) {
 	}{
 		{"two tools", "node/22.1.0/x64\nPython/3.12.8/x64\n", []Toolchain{{"node", "22.1.0", "x64"}, python}},
 		{"duplicates and blanks", "go/1.20.0/x64\n\n go/1.20.0/x64 \n", []Toolchain{{"go", "1.20.0", "x64"}}},
+		{"uv in its own arch name", "uv/0.14.0/x86_64\nuv/0.14.1/aarch64\nuv/0.14.2/x64\n", []Toolchain{{"uv", "0.14.0", "x64"}, {"uv", "0.14.1", "arm64"}}},
 		{"unsupported tool", "Ruby/3.4.1/x64\n", nil},
 		{"unstable version", "Python/3.14.0-rc.1/x64\n", nil},
 		{"shell in a part", "Python/$(id)/x64\nPython/3.12.8/x64; id\n", nil},
