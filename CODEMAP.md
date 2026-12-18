@@ -20,7 +20,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `brief.md` (107): Project Brief: Mayfly
 - `compose.yaml` (328): Mayfly deploy unit (issue #80, decisions 014 and 015).
 - `go.mod` (21)
-- `issues-draft.md` (727): Mayfly: issue drafts
+- `issues-draft.md` (734): Mayfly: issue drafts
 
 ## .claude/skills/decision/
 
@@ -126,7 +126,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `benchmarks.md` (533): Benchmarks
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
-- `design-decisions.md` (702): Design decisions
+- `design-decisions.md` (703): Design decisions
 - `design-overview.md` (83): Design overview
 - `github-app.md` (82): GitHub App
 - `go-conventions.md` (83): Go conventions
@@ -147,7 +147,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 ## images/worker/
 
 - `Dockerfile` (63): Worker image: the official runner plus pinned toolchains in its tool cache (decision 022).
-- `job-completed.sh` (50): Job-completed hook: lists the actions and toolchains a job used, for Mayfly to learn (decision 039).
+- `job-completed.sh` (58): Job-completed hook: lists the actions and toolchains a job used, for Mayfly to learn (decision 039).
 
 ## infra/
 
@@ -263,13 +263,13 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `hook_test.go` (124): Tests the job-completed hook script that lists a job's actions for Mayfly to learn.
 - `learn_test.go` (192): Tests learning toolchains from the tool cache markers a job leaves behind.
 - `learner.go` (191): Records the toolchains, apt packages and actions finished jobs use, for a later worker image.
-- `live_test.go` (202): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
+- `live_test.go` (203): Builds a real learned image on the local Docker daemon; opt in with MAYFLY_DOCKER_TEST=1.
 - `queue_test.go` (257): Tests per-repository quiet periods, the one-at-a-time build queue and the repository cap.
 - `rebaker.go` (257): Rebuilds each repository's learned worker image after its list changes (decisions 036, 042).
 - `rebaker_test.go` (224): Tests the Rebaker's startup build, debounce, retry and removal of superseded images.
 - `repos_test.go` (290): Tests that learned lists are kept per repository and never leak from one repository to another.
 - `resolver.go` (69): Maps a learned toolchain to the source package's lookup for its tool (decision 036).
-- `rust_test.go` (65): Tests learning Rust: the hook's report, what is learned from it and the rendered install.
+- `rust_test.go` (81): Tests learning Rust: the hook's report, what is learned from it and the rendered install.
 - `store.go` (501): Keeps each repository's learned toolchains, apt packages and actions in memory and in one JSON file.
 - `toolchain.go` (99): Package learn remembers what jobs install, so a later worker image can hold it (decision 036).
 - `tools_test.go` (11): Gives the tests short names for the tools, so production code names none of them.
@@ -296,7 +296,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `go.go` (18): Defines how Go toolchains are downloaded, checked and installed.
 - `node.go` (18): Defines how Node toolchains are downloaded, checked and installed.
 - `python.go` (31): Defines how Python toolchains are downloaded and installed, without a checksum to check.
-- `rust.go` (50): Defines how Rust toolchains are learned from the hook's report and installed with rustup.
+- `rust.go` (54): Defines how Rust toolchains are learned from the hook's report and installed with rustup.
 - `template.go` (22): Template for a new learned tool: copy it and follow docs/adding-a-learned-tool.md.
 - `tool.go` (99): Package tool defines each learned toolchain in one file and registers them all in one place.
 - `tool_test.go` (41): Tests that every tool file registers itself and that a name cannot be taken twice.

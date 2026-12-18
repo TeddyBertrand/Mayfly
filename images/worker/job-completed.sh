@@ -38,13 +38,21 @@ tools_out=${MAYFLY_TOOLCHAINS_OUT:-/var/lib/mayfly/toolchains}
 	done
 	IFS=$old_ifs
 	set +f
-	# Rust lives outside the tool cache; the learned image sets no default, so a default is one the job selected.
-	settings=${RUSTUP_HOME:-/home/runner/.rustup}/settings.toml
+	# Rust lives outside the tool cache. The learned image already has a default, so report it only if the
+	# job changed it or cargo did real work, which leaves .package-cache behind.
+	rustup_home=${RUSTUP_HOME:-/home/runner/.rustup}
+	settings=$rustup_home/settings.toml
 	if [ -r "$settings" ]; then
-		sed -n \
+		found=$(sed -n \
 			-e 's/^default_toolchain = "\([0-9a-z.]*\)-x86_64-unknown-linux-gnu"$/rust\/\1\/x64/p' \
 			-e 's/^default_toolchain = "\([0-9a-z.]*\)-aarch64-unknown-linux-gnu"$/rust\/\1\/arm64/p' \
-			"$settings"
+			"$settings")
+		baked=$(cat "$rustup_home/mayfly-default")
+		name=${found#rust/}
+		name=${name%/*}
+		if [ -n "$found" ] && { [ "$name" != "$baked" ] || [ -e "${CARGO_HOME:-/home/runner/.cargo}/.package-cache" ]; }; then
+			printf '%s\n' "$found"
+		fi
 	fi
 } >"$tools_out" 2>/dev/null || true
 exit 0
