@@ -125,6 +125,7 @@ Per file: line count and purpose (first sentence of the leading comment, else th
 - `adding-a-proxy.md` (27): Adding a package proxy
 - `architecture.md` (409): Architecture, file by file
 - `benchmarks.md` (532): Benchmarks
+- `code-review.md` (383): Code review of the whole project (2026-12-24)
 - `components.md` (86): Components
 - `demo-repo.md` (68): Demo repo
 - `design-decisions.md` (735): Design decisions
