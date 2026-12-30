@@ -6,9 +6,11 @@ This is a review of all of Mayfly at commit `b8b7851` (`dev`): the Go code, the 
 
 **The project is in good shape.** The structure is clear, the security thinking is real, the decisions are written down, and all tests pass, including with Go's race detector on. I found no leaked secret and no way for an outsider to start a job.
 
-The weak spot is **what happens when something outside Mayfly fails for a moment**. The normal path is solid. But a short GitHub outage, a failed download or a firewall script that does not run can each cost more than it should: a job that never starts, a good image deleted, a protection that is silently missing.
+The weak spot is **what happens when something outside Mayfly fails for a moment**. Starting a runner, running a job and cleaning up is solid. But a short GitHub outage, a failed download or a firewall script that does not run can each cost more than it should: a job that never starts, a good image deleted, a protection that is silently missing.
 
-If you only fix five things, fix these:
+Separately, **some real projects pass on GitHub's runners but fail on a Mayfly worker**. You already track these as issues, and they matter more than most of what I found in the code. See [Real projects that fail on a worker](#real-projects-that-fail-on-a-worker).
+
+If you only fix five things from the code review itself, fix these:
 
 | # | Problem | Why it comes first | Size |
 |---|---|---|---|
@@ -366,18 +368,41 @@ This is worth keeping, and worth saying in an interview:
 - **The reaper is a separate process,** so it can clean up after Mayfly crashes.
 - **Very few dependencies,** and a decision log that explains the choices, including the ones that were reversed.
 
+## Real projects that fail on a worker
+
+I did not find these myself, and I have not reproduced them. They are open issues in M9, from the MayflyBench run of 2026-12-18 on 1.2.0-rc.4, on a local host with all the package proxies on. I added them on 2026-12-30, because a review that leaves them out gives the wrong priorities.
+
+| Issue | Project | On a worker | On GitHub's runners | Cause |
+|---|---|---|---|---|
+| [#285](https://github.com/TeddyBertrand/Mayfly/issues/285) | Codex (lint) | Failed 3 of 3 | Passed 5 of 5 | OpenSSL is not found; many 30-second network timeouts too |
+| [#286](https://github.com/TeddyBertrand/Mayfly/issues/286) | Flask | Failed 2 of 2 | Passed 5 of 5 | The PyPI proxy address does not match the lockfile |
+| [#287](https://github.com/TeddyBertrand/Mayfly/issues/287) | Vite | Failed 3 of 3 | Passed 4 of 5 | Unknown: the test server is not listening |
+| [#288](https://github.com/TeddyBertrand/Mayfly/issues/288) | TypeScript | Failed 2 of 2 | Passed 5 of 5 | Unknown: perhaps out of memory; one run hung |
+| [#289](https://github.com/TeddyBertrand/Mayfly/issues/289) | Black | 1.75 times slower | The reference | Unknown, and based on one counted run |
+
+What the code says about them:
+
+- **#285:** the [worker image](../images/worker/Dockerfile#L51) installs `pkg-config` but not `libssl-dev`, the package with the OpenSSL headers. That fits the error, but adding it has not been tried. The timeouts are a separate question.
+- **#286:** Mayfly sets [`UV_DEFAULT_INDEX`](../internal/proxy/pypi.go#L12) to the proxy. `uv --locked` then sees a different address from the one written in `uv.lock`, and refuses to continue. The proxy is off by default, so only hosts that turn it on are affected. How to redirect uv without this is a design decision.
+- **#287 and #288:** both need a new run with the container logs kept. The logs of the first run are gone or could not be matched to a job.
+- **#289:** needs more runs before anyone calls it a problem. The host was a laptop under WSL2, which may explain part of it.
+
+This also shows a gap in the tests: nothing checks that the worker image can run a project like these. A short list of real projects, run on each release candidate, would catch it before a release.
+
 ## Already on your list
 
 I noticed these too, but you track them already: the memory check at startup (#214), pool size from demand (#215), the Go build cache (#216), the final benchmark (#220), tmpfs sizing (#258) and bursts (#272). The threat model also accepts that workers have no disk limit.
 
 ## The order I would follow
 
-1. **A small reliability release:** findings 1, 2, 3, 4 and 17, plus the race of finding 6, with `-race` and `govulncheck` in CI. Every change is small. A patch release fits, since nothing a user depends on changes.
-2. **Clean up:** delete the dead code and correct the docs of part 4.
-3. **Stop losing jobs:** the reconciliation loop (5), with 9, 10, 15 and 16, which touch the same ideas. Start with a design decision.
-4. **Make learning sturdier:** 11, 12, 13 and 18, with the learned-image metrics.
-5. **Refactor when you need to:** the warm pool just before #215, the rest when you are in those files anyway.
+1. **Projects that fail, clearest causes first:** #286 (after a design decision) and #285.
+2. **The small reliability fixes:** findings 1, 2, 3, 4 and 17, plus the race of finding 6, with `-race` and `govulncheck` in CI. Every change is small. They would ship in 1.2.0, because `dev` already holds new features (Rust and uv learning, the crate proxy).
+3. **The failures without a known cause:** a new run with the logs kept, for #288 and #287, and more runs of Black for #289. I would do this before 1.2.0 too, at least to know the causes.
+4. **Clean up:** delete the dead code and correct the docs of part 4.
+5. **Stop losing jobs:** the reconciliation loop (5), with 9, 10, 15 and 16, which touch the same ideas. Start with a design decision.
+6. **Make learning sturdier:** 11, 12, 13 and 18, with the learned-image metrics.
+7. **Refactor when you need to:** the warm pool just before #215, the rest when you are in those files anyway.
 
 ## How to explain this to someone else
 
-Mayfly's normal path is well built and well tested; the review mostly found gaps in how it recovers when GitHub, a download site or the host fails for a moment. The common cause is that some state lives only in memory and some steps get only one try, so a short outage can become a lost job or a deleted image. The answer is not more retries everywhere, but reconciliation: regularly comparing what should be true with what is true, and fixing the difference. Kubernetes controllers work on the same idea, and Mayfly's reaper already does it for cleaning up.
+Mayfly starts, runs and cleans up runners reliably; what is left is of two kinds. Some real projects still need something the worker does not give them, and the only way to find those is to run them. The code review itself mostly found gaps in how Mayfly recovers when GitHub, a download site or the host fails for a moment. The common cause is that some state lives only in memory and some steps get only one try, so a short outage can become a lost job or a deleted image. The answer is not more retries everywhere, but reconciliation: regularly comparing what should be true with what is true, and fixing the difference. Kubernetes controllers work on the same idea, and Mayfly's reaper already does it for cleaning up.
